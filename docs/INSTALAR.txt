@@ -28,4 +28,4 @@ Copie os arquivos da pasta por cima. Favoritos e recentes continuam. Se você te
 plugins.txt seu, não copie o do zip.
 
 Projeto independente, sem relação com a Microsoft.
-Código: https://github.com/servidor123456/nossa-dash-xbox360
+Código: https://github.com/euPierry/nossa-dash-xbox360

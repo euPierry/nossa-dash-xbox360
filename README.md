@@ -27,7 +27,7 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 
 Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
 
-1. Baixe o **NossaDash.zip** em [Releases](https://github.com/servidor123456/nossa-dash-xbox360/releases/latest).
+1. Baixe o **NossaDash.zip** em [Releases](https://github.com/euPierry/nossa-dash-xbox360/releases/latest).
 2. Copie a pasta `NossaDash` para a raiz do HD do Xbox.
 3. Abra `Hdd1:\NossaDash\dash.xex` pelo gerenciador que você já usa.
 

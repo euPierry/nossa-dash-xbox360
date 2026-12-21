@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.25)
+project(dash C)
+add_executable(dash main.c ftp.c system.c ui.c covers.c transfer.c pipe.c)
+set_target_properties(dash PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
+target_compile_options(dash PRIVATE -Wall -Wextra)
+xsdk_add_shaders(dash ui.vert ui.frag)
+xsdk_add_xex(dash)
+
+option(NOSSA_DEBUG "Comandos de depuracao no FTP (inseguro)" OFF)
+if(NOSSA_DEBUG)
+  target_compile_definitions(dash PRIVATE NOSSA_DEBUG)
+endif()

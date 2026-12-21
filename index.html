@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Dash 360 — protótipo estilo SteamOS</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e141b;--panel:#1a1f27;--panel2:#23262e;--txt:#dcdedf;--dim:#8b929a;--acc:#1a9fff;--hdrFilter:none;--hdrOp:.55}
+body.obsidian{--bg:#111;--panel:#161616;--panel2:#1d1d1d;--hdrFilter:grayscale(1)}
+body.phantom{--bg:#000;--panel:#0b0b0b;--panel2:#141414;--hdrFilter:grayscale(1);--hdrOp:.35}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05070a;font-family:Manrope,system-ui,sans-serif;color:var(--txt);overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:800px;transform-origin:center;background:var(--bg);overflow:hidden}
+.hdr{position:absolute;inset:0 0 auto 0;height:470px;background-size:cover;background-position:center;filter:var(--hdrFilter) blur(2px);opacity:var(--hdrOp);transition:background .35s}
+.fade{position:absolute;inset:0 0 auto 0;height:470px;background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 40%,var(--bg) 100%)}
+.top{position:absolute;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:flex-end;gap:22px;padding:0 28px;font-size:15px;z-index:5}
+.top .av{width:28px;height:28px;border-radius:4px;background:linear-gradient(135deg,#7fb34a,#2f5a1a)}
+.ic{width:20px;height:20px;opacity:.9}
+.view{position:absolute;inset:56px 0 48px 0}
+.rgLabel{position:absolute;left:40px;top:150px;font-size:15px;font-weight:600;letter-spacing:.02em}
+.row{position:absolute;left:40px;top:182px;display:flex;gap:16px;align-items:flex-end;transition:transform .2s cubic-bezier(.17,.45,.14,.83)}
+.cap{position:relative;flex:0 0 auto;width:150px;height:225px;border-radius:3px;overflow:hidden;transition:transform .15s cubic-bezier(.17,.45,.14,.83),box-shadow .15s;transform-origin:bottom center}
+.cap.wide{width:400px}
+.cap .t{position:absolute;left:12px;right:12px;bottom:12px;font-weight:700;font-size:17px;line-height:1.1;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.cap .s{position:absolute;left:12px;top:10px;font-size:10px;letter-spacing:.12em;opacity:.8}
+.cap.f{transform:scale(1.08);box-shadow:0 0 0 3px #fff,0 12px 40px rgba(0,0,0,.6);z-index:3}
+.meta{position:absolute;left:40px;top:430px;font-size:14px;color:var(--dim)}
+.meta b{color:#fff;font-size:18px;font-weight:600;display:block;margin-bottom:2px}
+.tabs{position:absolute;left:40px;top:500px;display:flex;gap:28px;font-size:15px;font-weight:600;color:var(--dim)}
+.tabs span.on{color:#fff;border-bottom:3px solid #fff;padding-bottom:6px}
+.news{position:absolute;left:40px;right:40px;top:548px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.nw{background:var(--panel2);border-radius:3px;overflow:hidden;height:150px;display:flex}
+.nw .th{width:46%}
+.nw .tx{padding:14px;font-size:13px;color:var(--dim)}
+.nw .tx b{display:block;color:#fff;font-size:15px;margin-bottom:6px}
+.lib{display:none}
+.libTabs{position:absolute;left:40px;top:24px;display:flex;gap:30px;font-size:16px;font-weight:600;color:var(--dim)}
+.libTabs span.on{color:#fff;border-bottom:3px solid #fff;padding-bottom:6px}
+.grid{position:absolute;left:40px;right:40px;top:80px;display:grid;grid-template-columns:repeat(7,1fr);gap:18px 16px}
+.grid .cap{width:auto;height:auto;aspect-ratio:2/3}
+.foot{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(14,20,27,.94);display:flex;align-items:center;padding:0 28px;gap:26px;font-size:14px;color:#b8bcbf;z-index:6}
+.foot .r{margin-left:auto;display:flex;gap:24px}
+.btn{display:inline-flex;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;margin-right:7px;background:#3d4450}
+.menu{position:absolute;top:0;bottom:48px;left:0;width:300px;background:var(--panel);transform:translateX(-100%);transition:transform .2s ease;z-index:8;padding:40px 0;display:flex;flex-direction:column}
+.menu.open{transform:none}
+.mi{padding:12px 32px;font-size:18px;font-weight:600;color:#b8bcbf;display:flex;gap:16px;align-items:center}
+.mi.f{background:#fff;color:#0e141b}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:7}
+.scrim.on{opacity:1}
+#panel{position:fixed;right:14px;top:14px;background:#1a1f27ee;border:1px solid #2c333d;border-radius:8px;padding:10px 12px;font-size:12px;color:#b8bcbf;z-index:20;line-height:1.6}
+#panel button{font:inherit;background:#2c333d;color:#fff;border:0;border-radius:4px;padding:4px 8px;margin:2px;cursor:pointer}
+#panel button.on{background:var(--acc)}
+</style>
+</head>
+<body>
+<div id="panel">
+ <div><b style="color:#fff">Tema</b>
+  <button data-t="" class="on">Padrão</button><button data-t="obsidian">Obsidian</button><button data-t="phantom">Phantom</button></div>
+ <div>Setas navegam · Enter abre · G menu · Tab Início/Biblioteca</div>
+</div>
+<div id="stage">
+ <div class="hdr" id="hdr"></div><div class="fade"></div>
+ <div class="top">
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>
+  <div class="av"></div>
+  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.5M12 20h.01"/></svg>
+  <span id="clock">21:40</span>
+ </div>
+ <div class="view home" id="home">
+  <div class="rgLabel">Jogos recentes</div>
+  <div class="row" id="row"></div>
+  <div class="meta" id="meta"></div>
+  <div class="tabs"><span class="on">Novidades</span><span>Homebrew</span><span>Recomendados</span></div>
+  <div class="news" id="news"></div>
+ </div>
+ <div class="view lib" id="lib">
+  <div class="libTabs"><span>Instalados</span><span class="on">Todos os jogos</span><span>Favoritos</span><span>Arcade</span><span>Homebrew</span><span>Coleções</span></div>
+  <div class="grid" id="grid"></div>
+ </div>
+ <div class="scrim" id="scrim"></div>
+ <div class="menu" id="menu"></div>
+ <div class="foot"><span><span class="btn">G</span>Menu</span><span><span class="btn">≡</span>Acesso rápido</span>
+  <div class="r"><span><span class="btn" style="background:#5fb34a">A</span>Jogar</span><span><span class="btn" style="background:#3a8ee0">X</span>Opções</span><span><span class="btn" style="background:#e0453a">B</span>Voltar</span></div></div>
+</div>
+<script>
+const games=[
+ ["Horizonte Vermelho","XBOX 360",["#e8562a","#5a1a10","#120507"],"Jogado há 2 horas · HDD"],
+ ["Neon Drift","XBOX 360",["#21d4fd","#3a1c71","#0b0620"],"Ontem · USB"],
+ ["Gelo Eterno","XBOX 360",["#c9e7ff","#3f6d99","#0d1b2a"],"Há 3 dias · HDD"],
+ ["Selva Profunda","ARCADE",["#a8e063","#2b5a1c","#08160a"],"Há 1 semana · HDD"],
+ ["XeXMenu","HOMEBREW",["#9aa4ad","#2b3139","#0d1014"],"Gerenciador de arquivos"],
+ ["X Store","HOMEBREW",["#ffb347","#7a3d12","#1a0c04"],"Loja de homebrew"],
+ ["Cidade Cinza","XBOX 360",["#bdbdbd","#3d3d3d","#0e0e0e"],"Há 2 semanas · USB"],
+ ["Tempestade","XBOX 360",["#7f7fd5","#2c2a6b","#0a0920"],"Há 1 mês · HDD"]];
+const art=(c,ang=160)=>`radial-gradient(120% 80% at 80% 0%,${c[0]}cc 0%,transparent 55%),linear-gradient(${ang}deg,${c[1]} 0%,${c[2]} 100%)`;
+const capHTML=(g,i,w)=>`<div class="cap${w?' wide':''}" data-i="${i}" style="background:${art(g[2],w?120:160)}"><div class="s">${g[1]}</div><div class="t">${g[0]}</div></div>`;
+const row=document.getElementById('row'),grid=document.getElementById('grid');
+row.innerHTML=games.map((g,i)=>capHTML(g,i,i===0)).join('');
+grid.innerHTML=[...games,...games.slice(0,6)].map((g,i)=>capHTML(g,i%games.length)).join('');
+document.getElementById('news').innerHTML=[["Atualização de título","Horizonte Vermelho · TU 3 pronta para instalar",games[0][2]],["Novo no X Store","3 homebrews adicionados esta semana",games[5][2]],["Capas atualizadas","12 jogos receberam arte nova",games[1][2]]].map(n=>`<div class="nw"><div class="th" style="background:${art(n[2],130)}"></div><div class="tx"><b>${n[0]}</b>${n[1]}</div></div>`).join('');
+const mItems=["Início","Biblioteca","Homebrew","Downloads","Arquivos","Perfis","Configurações","Energia"];
+const menu=document.getElementById('menu');menu.innerHTML=mItems.map((m,i)=>`<div class="mi" ${i===7?'style="margin-top:auto"':''}>${m}</div>`).join('');
+let view='home',fi=0,gi=0,mOpen=false,mi=0;
+function render(){
+ const rc=[...row.children];rc.forEach((c,i)=>c.classList.toggle('f',view==='home'&&!mOpen&&i===fi));
+ let off=0;for(let i=0;i<Math.max(0,fi-2);i++)off+=rc[i].offsetWidth+16;row.style.transform=`translateX(${-off}px)`;
+ const g=games[fi];document.getElementById('hdr').style.background=art(g[2],120);
+ document.getElementById('meta').innerHTML=`<b>${g[0]}</b>${g[3]}`;
+ [...grid.children].forEach((c,i)=>c.classList.toggle('f',view==='lib'&&!mOpen&&i===gi));
+ const lg=games[gi%games.length];if(view==='lib')document.getElementById('hdr').style.background='none';
+ document.getElementById('home').style.display=view==='home'?'block':'none';document.getElementById('lib').style.display=view==='lib'?'block':'none';
+ menu.classList.toggle('open',mOpen);document.getElementById('scrim').classList.toggle('on',mOpen);
+ [...menu.children].forEach((c,i)=>c.classList.toggle('f',i===mi));
+}
+addEventListener('keydown',e=>{
+ const k=e.key;
+ if(k==='g'||k==='G'){mOpen=!mOpen;render();return}
+ if(mOpen){if(k==='ArrowDown')mi=Math.min(7,mi+1);if(k==='ArrowUp')mi=Math.max(0,mi-1);
+  if(k==='Enter'){if(mi===0)view='home';if(mi===1)view='lib';mOpen=false}
+  if(k==='Escape'||k==='ArrowRight')mOpen=false;render();e.preventDefault();return}
+ if(k==='Tab'){view=view==='home'?'lib':'home';e.preventDefault()}
+ if(view==='home'){if(k==='ArrowRight')fi=Math.min(games.length-1,fi+1);if(k==='ArrowLeft'){if(fi===0){mOpen=true}else fi--}}
+ else{const n=grid.children.length;if(k==='ArrowRight')gi=Math.min(n-1,gi+1);if(k==='ArrowLeft')gi=Math.max(0,gi-1);if(k==='ArrowDown')gi=Math.min(n-1,gi+7);if(k==='ArrowUp')gi=Math.max(0,gi-7)}
+ if(k==='Escape')view='home';
+ render();
+});
+document.querySelectorAll('#panel button').forEach(b=>b.onclick=()=>{document.body.className=b.dataset.t;document.querySelectorAll('#panel button').forEach(x=>x.classList.toggle('on',x===b));});
+row.addEventListener('click',e=>{const c=e.target.closest('.cap');if(c){fi=+c.dataset.i;render()}});
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/800);document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+setInterval(()=>{const d=new Date();document.getElementById('clock').textContent=d.toTimeString().slice(0,5)},10000);
+render();
+</script>
+</body>
+</html>

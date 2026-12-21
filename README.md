@@ -17,7 +17,7 @@ xsdk (xenosworks) — **sem XDK da Microsoft**.
 
 ## Instalar (pronto para usar)
 
-Baixe o **NossaDash.zip** em [Releases](https://github.com/servidor123456/nossa-dash-xbox360/releases/latest), copie a pasta `NossaDash` para a raiz do HD do Xbox e abra `dash.xex` pelo seu gerenciador. Passo a passo em [docs/INSTALAR.txt](docs/INSTALAR.txt). Requer Xbox 360 desbloqueado (RGH/JTAG).
+Baixe o **NossaDash.zip** em [Releases](https://github.com/servidor123456/nossa-dash-xbox360/releases/latest), copie a pasta `NossaDash` para a raiz do HD do Xbox e abra `dash.xex` pelo seu gerenciador; na primeira abertura ela vira a dash padrão do console (dá para desligar nas configurações). Passo a passo em [docs/INSTALAR.txt](docs/INSTALAR.txt). Requer Xbox 360 desbloqueado (RGH/JTAG).
 
 ## Compilar
 

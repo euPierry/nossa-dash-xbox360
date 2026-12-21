@@ -15,6 +15,10 @@ xsdk (xenosworks) — **sem XDK da Microsoft**.
 - `servidor/serve.py`: servidor HTTP somente leitura de jogos extraídos, para a dash copiar pela rede local
 - `tools/`: utilitários para pacotes `.xzp` de skins (`xzp.py`) e protótipos
 
+## Instalar (pronto para usar)
+
+Baixe o **NossaDash.zip** em [Releases](https://github.com/servidor123456/nossa-dash-xbox360/releases/latest), copie a pasta `NossaDash` para a raiz do HD do Xbox e abra `dash.xex` pelo seu gerenciador. Passo a passo em [docs/INSTALAR.txt](docs/INSTALAR.txt). Requer Xbox 360 desbloqueado (RGH/JTAG).
+
 ## Compilar
 
 Precisa do toolchain do xsdk (gcc para PowerPC do Xbox 360 + CMake ≥ 3.25).

@@ -1,0 +1,14 @@
+NOSSA DASH — como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+
+1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
+   por USB, FTP ou o gerenciador de arquivos que você já usa.
+2. Pelo seu gerenciador (Aurora, FSD, XeXMenu), abra Hdd1:\NossaDash\dash.xex.
+3. Jogos: ela lista o que estiver em Hdd1:\Games e nos pendrives (usb:). As capas
+   são baixadas sozinhas na primeira vez (precisa de internet) e guardadas em NossaDash\capas.
+4. Opcional (precisa do DashLaunch): nas configurações da dash há a opção de iniciar com ela ao ligar.
+   Ela troca a linha Default do launch.ini e guarda a cópia em launch.ini.antes (para desfazer, desligue a
+   opção ou renomeie a cópia de volta). Emergência: segure RB ao ligar para abrir a tela da Microsoft.
+5. FTP é opcional e vem DESLIGADO. Para ligar, crie NossaDash\ftp.cfg com uma linha:
+   usuario senha   (senha com 6+ caracteres). Sem rede confiável, deixe desligado.
+
+Projeto independente, sem relação com a Microsoft. Código: https://github.com/servidor123456/nossa-dash-xbox360

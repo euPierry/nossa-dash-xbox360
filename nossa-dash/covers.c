@@ -1,6 +1,8 @@
-// Capas e banners: arquivo na pasta do jogo, senão o que já foi baixado, senão o servidor de imagens do Xbox.
+#define _GNU_SOURCE
+// Capas, fundos e prints: arquivo na pasta do jogo, senão o que já foi baixado, senão o servidor de imagens do Xbox.
 #include "covers.h"
 
+#include <math.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -16,27 +18,46 @@
 
 #include "xsdk/gpu.h"
 #include "xsdk/log.h"
+#include "xsdk/thread.h"
 
 #define STBI_ONLY_JPEG
 #define STBI_ONLY_PNG
 #define STBI_NO_THREAD_LOCALS
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+#define STB_DXT_STATIC
+#define STB_DXT_IMPLEMENTATION
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#include "stb_dxt.h"
+#pragma GCC diagnostic pop
 
-enum { MAX_COVERS = 256, MAX_FILE = 2 * 1024 * 1024, MAX_SIDE = 1920 };
-enum { WAITING, DECODED, READY, NONE };
+enum { MAX_COVERS = 1200, MAX_FILE = 2 * 1024 * 1024, MAX_SIDE = 1920, MAX_LEVELS = 5 };
+enum { WAITING, WORKING, DECODED, READY, NONE };
 
 typedef struct {
 	char xex[256];
+	uint32_t hash;
+	int kind;
+	const uint8_t *data; // imagem que já vem na dash
+	size_t size;
 	volatile int state;
-	bool banner;
-	uint32_t *pixels;
+	volatile uint32_t asked; // quadro em que foi pedida por último: a mais recente é feita antes
+	void *levels[MAX_LEVELS];
+	uint32_t *blur;
+	int blur_w, blur_h;
 	Cover cover;
 } Entry;
+
+// arte genérica que o servidor manda para o que não tem capa ou fundo próprio
+enum { GENERIC_SIZE = 42263, GENERIC_COVER_SIZE = 7095 };
+#define GENERIC_HASH 0xDC49FF5Du
+#define GENERIC_COVER_HASH 0x19086288u
 
 static Entry entries[MAX_COVERS];
 static volatile int used;
 static volatile bool downloading;
+static volatile uint32_t clock_now;
 
 static uint32_t big_endian(const uint8_t *p)
 {
@@ -88,9 +109,51 @@ static uint8_t *read_file(const char *path, size_t *size)
 	return data;
 }
 
-// GET simples em HTTP/1.0; devolve só o corpo de uma resposta 200.
-static uint8_t *download(uint32_t id, const char *name, size_t *size)
+// MD5 (RFC 1321), só para conferir o que foi baixado contra o ETag do servidor.
+static void md5(const uint8_t *data, size_t size, char hex[33])
 {
+	static const uint8_t turn[4][4] = { { 7, 12, 17, 22 }, { 5, 9, 14, 20 }, { 4, 11, 16, 23 }, { 6, 10, 15, 21 } };
+	uint32_t k[64];
+	for (int i = 0; i < 64; i++)
+		k[i] = (uint32_t)(int64_t)(fabs(sin(i + 1.0)) * 4294967296.0);
+	uint32_t h[4] = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476 };
+	const size_t blocks = (size + 8) / 64 + 1;
+	for (size_t b = 0; b < blocks; b++) {
+		uint32_t m[16] = { 0 };
+		for (size_t i = 0; i < 64; i++) {
+			const size_t at = b * 64 + i;
+			const uint8_t c = at < size ? data[at] : at == size ? 0x80 : 0;
+			m[i / 4] |= (uint32_t)c << i % 4 * 8;
+		}
+		if (b + 1 == blocks) {
+			m[14] = (uint32_t)size << 3;
+			m[15] = (uint32_t)((uint64_t)size >> 29);
+		}
+		uint32_t v[4] = { h[0], h[1], h[2], h[3] };
+		for (int i = 0; i < 64; i++) {
+			const int r = i / 16;
+			const uint32_t f = r == 0 ? (v[1] & v[2]) | (~v[1] & v[3]) : r == 1 ? (v[3] & v[1]) | (~v[3] & v[2])
+				: r == 2 ? v[1] ^ v[2] ^ v[3] : v[2] ^ (v[1] | ~v[3]);
+			const int g = r == 0 ? i : r == 1 ? (5 * i + 1) % 16 : r == 2 ? (3 * i + 5) % 16 : 7 * i % 16;
+			const uint32_t x = v[0] + f + k[i] + m[g];
+			const int s = turn[r][i % 4];
+			v[0] = v[3];
+			v[3] = v[2];
+			v[2] = v[1];
+			v[1] += x << s | x >> (32 - s);
+		}
+		for (int i = 0; i < 4; i++)
+			h[i] += v[i];
+	}
+	for (int i = 0; i < 16; i++)
+		snprintf(hex + i * 2, 3, "%02x", (unsigned)(h[i / 4] >> i % 4 * 8 & 255));
+}
+
+// GET simples em HTTP/1.0; devolve só o corpo de uma resposta 200.
+static uint8_t *fetch(uint32_t id, const char *name, size_t *size, bool *missing, bool *broken)
+{
+	*broken = false;
+	*missing = false;
 	const char *host = "download.xbox.com";
 	struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_STREAM }, *where = NULL;
 	if (getaddrinfo(host, "80", &hints, &where) != 0 || !where)
@@ -116,8 +179,20 @@ static uint8_t *download(uint32_t id, const char *name, size_t *size)
 			if (body && have > 12 && !memcmp(data + 9, "200", 3)) {
 				const size_t skip = (size_t)(body + 4 - (const char *)data);
 				*size = have - skip;
+				// o ETag desse servidor é o MD5 do arquivo; sem ele, vale o tamanho anunciado
+				char want[33] = "", is[33];
+				data[skip - 1] = 0;
+				const char *tag = strcasestr((const char *)data, "\netag: \""), *length_at = strcasestr((const char *)data, "\ncontent-length:");
+				if (tag && strspn(tag + 8, "0123456789abcdef") == 32)
+					memcpy(want, tag + 8, 32);
+				*broken = length_at && strtoul(length_at + 16, NULL, 10) != *size;
 				memmove(data, data + skip, *size);
+				if (!*broken && want[0]) {
+					md5(data, *size, is);
+					*broken = strcmp(want, is) != 0;
+				}
 			} else {
+				*missing = have > 12 && !memcmp(data + 9, "404", 3);
 				free(data);
 				data = NULL;
 			}
@@ -131,6 +206,112 @@ static uint8_t *download(uint32_t id, const char *name, size_t *size)
 	return data;
 }
 
+// De vez em quando a rede do console entrega um trecho estragado: confere e tenta de novo.
+static uint8_t *download(uint32_t id, const char *name, size_t *size, bool *missing)
+{
+	for (int i = 0; i < 4; i++) {
+		bool broken;
+		uint8_t *data = fetch(id, name, size, missing, &broken);
+		if (!broken || !data)
+			return data;
+		xsdk_log_write("capas: %08X %s veio estragada, tentando de novo", (unsigned)id, name);
+		free(data);
+	}
+	return NULL;
+}
+
+static uint32_t average(const uint32_t *p[4])
+{
+	uint32_t c = 0;
+	for (int shift = 0; shift < 32; shift += 8)
+		c |= (((*p[0] >> shift & 255) + (*p[1] >> shift & 255) + (*p[2] >> shift & 255) + (*p[3] >> shift & 255) + 2) / 4) << shift;
+	return c;
+}
+
+static uint32_t *half(const uint32_t *in, int w, int h, int hw, int hh)
+{
+	uint32_t *out = malloc((size_t)hw * hh * 4);
+	for (int y = 0; out && y < hh; y++)
+		for (int x = 0; x < hw; x++) {
+			const int x0 = x * 2 < w ? x * 2 : w - 1, y0 = y * 2 < h ? y * 2 : h - 1;
+			const int x1 = x0 + 1 < w ? x0 + 1 : x0, y1 = y0 + 1 < h ? y0 + 1 : y0;
+			const uint32_t *p[4] = { &in[y0 * w + x0], &in[y0 * w + x1], &in[y1 * w + x0], &in[y1 * w + x1] };
+			out[y * hw + x] = average(p);
+		}
+	return out;
+}
+
+// Média de área para um tamanho qualquer, menor ou parecido.
+static uint32_t *resize(const uint32_t *in, int w, int h, int nw, int nh)
+{
+	uint32_t *out = malloc((size_t)nw * nh * 4);
+	for (int y = 0; out && y < nh; y++)
+		for (int x = 0; x < nw; x++) {
+			const int x0 = x * w / nw, y0 = y * h / nh;
+			int x1 = (x + 1) * w / nw, y1 = (y + 1) * h / nh;
+			x1 = x1 > x0 ? x1 : x0 + 1;
+			y1 = y1 > y0 ? y1 : y0 + 1;
+			uint32_t sum[4] = { 0 }, n = 0;
+			for (int j = y0; j < y1; j++)
+				for (int i = x0; i < x1; i++, n++)
+					for (int k = 0; k < 4; k++)
+						sum[k] += in[j * w + i] >> k * 8 & 255;
+			out[y * nw + x] = sum[3] / n << 24 | sum[2] / n << 16 | sum[1] / n << 8 | sum[0] / n;
+		}
+	return out;
+}
+
+// Três passadas de média em cada direção: quase igual a um desfoque gaussiano.
+static void soften(uint32_t *image, int w, int h, int radius)
+{
+	uint32_t *line = malloc((size_t)(w > h ? w : h) * 4);
+	if (!line)
+		return;
+	for (int pass = 0; pass < 6; pass++) {
+		const bool across = pass % 2 == 0;
+		const int n = across ? w : h, lines = across ? h : w, step = across ? 1 : w;
+		for (int l = 0; l < lines; l++) {
+			uint32_t *p = image + (across ? l * w : l);
+			for (int i = 0; i < n; i++)
+				line[i] = p[i * step];
+			for (int i = 0; i < n; i++) {
+				uint32_t sum[3] = { 0 };
+				for (int k = -radius; k <= radius; k++) {
+					const int at = i + k < 0 ? 0 : i + k >= n ? n - 1 : i + k;
+					for (int c = 0; c < 3; c++)
+						sum[c] += line[at] >> c * 8 & 255;
+				}
+				const uint32_t d = (uint32_t)radius * 2 + 1;
+				p[i * step] = 0xFF000000 | sum[2] / d << 16 | sum[1] / d << 8 | sum[0] / d;
+			}
+		}
+	}
+	free(line);
+}
+
+// Blocos DXT1: um oitavo da memória de uma imagem comum.
+static uint16_t *compress(const uint32_t *in, int w, int h)
+{
+	const int bw = (w + 3) / 4, bh = (h + 3) / 4;
+	uint16_t *out = malloc((size_t)bw * bh * 8);
+	for (int by = 0; out && by < bh; by++)
+		for (int bx = 0; bx < bw; bx++) {
+			uint8_t block[64], packed[8];
+			for (int i = 0; i < 16; i++) {
+				const int x = bx * 4 + i % 4, y = by * 4 + i / 4;
+				const uint32_t c = in[(y < h ? y : h - 1) * w + (x < w ? x : w - 1)];
+				block[i * 4] = (uint8_t)(c >> 16);
+				block[i * 4 + 1] = (uint8_t)(c >> 8);
+				block[i * 4 + 2] = (uint8_t)c;
+				block[i * 4 + 3] = 255;
+			}
+			stb_compress_dxt_block(packed, block, 0, STB_DXT_NORMAL);
+			for (int k = 0; k < 4; k++)
+				out[(by * bw + bx) * 4 + k] = (uint16_t)(packed[k * 2] | packed[k * 2 + 1] << 8);
+		}
+	return out;
+}
+
 static bool decode(Entry *e, const uint8_t *data, size_t size)
 {
 	int w, h, channels;
@@ -139,55 +320,100 @@ static bool decode(Entry *e, const uint8_t *data, size_t size)
 	uint8_t *rgba = stbi_load_from_memory(data, (int)size, &w, &h, &channels, 4);
 	if (!rgba)
 		return false;
-	uint32_t *pixels = malloc((size_t)w * h * 4);
-	if (pixels) {
-		for (int i = 0; i < w * h; i++)
-			pixels[i] = (uint32_t)rgba[i * 4 + 3] << 24 | (uint32_t)rgba[i * 4] << 16 |
-				(uint32_t)rgba[i * 4 + 1] << 8 | rgba[i * 4 + 2];
-		e->pixels = pixels;
-		e->cover.width = w;
-		e->cover.height = h;
+	uint32_t *pixels = (uint32_t *)(void *)rgba;
+	for (int i = 0; i < w * h; i++) {
+		const uint8_t *p = rgba + i * 4;
+		pixels[i] = 0xFF000000 | (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
 	}
-	stbi_image_free(rgba);
-	// imagem grande vai pela metade: sobra memória para muitos jogos
-	if (pixels && w > 800) {
-		const int hw = w / 2, hh = h / 2;
-		for (int y = 0; y < hh; y++)
-			for (int x = 0; x < hw; x++) {
-				const uint32_t *a = &pixels[y * 2 * w + x * 2], *b = a + w;
-				uint32_t c = 0;
-				for (int shift = 0; shift < 32; shift += 8)
-					c |= (((a[0] >> shift & 255) + (a[1] >> shift & 255) + (b[0] >> shift & 255) +
-						(b[1] >> shift & 255)) / 4) << shift;
-				pixels[y * hw + x] = c;
-			}
-		e->cover.width = hw;
-		e->cover.height = hh;
+	Cover *c = &e->cover;
+	c->boxart = w == 219 && h == 300;
+	// prints aparecem pequenos; o resto fica no tamanho original, arredondado para blocos de 4
+	int nw = e->kind >= ART_SHOT ? 500 : w > 1280 ? 1280 : w, nh = h * nw / w;
+	nw = (nw + 3) / 4 * 4;
+	nh = (nh + 3) / 4 * 4;
+	c->width = nw;
+	c->height = nh;
+	uint32_t *level = nw == w && nh == h ? NULL : resize(pixels, w, h, nw, nh);
+	if (level) {
+		free(rgba);
+		pixels = level;
+	} else if (nw != w || nh != h) {
+		free(rgba);
+		return false;
 	}
-	return pixels != NULL;
+	if (e->data) {
+		// arte da própria dash, com degradês: fica sem compressão
+		e->levels[0] = pixels;
+		c->levels = 1;
+		return true;
+	}
+	if (e->kind == ART_COVER || e->kind == ART_BANNER) {
+		e->blur_w = e->kind == ART_BANNER ? 160 : 56;
+		e->blur_h = e->kind == ART_BANNER ? 90 : 76;
+		e->blur = resize(pixels, nw, nh, e->blur_w, e->blur_h);
+		if (e->blur)
+			soften(e->blur, e->blur_w, e->blur_h, 3);
+	}
+	bool ok = true;
+	c->levels = 0;
+	for (int l = 0; l < 4 && ok; l++) {
+		ok = (e->levels[l] = compress(pixels, nw, nh)) != NULL;
+		c->levels += ok;
+		const int hw = nw / 2, hh = nh / 2;
+		uint32_t *smaller = l < 3 && hw >= 8 && hh >= 8 ? half(pixels, nw, nh, hw, hh) : NULL;
+		free(pixels);
+		pixels = smaller;
+		nw = hw;
+		nh = hh;
+		if (!smaller)
+			break;
+	}
+	free(pixels);
+	return c->levels > 0;
+}
+
+static uint32_t fnv(const void *data, size_t size)
+{
+	uint32_t h = 2166136261u;
+	for (size_t i = 0; i < size; i++)
+		h = (h ^ ((const uint8_t *)data)[i]) * 16777619u;
+	return h;
 }
 
 static bool find_cover(Entry *e)
 {
-	char path[300];
+	if (e->data)
+		return decode(e, e->data, e->size);
+	char path[300], file[32], remote[32];
 	const char *slash = strrchr(e->xex, '\\');
 	const int folder = slash ? (int)(slash - e->xex) : 0;
-	static const char *const covers[] = { "cover.jpg", "cover.png" };
-	static const char *const banners[] = { "banner.jpg", "background.jpg" };
-	const char *const *names = e->banner ? banners : covers;
+	const int shot = e->kind - ART_SHOT + 1;
+	static const char *const local[2][2] = { { "cover.jpg", "cover.png" }, { "banner.jpg", "background.jpg" } };
 	size_t size = 0;
 	uint8_t *data = NULL;
-	for (int i = 0; i < 2 && !data; i++) {
-		snprintf(path, sizeof path, "%.*s\\%s", folder, e->xex, names[i]);
+	if (shot >= 1) {
+		snprintf(path, sizeof path, "%.*s\\print%d.jpg", folder, e->xex, shot);
+		data = read_file(path, &size);
+	}
+	for (int i = 0; shot < 1 && i < 2 && !data; i++) {
+		snprintf(path, sizeof path, "%.*s\\%s", folder, e->xex, local[e->kind == ART_BANNER][i]);
 		data = read_file(path, &size);
 	}
 	if (!data) {
 		const uint32_t id = title_id(e->xex);
 		if (!id)
 			return false;
-		snprintf(path, sizeof path, "game:\\capas\\%08X%s.jpg", (unsigned)id, e->banner ? "_fundo" : "");
+		if (shot >= 1) {
+			snprintf(file, sizeof file, "_print%d", shot);
+			snprintf(remote, sizeof remote, "screenlg%d.jpg", shot);
+		} else {
+			snprintf(file, sizeof file, "%s", e->kind == ART_BANNER ? "_fundo" : "");
+			snprintf(remote, sizeof remote, "%s", e->kind == ART_BANNER ? "background.jpg" : "boxartlg.jpg");
+		}
+		snprintf(path, sizeof path, "game:\\capas\\%08X%s.jpg", (unsigned)id, file);
 		data = read_file(path, &size);
-		if (!data && downloading && (data = download(id, e->banner ? "background.jpg" : "boxartlg.jpg", &size)) != NULL) {
+		bool missing = false;
+		if (!data && downloading && (data = download(id, remote, &size, &missing)) != NULL) {
 			mkdir("game:\\capas", 0777);
 			FILE *f = fopen(path, "wb");
 			if (f) {
@@ -195,26 +421,42 @@ static bool find_cover(Entry *e)
 				if (fclose(f) != 0 || !whole)
 					remove(path);
 			}
-			xsdk_log_write("capas: baixada %08X, %u bytes", (unsigned)id, (unsigned)size);
+			xsdk_log_write("capas: baixada %08X%s, %u bytes", (unsigned)id, file, (unsigned)size);
+		} else if (missing) {
+			// marca de um byte: o servidor não tem esta imagem, não precisa perguntar de novo
+			mkdir("game:\\capas", 0777);
+			FILE *f = fopen(path, "wb");
+			if (f) {
+				fputc('-', f);
+				fclose(f);
+			}
 		}
 	}
-	const bool ok = data && decode(e, data, size);
+	// alguns têm no lugar da capa ou do fundo uma arte genérica da Xbox Live, sem nada do jogo
+	const bool generic = data && ((size == GENERIC_SIZE && fnv(data, size) == GENERIC_HASH) ||
+		(size == GENERIC_COVER_SIZE && fnv(data, size) == GENERIC_COVER_HASH));
+	const bool ok = data && !generic && decode(e, data, size);
 	free(data);
 	return ok;
 }
 
-static void *work(void *unused)
+static void *work(void *core)
 {
-	(void)unused;
+	// dois ajudantes, cada um num núcleo longe da thread da tela, para a animação não engasgar
+	xsdk_thread_move((uint32_t)(uintptr_t)core);
 	for (;;) {
-		for (int i = 0; i < used; i++) {
-			if (entries[i].state != WAITING)
-				continue;
-			const bool ok = find_cover(&entries[i]);
+		Entry *best = NULL;
+		const int n = used;
+		for (int i = 0; i < n; i++)
+			if (entries[i].state == WAITING && (!best || entries[i].asked > best->asked))
+				best = &entries[i];
+		if (best && __sync_bool_compare_and_swap(&best->state, WAITING, WORKING)) {
+			const bool ok = find_cover(best);
 			__sync_synchronize();
-			entries[i].state = ok ? DECODED : NONE;
+			best->state = ok ? DECODED : NONE;
+			continue;
 		}
-		nanosleep(&(struct timespec){ .tv_nsec = 100000000 }, NULL);
+		nanosleep(&(struct timespec){ .tv_nsec = 30000000 }, NULL);
 	}
 	return NULL;
 }
@@ -222,9 +464,12 @@ static void *work(void *unused)
 void covers_start(bool download_them)
 {
 	downloading = download_them;
-	pthread_t thread;
-	if (pthread_create(&thread, NULL, work, NULL) == 0)
-		pthread_detach(thread);
+	static const uint8_t cores[] = { 4, 2 };
+	for (int i = 0; i < 2; i++) {
+		pthread_t thread;
+		if (pthread_create(&thread, NULL, work, (void *)(uintptr_t)cores[i]) == 0)
+			pthread_detach(thread);
+	}
 }
 
 void covers_set_download(bool download_them)
@@ -239,31 +484,66 @@ void covers_retry(void)
 			entries[i].state = WAITING;
 }
 
-static const Cover *get(const char *xex, bool banner)
+// A textura é criada na thread que desenha. No máximo uma por quadro, para não engasgar.
+static bool finish(Entry *e)
 {
+	Cover *c = &e->cover;
+	const bool raw = e->data != NULL;
+	NTSTATUS status = xsdk_texture_create(&c->texture, raw ? XSDK_FORMAT_A8R8G8B8 : XSDK_FORMAT_DXT1, (uint32_t)c->width,
+		(uint32_t)c->height, (uint32_t)c->levels, true);
+	if (NT_SUCCESS(status)) {
+		for (int l = 0; l < c->levels; l++) {
+			const uint32_t w = (uint32_t)c->width >> l;
+			xsdk_texture_upload(&c->texture, (uint32_t)l, e->levels[l], raw ? w * 4 : (w + 3) / 4 * 8);
+		}
+		xsdk_gpu_invalidate(c->texture.address, c->texture.size_bytes);
+	}
+	if (NT_SUCCESS(status) && e->blur &&
+		NT_SUCCESS(xsdk_texture_create(&c->blur, XSDK_FORMAT_A8R8G8B8, (uint32_t)e->blur_w, (uint32_t)e->blur_h, 1, true))) {
+		xsdk_texture_upload(&c->blur, 0, e->blur, (uint32_t)e->blur_w * 4);
+		xsdk_gpu_invalidate(c->blur.address, c->blur.size_bytes);
+		c->has_blur = true;
+	}
+	for (int l = 0; l < MAX_LEVELS; l++) {
+		free(e->levels[l]);
+		e->levels[l] = NULL;
+	}
+	free(e->blur);
+	e->blur = NULL;
+	return NT_SUCCESS(status);
+}
+
+static uint32_t finished_at;
+
+void covers_frame(void)
+{
+	clock_now++;
+}
+
+static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t size)
+{
+	const uint32_t hash = fnv(xex, strlen(xex));
 	for (int i = 0; i < used; i++) {
 		Entry *e = &entries[i];
-		if (e->banner != banner || strcmp(e->xex, xex))
+		if (e->hash != hash || e->kind != kind || strcmp(e->xex, xex))
 			continue;
-		if (e->state == DECODED) {
-			// a textura é criada aqui, na thread que desenha
+		e->asked = clock_now;
+		if (e->state == DECODED && finished_at != clock_now) {
+			finished_at = clock_now;
 			__sync_synchronize();
-			const NTSTATUS status = xsdk_texture_create(&e->cover.texture, XSDK_FORMAT_A8R8G8B8,
-				(uint32_t)e->cover.width, (uint32_t)e->cover.height, 1, true);
-			if (NT_SUCCESS(status)) {
-				xsdk_texture_upload(&e->cover.texture, 0, e->pixels, (uint32_t)e->cover.width * 4);
-				xsdk_gpu_invalidate(e->cover.texture.address, e->cover.texture.size_bytes);
-			}
-			free(e->pixels);
-			e->pixels = NULL;
-			e->state = NT_SUCCESS(status) ? READY : NONE;
+			e->state = finish(e) ? READY : NONE;
 		}
 		return e->state == READY ? &e->cover : NULL;
 	}
 	if (used < MAX_COVERS) {
-		snprintf(entries[used].xex, sizeof entries[used].xex, "%s", xex);
-		entries[used].banner = banner;
-		entries[used].state = WAITING;
+		Entry *e = &entries[used];
+		snprintf(e->xex, sizeof e->xex, "%s", xex);
+		e->hash = hash;
+		e->kind = kind;
+		e->data = data;
+		e->size = size;
+		e->asked = clock_now;
+		e->state = WAITING;
 		__sync_synchronize();
 		used++;
 	}
@@ -272,10 +552,55 @@ static const Cover *get(const char *xex, bool banner)
 
 const Cover *cover_get(const char *xex)
 {
-	return get(xex, false);
+	return get(xex, ART_COVER, NULL, 0);
 }
 
 const Cover *banner_get(const char *xex)
 {
-	return get(xex, true);
+	return get(xex, ART_BANNER, NULL, 0);
+}
+
+const Cover *shot_get(const char *xex, int n)
+{
+	return get(xex, ART_SHOT + n, NULL, 0);
+}
+
+static const uint8_t wallpaper[] = {
+#embed "arte/fundo.jpg"
+};
+static const uint8_t wallpaper_glass[] = {
+#embed "arte/fundo_vidro.jpg"
+};
+static const uint8_t look_tahoe[] = {
+#embed "arte/tema_tahoe.jpg"
+};
+static const uint8_t look_steamos[] = {
+#embed "arte/tema_steamos.jpg"
+};
+static const uint8_t look_ps5[] = {
+#embed "arte/tema_ps5.jpg"
+};
+static const uint8_t look_xbox[] = {
+#embed "arte/tema_xbox.jpg"
+};
+static const uint8_t look_switch2[] = {
+#embed "arte/tema_switch2.jpg"
+};
+
+const Cover *art_get(Art which)
+{
+	static const struct {
+		const char *name;
+		const uint8_t *data;
+		size_t size;
+	} all[] = {
+		{ "@fundo", wallpaper, sizeof wallpaper },
+		{ "@vidro", wallpaper_glass, sizeof wallpaper_glass },
+		{ "@tahoe", look_tahoe, sizeof look_tahoe },
+		{ "@steamos", look_steamos, sizeof look_steamos },
+		{ "@ps5", look_ps5, sizeof look_ps5 },
+		{ "@xbox", look_xbox, sizeof look_xbox },
+		{ "@switch2", look_switch2, sizeof look_switch2 },
+	};
+	return get(all[which].name, ART_OWN, all[which].data, all[which].size);
 }

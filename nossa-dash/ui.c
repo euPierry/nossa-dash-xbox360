@@ -1,7 +1,5 @@
 #include "ui.h"
 
-#include <math.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "atlas.h"
@@ -11,12 +9,18 @@
 #include "xsdk/shader.h"
 #include "xsdk/texture.h"
 
-enum { MAX_QUADS = 6000, FLOATS = 8, STRIDE = FLOATS * 4, FRAMES = 3 };
+enum { MAX_QUADS = 3500, FLOATS = 16, STRIDE = FLOATS * 4, FRAMES = 3 };
 
 static const XsdkVertexElement layout[] = {
 	{ .usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT2, .offset_bytes = 0 },
 	{ .usage = XSDK_USAGE_COLOR, .format = XSDK_VERTEX_FLOAT4, .offset_bytes = 8 },
 	{ .usage = XSDK_USAGE_TEXCOORD, .format = XSDK_VERTEX_FLOAT2, .offset_bytes = 24 },
+	{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 1, .format = XSDK_VERTEX_FLOAT4, .offset_bytes = 32 },
+	{ .usage = XSDK_USAGE_TEXCOORD, .usage_index = 2, .format = XSDK_VERTEX_FLOAT4, .offset_bytes = 48 },
+};
+
+static const uint8_t atlas_alpha[ATLAS_W * ATLAS_H] = {
+#embed "arte/atlas.bin"
 };
 
 static XsdkShader vertex_shader, pixel_shader;
@@ -27,26 +31,50 @@ static volatile uint32_t *buffers[FRAMES];
 static float vertices[MAX_QUADS * 6 * FLOATS];
 static int quads, frame;
 static float scale = 1;
+static const XsdkTexture *glass;
 
 void ui_set_scale(int percent)
 {
 	scale = (float)percent / 100.0f;
 }
 
-// trechos seguidos do lote que usam a mesma textura (NULL = atlas)
-enum { MAX_RUNS = 512 };
+// trechos seguidos do lote que usam a mesma textura (NULL = atlas) e o mesmo recorte
+enum { MAX_RUNS = 768 };
 static struct {
 	const XsdkTexture *image;
 	int first;
+	uint16_t clip[4];
 } runs[MAX_RUNS];
 static int run_count;
+static uint16_t clip[4] = { 0, 0, 1280, 720 };
 
 static void use(const XsdkTexture *image)
 {
-	if (run_count && (runs[run_count - 1].image == image || run_count == MAX_RUNS))
-		return;
+	if (run_count) {
+		const bool same = runs[run_count - 1].image == image && !memcmp(runs[run_count - 1].clip, clip, sizeof clip);
+		if (same || run_count == MAX_RUNS)
+			return;
+	}
 	runs[run_count].image = image;
+	memcpy(runs[run_count].clip, clip, sizeof clip);
 	runs[run_count++].first = quads;
+}
+
+void ui_clip(float x, float y, float w, float h)
+{
+	const float x0 = 640 + (x - 640) * scale, y0 = 360 + (y - 360) * scale;
+	const float x1 = 640 + (x + w - 640) * scale, y1 = 360 + (y + h - 360) * scale;
+	clip[0] = (uint16_t)(x0 < 0 ? 0 : x0);
+	clip[1] = (uint16_t)(y0 < 0 ? 0 : y0);
+	clip[2] = (uint16_t)((x1 > 1280 ? 1280 : x1) - clip[0]);
+	clip[3] = (uint16_t)((y1 > 720 ? 720 : y1) - clip[1]);
+}
+
+void ui_noclip(void)
+{
+	clip[0] = clip[1] = 0;
+	clip[2] = 1280;
+	clip[3] = 720;
 }
 
 bool ui_init(void)
@@ -55,22 +83,20 @@ bool ui_init(void)
 	if (NT_SUCCESS(status))
 		status = xsdk_shader_load(&pixel_shader, ui_frag.container, ui_frag.container_bytes);
 	if (NT_SUCCESS(status))
-		status = xsdk_shader_set_vertex_layout(&vertex_shader, layout, 3, (const uint32_t[]){ STRIDE });
+		status = xsdk_shader_set_vertex_layout(&vertex_shader, layout, 5, (const uint32_t[]){ STRIDE });
 	if (NT_SUCCESS(status))
-		status = xsdk_texture_create(&texture, XSDK_FORMAT_A8R8G8B8, ATLAS_W, ATLAS_H, 1, true);
-	uint32_t *texels = NT_SUCCESS(status) ? malloc((size_t)ATLAS_W * ATLAS_H * 4) : NULL;
-	if (!texels) {
+		status = xsdk_texture_create(&texture, XSDK_FORMAT_R8, ATLAS_W, ATLAS_H, 1, true);
+	if (!NT_SUCCESS(status)) {
 		xsdk_log_write("ui: falhou 0x%08X", (unsigned)status);
 		return false;
 	}
-	for (int i = 0; i < ATLAS_W * ATLAS_H; i++)
-		texels[i] = (uint32_t)atlas_alpha[i] << 24 | 0x00FFFFFF;
-	xsdk_texture_upload(&texture, 0, texels, ATLAS_W * 4);
+	// o byte vira a opacidade, sobre branco
+	xsdk_texture_swizzle(&texture, (const uint32_t[4]){ XSDK_CHANNEL_ONE, XSDK_CHANNEL_ONE, XSDK_CHANNEL_ONE, XSDK_CHANNEL_RED });
+	xsdk_texture_upload(&texture, 0, atlas_alpha, ATLAS_W);
 	xsdk_gpu_invalidate(texture.address, texture.size_bytes);
-	free(texels);
 	const XsdkSampler s = { .mag_filter = XSDK_FILTER_LINEAR,
 		.min_filter = XSDK_FILTER_LINEAR,
-		.mip_filter = XSDK_FILTER_POINT,
+		.mip_filter = XSDK_FILTER_LINEAR,
 		.address_u = XSDK_ADDRESS_CLAMP,
 		.address_v = XSDK_ADDRESS_CLAMP };
 	xsdk_texture_sampler_state(&sampler, &s);
@@ -92,6 +118,7 @@ void ui_begin(void)
 {
 	quads = 0;
 	run_count = 0;
+	ui_noclip();
 }
 
 void ui_end(void)
@@ -113,126 +140,169 @@ void ui_end(void)
 		const int first = runs[i].first, end = i + 1 < run_count ? runs[i + 1].first : quads;
 		if (end <= first)
 			continue;
+		const uint16_t *c = runs[i].clip;
+		if (!c[2] || !c[3])
+			continue;
+		if (!i || memcmp(c, runs[i - 1].clip, sizeof runs[i].clip))
+			xsdk_gpu_set_scissor(c[0], c[1], c[2], c[3]);
 		xsdk_gpu_set_texture(UI_FRAG_SAMPLER_0_0, runs[i].image ? runs[i].image : &texture, &sampler);
 		xsdk_gpu_set_vertices(0, xsdk_gpu_address(out) + (uint32_t)first * 6 * STRIDE, (uint32_t)(end - first) * 6 * STRIDE);
 		xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_LIST, (uint32_t)(end - first) * 6);
 	}
 }
 
-// Um retângulo com um pedaço do atlas (u, v em texels) e cor em cima e embaixo.
-static void raw_quad(float x, float y, float w, float h, float u, float v, float uw, float vh, uint32_t top, uint32_t bottom)
+typedef struct {
+	float u0, v0, u1, v1;                 // textura nos cantos
+	uint32_t corner[4];                   // cor: alto-esquerda, alto-direita, baixo-esquerda, baixo-direita
+	float lx0, ly0, lx1, ly1;             // posição a partir do centro nos cantos
+	float half_w, half_h, radius, soft, thick;
+} Quad;
+
+static void put(float x0, float y0, float x1, float y1, const Quad *q)
 {
-	if (quads >= MAX_QUADS || w <= 0 || h <= 0)
+	if (quads >= MAX_QUADS || x1 <= x0 || y1 <= y0 || x1 <= 0 || y1 <= 0 || x0 >= 1280 || y0 >= 720)
 		return;
 	static const int corner[6][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
 	float *p = &vertices[quads++ * 6 * FLOATS];
 	for (int i = 0; i < 6; i++, p += FLOATS) {
 		const int cx = corner[i][0], cy = corner[i][1];
-		const uint32_t c = cy ? bottom : top;
-		p[0] = 640 + (x + (cx ? w : 0) - 640) * scale;
-		p[1] = 360 + (y + (cy ? h : 0) - 360) * scale;
+		const uint32_t c = q->corner[cy * 2 + cx];
+		p[0] = 640 + ((cx ? x1 : x0) - 640) * scale;
+		p[1] = 360 + ((cy ? y1 : y0) - 360) * scale;
 		p[2] = (float)(c >> 16 & 255) / 255.0f;
 		p[3] = (float)(c >> 8 & 255) / 255.0f;
 		p[4] = (float)(c & 255) / 255.0f;
 		p[5] = (float)(c >> 24) / 255.0f;
-		p[6] = u + (cx ? uw : 0);
-		p[7] = v + (cy ? vh : 0);
+		p[6] = cx ? q->u1 : q->u0;
+		p[7] = cy ? q->v1 : q->v0;
+		p[8] = cx ? q->lx1 : q->lx0;
+		p[9] = cy ? q->ly1 : q->ly0;
+		p[10] = q->half_w;
+		p[11] = q->half_h;
+		p[12] = q->radius;
+		p[13] = 1 / q->soft;
+		p[14] = q->thick;
+		p[15] = 0;
 	}
 }
 
-static void quad(float x, float y, float w, float h, float u, float v, float uw, float vh, uint32_t top, uint32_t bottom)
+enum { FILLED = 8000 }; // espessura maior que qualquer forma: sem miolo vazio
+#define WHITE_U ((SPR_WHITE.x + 4.0f) / ATLAS_W)
+#define WHITE_V ((SPR_WHITE.y + 4.0f) / ATLAS_H)
+
+// Forma cheia ou anel; a geometria passa um pouco da borda para caber a suavidade.
+static void shape(float x, float y, float w, float h, float radius, float soft, float thick, uint32_t top, uint32_t bottom)
 {
+	const float pad = soft / 2 + 0.5f, m = (w < h ? w : h) / 2;
 	use(NULL);
-	raw_quad(x, y, w, h, u / ATLAS_W, v / ATLAS_H, uw / ATLAS_W, vh / ATLAS_H, top, bottom);
+	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { top, top, bottom, bottom },
+		-w / 2 - pad, -h / 2 - pad, w / 2 + pad, h / 2 + pad, w / 2, h / 2, radius < m ? radius : m, soft, thick };
+	put(x - pad, y - pad, x + w + pad, y + h + pad, &q);
 }
 
-void ui_image(const XsdkTexture *image, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
-	int radius, uint32_t argb)
+// sem cantos: a máscara fica sempre aberta
+static void flat(float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t tl, uint32_t tr,
+	uint32_t bl, uint32_t br)
 {
-	use(image);
-	const float du = (u1 - u0) / w, dv = (v1 - v0) / h;
-	const int r = radius < h / 2 ? radius : (int)(h / 2);
-	// os cantos redondos saem em faixas de 2 pixels, cada uma recuada conforme o círculo
-	for (int edge = 0; edge < r; edge += 2) {
-		const float step = edge + 2 > r ? (float)(r - edge) : 2.0f;
-		const float d = r - edge - step / 2;
-		const float inset = r - sqrtf((float)r * r - d * d);
-		const float ys[2] = { (float)edge, h - edge - step };
-		for (int k = 0; k < 2; k++)
-			raw_quad(x + inset, y + ys[k], w - 2 * inset, step, u0 + inset * du, v0 + ys[k] * dv,
-				(w - 2 * inset) * du, step * dv, argb, argb);
-	}
-	raw_quad(x, y + r, w, h - 2 * r, u0, v0 + r * dv, u1 - u0, (h - 2 * r) * dv, argb, argb);
-}
-
-// meio do quadrado branco, sem vizinhos
-static void solid(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
-{
-	quad(x, y, w, h, SPR_WHITE.x + 4, SPR_WHITE.y + 4, 0, 0, top, bottom);
+	const Quad q = { u0, v0, u1, v1, { tl, tr, bl, br }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED };
+	put(x, y, x + w, y + h, &q);
 }
 
 void ui_rect(float x, float y, float w, float h, uint32_t argb)
 {
-	solid(x, y, w, h, argb, argb);
+	ui_gradient(x, y, w, h, argb, argb);
 }
 
 void ui_gradient(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
 {
-	solid(x, y, w, h, top, bottom);
+	use(NULL);
+	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, top, top, bottom, bottom);
 }
 
-static uint32_t mix(uint32_t a, uint32_t b, float t)
+void ui_hgradient(float x, float y, float w, float h, uint32_t left, uint32_t right)
 {
-	uint32_t c = 0;
-	for (int shift = 0; shift < 32; shift += 8) {
-		const float x = (float)(a >> shift & 255), y = (float)(b >> shift & 255);
-		c |= (uint32_t)(x + (y - x) * t + 0.5f) << shift;
-	}
-	return c;
+	use(NULL);
+	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, left, right, left, right);
 }
 
-void ui_round(float x, float y, float w, float h, int radius, uint32_t top, uint32_t bottom)
+void ui_round(float x, float y, float w, float h, float radius, uint32_t top, uint32_t bottom)
 {
-	const Sprite dot = radius <= 4 ? SPR_DOT4 : radius <= 8 ? SPR_DOT8 : radius <= 12 ? SPR_DOT12 : SPR_DOT20;
-	const float r = dot.w / 2.0f;
-	const uint32_t upper = mix(top, bottom, r / h), lower = mix(top, bottom, 1 - r / h);
-	quad(x, y, r, r, dot.x, dot.y, r, r, top, upper);
-	quad(x + w - r, y, r, r, dot.x + r, dot.y, r, r, top, upper);
-	quad(x, y + h - r, r, r, dot.x, dot.y + r, r, r, lower, bottom);
-	quad(x + w - r, y + h - r, r, r, dot.x + r, dot.y + r, r, r, lower, bottom);
-	solid(x + r, y, w - 2 * r, r, top, upper);
-	solid(x, y + r, w, h - 2 * r, upper, lower);
-	solid(x + r, y + h - r, w - 2 * r, r, lower, bottom);
+	shape(x, y, w, h, radius, 1, FILLED, top, bottom);
+}
+
+void ui_ring(float x, float y, float w, float h, float radius, float gap, float thick, uint32_t argb)
+{
+	const float o = gap + thick;
+	shape(x - o, y - o, w + 2 * o, h + 2 * o, radius + o, 1, thick, argb, argb);
+}
+
+void ui_border(float x, float y, float w, float h, float radius, float thick, uint32_t argb)
+{
+	shape(x, y, w, h, radius, 1, thick, argb, argb);
 }
 
 void ui_circle(float cx, float cy, float d, uint32_t argb)
 {
-	quad(cx - d / 2, cy - d / 2, d, d, SPR_DOT40.x, SPR_DOT40.y, SPR_DOT40.w, SPR_DOT40.h, argb, argb);
+	shape(cx - d / 2, cy - d / 2, d, d, d / 2, 1, FILLED, argb, argb);
 }
 
-void ui_shadow(float x, float y, float w, float h, uint32_t argb)
+void ui_shadow(float x, float y, float w, float h, float radius, float blur, uint32_t argb)
 {
-	// 9 fatias: bordas de 48 texels, 32 delas para fora do retângulo
-	const float b = 48, o = 28;
-	const float xs[4] = { x - o, x - o + b, x + w + o - b, x + w + o };
-	const float ys[4] = { y - o, y - o + b, y + h + o - b, y + h + o };
-	const float t[4] = { 0, 48, 80, 128 };
-	for (int j = 0; j < 3; j++)
-		for (int i = 0; i < 3; i++)
-			quad(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], SPR_SHADOW.x + t[i], SPR_SHADOW.y + t[j],
-				t[i + 1] - t[i], t[j + 1] - t[j], argb, argb);
+	shape(x, y, w, h, radius + blur / 3, blur * 1.5f, FILLED, argb, argb);
 }
 
-void ui_glow(float x, float y, float w, float h, uint32_t argb)
+void ui_glow(float cx, float cy, float rx, float ry, uint32_t argb)
 {
-	quad(x, y, w, h, SPR_GLOW.x, SPR_GLOW.y, SPR_GLOW.w, SPR_GLOW.h, argb, argb);
+	// a distância é medida num círculo de raio 1000, esticado para o tamanho pedido
+	use(NULL);
+	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { argb, argb, argb, argb }, -1000, -1000, 1000, 1000, 500, 500, 500, 1000,
+		FILLED };
+	put(cx - rx, cy - ry, cx + rx, cy + ry, &q);
+}
+
+void ui_image(const XsdkTexture *image, float x, float y, float w, float h, float u0, float v0, float u1, float v1,
+	float radius, uint32_t argb)
+{
+	use(image);
+	if (radius <= 0) {
+		flat(x, y, w, h, u0, v0, u1, v1, argb, argb, argb, argb);
+		return;
+	}
+	const float du = (u1 - u0) / w, dv = (v1 - v0) / h, m = (w < h ? w : h) / 2;
+	const Quad q = { u0 - du, v0 - dv, u1 + du, v1 + dv, { argb, argb, argb, argb }, -w / 2 - 1, -h / 2 - 1, w / 2 + 1, h / 2 + 1,
+		w / 2, h / 2, radius < m ? radius : m, 1, FILLED };
+	put(x - 1, y - 1, x + w + 1, y + h + 1, &q);
+}
+
+void ui_backdrop(const XsdkTexture *blurred)
+{
+	glass = blurred;
+}
+
+void ui_glass(float x, float y, float w, float h, float radius)
+{
+	ui_shadow(x, y + 14, w, h, radius, 40, 0x3006305A);
+	if (glass)
+		ui_image(glass, x, y, w, h, x / 1280, y / 720, (x + w) / 1280, (y + h) / 720, radius, 0xFFFFFFFF);
+	ui_round(x, y, w, h, radius, 0x8CFFFFFF, 0x52FFFFFF);
+	ui_border(x, y, w, h, radius, 1, 0x70FFFFFF);
+	// brilho que corre pela borda de cima
+	ui_hgradient(x + radius * 0.7f, y, w * 0.25f, 1.5f, 0x20FFFFFF, 0xC0FFFFFF);
+	ui_rect(x + radius * 0.7f + w * 0.25f, y, w * 0.5f - radius * 1.4f, 1.5f, 0xC0FFFFFF);
+	ui_hgradient(x + w * 0.75f - radius * 0.7f, y, w * 0.25f, 1.5f, 0xC0FFFFFF, 0x20FFFFFF);
+}
+
+static void sprite(float x, float y, float w, float h, int sx, int sy, int sw, int sh, uint32_t argb)
+{
+	use(NULL);
+	flat(x, y, w, h, (float)sx / ATLAS_W, (float)sy / ATLAS_H, (float)(sx + sw) / ATLAS_W, (float)(sy + sh) / ATLAS_H, argb,
+		argb, argb, argb);
 }
 
 void ui_icon(UiIcon icon, float x, float y, float size, uint32_t argb)
 {
-	const Sprite all[] = { SPR_HOME, SPR_GRID, SPR_FOLDER, SPR_WIFI, SPR_GEAR, SPR_INFO, SPR_POWER, SPR_STAR };
-	const Sprite s = all[icon];
-	quad(x, y, size, size, s.x, s.y, s.w, s.h, argb, argb);
+	const Sprite s = size > 36 ? atlas_icons_56[icon] : atlas_icons_28[icon];
+	sprite(x, y, size, size, s.x, s.y, s.w, s.h, argb);
 }
 
 // próximo caractere UTF-8 (até 3 bytes)
@@ -253,7 +323,12 @@ static uint32_t next(const char **s)
 
 static const Glyph *glyph(UiFont font, uint32_t c)
 {
-	for (int i = 0; i < GLYPHS; i++)
+	// ASCII e Latin-1 ficam em ordem; o resto é procurado
+	if (c >= 32 && c < 127)
+		return &atlas_glyphs[font][c - 32];
+	if (c >= 160 && c < 256)
+		return &atlas_glyphs[font][95 + c - 160];
+	for (int i = 95 + 96; i < GLYPHS; i++)
 		if (atlas_chars[i] == c)
 			return &atlas_glyphs[font][i];
 	return &atlas_glyphs[font]['?' - 32];
@@ -261,24 +336,26 @@ static const Glyph *glyph(UiFont font, uint32_t c)
 
 float ui_width(UiFont font, const char *s)
 {
-	float w = 0;
+	int w = 0;
 	while (*s)
 		w += glyph(font, next(&s))->advance;
-	return w;
+	return w / 64.0f;
 }
 
 float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
 {
 	const bool cut = max > 0 && ui_width(font, s) > max;
-	const float limit = cut ? max - glyph(font, 0x2026)->advance : 0;
+	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f : 0;
 	float pen = 0;
 	while (*s) {
 		const Glyph *g = glyph(font, next(&s));
-		const bool stop = cut && pen + g->advance > limit;
+		const float advance = g->advance / 64.0f;
+		const bool stop = cut && pen + advance > limit;
 		if (stop)
 			g = glyph(font, 0x2026);
-		quad((float)(int)(x + pen) + g->ox, (float)(int)y + g->oy, g->w, g->h, g->x, g->y, g->w, g->h, argb, argb);
-		pen += g->advance;
+		if (g->w)
+			sprite((float)(int)(x + pen + 0.5f) + g->ox, (float)(int)(y + 0.5f) + g->oy, g->w, g->h, g->x, g->y, g->w, g->h, argb);
+		pen += stop ? g->advance / 64.0f : advance;
 		if (stop)
 			break;
 	}

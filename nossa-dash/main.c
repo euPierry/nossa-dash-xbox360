@@ -1,4 +1,4 @@
-// Nossa Dash: dashboard própria no estilo SteamOS. Start abre o menu.
+// Nossa Dash: dashboard própria para Xbox 360, em cinco estilos. Start abre o menu.
 #include <dirent.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -24,9 +24,12 @@
 #include "xsdk/net.h"
 #include "xsdk/present.h"
 #include "xsdk/texture.h"
+#include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
-enum { MAX_ITEMS = 128, TABS = 5, CARDS = 3, MAX_RECENT = 8, MAX_FILES = 256, ROWS = 15, MAX_FOLDERS = 16 };
+#define VERSION "7.0"
+
+enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
 
 typedef struct {
 	char name[64];
@@ -36,6 +39,9 @@ typedef struct {
 
 static Item items[MAX_ITEMS];
 static int count;
+// a procura roda noutra thread e enche esta lista; a tela troca quando termina
+static Item found[MAX_ITEMS];
+static int found_count;
 static bool scanning_games;
 // itens da aba atual
 static int shown[MAX_ITEMS];
@@ -72,7 +78,7 @@ static void save_data(void)
 	if (!f)
 		return;
 	fprintf(f, "O %d\n", reverse_order);
-	fprintf(f, "T %d\n", theme);
+	fprintf(f, "E %d\n", theme);
 	fprintf(f, "C %d\n", download_covers);
 	fprintf(f, "N %d\n", ftp_allowed);
 	fprintf(f, "D %d\n", show_stats);
@@ -110,8 +116,11 @@ static void load_data(void)
 			show_stats = line[2] == '1';
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
-		else if (line[0] == 'T')
-			theme = line[2] >= '0' && line[2] < '0' + 7 ? line[2] - '0' : 0;
+		else if (line[0] == 'E')
+			theme = line[2] >= '0' && line[2] < '5' ? line[2] - '0' : 0;
+		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
+			// número dos temas até a versão 6.9: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
+			theme = "11134220"[line[2] - '0'] - '0';
 		else if (line[0] == 'F' && fav_count < MAX_ITEMS)
 			snprintf(favs[fav_count++], 256, "%.255s", line + 2);
 		else if (line[0] == 'R' && recent_count < MAX_RECENT)
@@ -196,6 +205,48 @@ static bool is_retail_game(const char *xex)
 	return code[0] >= 'A' && code[1] >= '0' && strstr(publishers, code) != NULL;
 }
 
+// Plugins de sistema (o AnyLink) só enxergam "Hdd:" se o nome existir também do lado do sistema; sem
+// isso ele não acha o firmware do dongle nem guarda as configurações. Se já existir, a chamada só recusa.
+static void link_system_drives(void)
+{
+	static const char *const names[] = { "\\System??\\Hdd:", "\\System??\\Hdd1:" };
+	static const char disk[] = "\\Device\\Harddisk0\\Partition1";
+	const ANSI_STRING target = { sizeof disk - 1, sizeof disk, disk };
+	for (int i = 0; i < 2; i++) {
+		const uint16_t n = (uint16_t)strlen(names[i]);
+		const ANSI_STRING link = { n, (uint16_t)(n + 1), names[i] };
+		xsdk_log_write("dash: nome %s: 0x%08X", names[i], (unsigned)ObCreateSymbolicLink(&link, &target));
+	}
+}
+
+static bool is_program(const char *name)
+{
+	static const char *const programs[] = { "XeXMenu", "MoonX360", "NexusPlay", "Aurora", "DashLaunch" };
+	for (int i = 0; i < 5; i++)
+		if (!strcasecmp(name, programs[i]))
+			return true;
+	return false;
+}
+
+// Nome mostrado na tela: o título do jogo, não o nome da pasta.
+static void pretty_name(char *out, size_t size, const char *folder)
+{
+	static const char *const titles[][2] = {
+		{ "Forza_Horizon_1", "Forza Horizon" }, { "Forza_Horizon_2", "Forza Horizon 2" },
+		{ "SuperMarioSunshine", "Super Mario Sunshine" }, { "Tricky_Towers", "Tricky Towers" },
+		{ "XeXMenu", "XeX Menu" }, { "MoonX360", "Moonlight" }, { "NexusPlay", "Nexus Play" },
+	};
+	for (size_t i = 0; i < sizeof titles / sizeof titles[0]; i++)
+		if (!strcasecmp(folder, titles[i][0])) {
+			snprintf(out, size, "%s", titles[i][1]);
+			return;
+		}
+	snprintf(out, size, "%.63s", folder);
+	for (char *c = out; *c; c++)
+		if (*c == '_')
+			*c = ' ';
+}
+
 // Entra na lista a pasta que tiver default.xex ou um .xex com o nome dela.
 static bool add_if_title(const char *folder, const char *name)
 {
@@ -209,16 +260,17 @@ static bool add_if_title(const char *folder, const char *name)
 			continue;
 		fclose(f);
 		bool skip = false;
-		for (int k = 0; k < count; k++)
-			skip |= !strcasecmp(items[k].path, path);
+		for (int k = 0; k < found_count; k++)
+			skip |= !strcasecmp(found[k].path, path);
 		for (int k = 0; k < hidden_count; k++)
 			skip |= !strcmp(hidden[k], path);
-		if (!skip && count < MAX_ITEMS) {
-			snprintf(items[count].name, sizeof items[count].name, "%.63s", name);
-			items[count].game = scanning_games && is_retail_game(path);
-			snprintf(items[count].path, sizeof items[count].path, "%s", path);
+		if (!skip && found_count < MAX_ITEMS) {
+			pretty_name(found[found_count].name, sizeof found[found_count].name, name);
+			// tudo das pastas de jogos é jogo (ports e indies não têm TitleID de editora), menos os programas conhecidos
+			found[found_count].game = scanning_games && !is_program(name);
+			snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
 			xsdk_log_write("dash: %s", path);
-			count++;
+			found_count++;
 		}
 		return true;
 	}
@@ -255,13 +307,13 @@ static void add_package(const char *path)
 	fclose(f);
 	if (n < sizeof head || (memcmp(head, "LIVE", 4) && memcmp(head, "PIRS", 4) && memcmp(head, "CON ", 4)))
 		return;
-	for (int k = 0; k < count; k++)
-		if (!strcasecmp(items[k].path, path))
+	for (int k = 0; k < found_count; k++)
+		if (!strcasecmp(found[k].path, path))
 			return;
 	for (int k = 0; k < hidden_count; k++)
 		if (!strcmp(hidden[k], path))
 			return;
-	if (count >= MAX_ITEMS)
+	if (found_count >= MAX_ITEMS)
 		return;
 	// nome de exibição em UTF-16 big endian, em 0x411; fora do ASCII vira o mais próximo possível
 	char name[64];
@@ -276,12 +328,25 @@ static void add_package(const char *path)
 	const uint32_t id = (uint32_t)head[0x360] << 24 | head[0x361] << 16 | head[0x362] << 8 | head[0x363];
 	if (!len)
 		snprintf(name, sizeof name, "%08X", (unsigned)id);
-	snprintf(items[count].name, sizeof items[count].name, "%s", name);
-	snprintf(items[count].path, sizeof items[count].path, "%s", path);
+	snprintf(found[found_count].name, sizeof found[found_count].name, "%s", name);
+	snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
 	// homebrew empacotado (XeXMenu, C0DE9999) vai para Programas
-	items[count].game = is_retail_game(path);
+	found[found_count].game = is_retail_game(path);
 	xsdk_log_write("dash: GOD %s (%s)", path, name);
-	count++;
+	found_count++;
+}
+
+// Pasta de jogo solto (XEX): não tem pacote GOD dentro.
+static bool has_default_xex(const char *folder)
+{
+	char path[256];
+	if (snprintf(path, sizeof path, "%s\\default.xex", folder) >= (int)sizeof path)
+		return false;
+	FILE *file = fopen(path, "rb");
+	if (!file)
+		return false;
+	fclose(file);
+	return true;
 }
 
 // Procura <TitleID>\00007000 (GOD), 000D0000 (Arcade) e 00080000 (demo) logo abaixo de base.
@@ -292,7 +357,9 @@ static void scan_god_root(const char *base, int depth)
 		return;
 	struct dirent *t;
 	while ((t = readdir(titles)) != NULL) {
-		if (t->d_name[0] == '.' || !strcasecmp(t->d_name, "FFFE07D1") || !strcasecmp(t->d_name, "NossaDash"))
+		// só pastas: testar arquivo como se fosse pasta atrasava a abertura
+		if (t->d_type != DT_DIR || t->d_name[0] == '.' || !strcasecmp(t->d_name, "FFFE07D1") ||
+			!strcasecmp(t->d_name, "NossaDash"))
 			continue;
 		char sub[256];
 		if (snprintf(sub, sizeof sub, "%s\\%s", base, t->d_name) >= (int)sizeof sub)
@@ -319,7 +386,7 @@ static void scan_god_root(const char *base, int depth)
 			closedir(packs);
 		}
 		// Games\Nome do jogo\<TitleID>\00007000: desce mais um nível
-		if (!any && depth > 0)
+		if (!any && depth > 0 && !has_default_xex(sub))
 			scan_god_root(sub, depth - 1);
 	}
 	closedir(titles);
@@ -341,7 +408,8 @@ static int by_name(const void *a, const void *b)
 
 // TitleID do jogo no leitor, 0 sem disco. Quem olha é uma thread à parte, porque o leitor demora a responder.
 static volatile uint32_t disc_id;
-static volatile bool disc_moved;
+
+static volatile bool scan_wanted, scan_ready, scan_busy;
 
 static void scan_all(void)
 {
@@ -349,7 +417,7 @@ static void scan_all(void)
 	disc_id = transfer_busy() ? disc_id : title_id("dvd:\\default.xex");
 	static const char *const drives[] = { "hdd:\\", "usb:\\" };
 	static const char *const game_dirs[] = { "Games", "Jogos", "XBOX 360", "XBLA", "Xbox Original" };
-	count = 0;
+	found_count = 0;
 	// primeiro as pastas de jogos, pra que o item já entre marcado como jogo
 	scanning_games = true;
 	for (int d = 0; d < 2; d++)
@@ -372,20 +440,68 @@ static void scan_all(void)
 		snprintf(base, sizeof base, "%sApps", drives[d]);
 		scan(base);
 	}
-	qsort(items, (size_t)count, sizeof items[0], by_name);
+	qsort(found, (size_t)found_count, sizeof found[0], by_name);
 	// o jogo que está no leitor vem na frente de todos
-	if (disc_id && count < MAX_ITEMS) {
-		memmove(&items[1], &items[0], (size_t)count * sizeof items[0]);
-		snprintf(items[0].name, sizeof items[0].name, "Disco no leitor");
-		snprintf(items[0].path, sizeof items[0].path, "dvd:\\default.xex");
-		items[0].game = true;
-		count++;
+	if (disc_id && found_count < MAX_ITEMS) {
+		memmove(&found[1], &found[0], (size_t)found_count * sizeof found[0]);
+		snprintf(found[0].name, sizeof found[0].name, "Disco no leitor");
+		snprintf(found[0].path, sizeof found[0].path, "dvd:\\default.xex");
+		found[0].game = true;
+		found_count++;
 	}
-	xsdk_log_write("dash: %d itens", count);
+	xsdk_log_write("dash: %d itens", found_count);
+}
+
+static void *scan_thread(void *unused)
+{
+	(void)unused;
+	xsdk_thread_move(5);
+	for (;;) {
+		if (scan_wanted && !scan_ready) {
+			scan_wanted = false;
+			scan_busy = true;
+			scan_all();
+			__sync_synchronize();
+			scan_ready = true;
+			scan_busy = false;
+		}
+		nanosleep(&(struct timespec){ .tv_nsec = 50000000 }, NULL);
+	}
+	return NULL;
+}
+
+// A lista da última vez fica guardada: a dash abre com ela na hora e confere o HD depois.
+static void load_list(void)
+{
+	FILE *f = fopen("game:\\biblioteca.txt", "rb");
+	if (!f)
+		return;
+	char line[400];
+	while (count < MAX_ITEMS && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		char *bar = strchr(line, '|');
+		if (!bar || strlen(line) < 5 || strlen(bar + 1) > 255)
+			continue;
+		*bar = 0;
+		items[count].game = line[0] == 'J';
+		snprintf(items[count].name, sizeof items[count].name, "%.63s", line + 2);
+		snprintf(items[count++].path, sizeof items[0].path, "%.255s", bar + 1);
+	}
+	fclose(f);
+}
+
+static void save_list(void)
+{
+	FILE *f = fopen("game:\\biblioteca.txt", "wb");
+	if (!f)
+		return;
+	for (int i = 0; i < count; i++)
+		if (strncmp(items[i].path, "dvd:", 4) && !strchr(items[i].name, '|'))
+			fprintf(f, "%c %s|%s\n", items[i].game ? 'J' : 'P', items[i].name, items[i].path);
+	fclose(f);
 }
 
 static bool ftp_on;
-static bool hide_armed;
 
 // Grava o quadro (BGRA, 1280x720) em game:\\tela.raw para o PC conferir.
 static bool save_screen(uint32_t address)
@@ -414,18 +530,27 @@ static bool save_screen(uint32_t address)
 
 static const char *const tab_names[TABS] = { "Jogos", "Programas", "Favoritos", "Recentes", "Tudo" };
 
-static void filter(int tab)
+// Listas da tela inicial, com o que foi aberto por último na frente. No Tahoe e no PS5 as abas Jogos e Programas têm
+// cada uma a sua; nos outros estilos não há abas e aparece tudo.
+enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS };
+
+static void filter(int list)
 {
+	const bool home = list >= EVERYTHING;
 	shown_count = 0;
-	if (tab == 3) {
+	if (list == 3 || home)
 		for (int r = 0; r < recent_count; r++)
 			for (int i = 0; i < count; i++)
-				if (!strcmp(items[i].path, recents[r]))
+				if (!strcmp(items[i].path, recents[r]) && (list != HOME_GAMES || items[i].game) && (list != HOME_PROGRAMS || !items[i].game))
 					shown[shown_count++] = i;
+	if (list == 3)
 		return;
-	}
-	for (int i = 0; i < count; i++)
-		if (tab == 4 || (tab == 2 ? find(favs, fav_count, items[i].path) >= 0 : (tab == 0) == items[i].game))
+	for (int kind = 1; kind >= 0 && home; kind--)
+		for (int i = 0; i < count; i++)
+			if (items[i].game == kind && list != (kind ? HOME_PROGRAMS : HOME_GAMES) && find(recents, recent_count, items[i].path) < 0)
+				shown[shown_count++] = i;
+	for (int i = 0; i < count && !home; i++)
+		if (list == 4 || (list == 2 ? find(favs, fav_count, items[i].path) >= 0 : (list == 0) == items[i].game))
 			shown[shown_count++] = i;
 }
 
@@ -524,12 +649,21 @@ static void toggle_folder(void)
 	else if (folder_count < MAX_FOLDERS)
 		snprintf(folders[folder_count++], 256, "%.255s", path);
 	save_data();
-	scan_all();
+	scan_wanted = true;
 }
 
+#include "controls.inc"
 #include "screens.inc"
+#include "settings.inc"
 
-static bool fopen_ok(const char *path)
+// ---- entrada ----
+
+static int view = HOME, under = HOME; // under: tela por baixo do menu
+static int listed = -1;               // lista que está em shown
+static bool setup, setup_covers = true, setup_boot = true;
+static int setup_step;
+
+static bool exists(const char *path)
 {
 	FILE *f = fopen(path, "rb");
 	if (f)
@@ -537,10 +671,568 @@ static bool fopen_ok(const char *path)
 	return f != NULL;
 }
 
+static int wanted_list(void)
+{
+	const int at = view == MENU || view == OPTIONS || view == POWER ? under : view;
+	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
+	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : EVERYTHING;
+}
+
+// Refaz a lista da tela com a seleção no caminho pedido, ou no primeiro.
+static void relist_at(const char *path)
+{
+	listed = wanted_list();
+	filter(listed);
+	selected = 0;
+	for (int i = 0; path[0] && i < shown_count; i++)
+		if (!strcmp(items[shown[i]].path, path))
+			selected = i;
+}
+
+// Refaz a lista da tela. keep: continua no mesmo jogo, se ele ainda estiver nela.
+static void relist(bool keep)
+{
+	char path[256] = "";
+	if (keep && selected < shown_count)
+		snprintf(path, sizeof path, "%s", items[shown[selected]].path);
+	relist_at(path);
+}
+
+// A procura terminou: troca a lista sem tirar a seleção do lugar. Os números em shown valem só para a lista antiga.
+static void swap_list(void)
+{
+	char path[256] = "";
+	if (selected < shown_count && selected > 0)
+		snprintf(path, sizeof path, "%s", items[shown[selected]].path);
+	memcpy(items, found, sizeof items);
+	count = found_count;
+	save_list();
+	relist_at(path);
+}
+
+
+static void open_settings(int which, bool rows_too)
+{
+	autoboot = system_autoboot();
+	section = which;
+	row_sel = 0;
+	in_rows = rows_too;
+	confirm = -1;
+	message = "";
+	view = SETTINGS;
+}
+
+static void go(int target)
+{
+	zone = Z_GAMES;
+	card = 0;
+	switch (target) {
+	case GO_HOME:
+		view = HOME;
+		break;
+	case GO_FAVORITES:
+		tab = 2;
+		view = LIBRARY;
+		break;
+	case GO_LIBRARY:
+		view = LIBRARY;
+		break;
+	case GO_DISC:
+		view = DISC;
+		break;
+	case GO_FILES:
+		browse("");
+		view = FILES;
+		break;
+	case GO_NET:
+		open_settings(SEC_NET, true);
+		break;
+	case GO_PADS:
+		open_settings(SEC_PADS, true);
+		break;
+	case GO_SETTINGS:
+		open_settings(SEC_LOOK, false);
+		break;
+	default:
+		under = view == MENU ? under : view;
+		view = POWER;
+		menu_sel = 0;
+		menu_slide = 1;
+		confirm = -1;
+		return;
+	}
+	if (view == HOME || view == LIBRARY)
+		under = view;
+}
+
+static void open_options(void)
+{
+	under = view;
+	view = OPTIONS;
+	menu_sel = 0;
+	menu_slide = 1;
+	confirm = -1;
+}
+
+static void input_setup(uint16_t pressed, int dx)
+{
+	const bool ok = pressed & INPUT_GAMEPAD_A;
+	if (setup_step == SETUP_STYLE && dx)
+		theme = (theme + dx + THEMES) % THEMES;
+	if (setup_step == SETUP_COVERS && dx)
+		setup_covers = !setup_covers;
+	if (setup_step == SETUP_BOOT && dx)
+		setup_boot = !setup_boot;
+	if (setup_step == SETUP_SIZE && dx && screen_size + dx >= 80 && screen_size + dx <= 100)
+		ui_set_scale(screen_size += dx);
+	if ((pressed & INPUT_GAMEPAD_B) && setup_step > SETUP_WELCOME) {
+		setup_step--;
+	} else if (ok && setup_step < SETUP_DONE) {
+		setup_step++;
+	} else if (ok) {
+		download_covers = setup_covers;
+		covers_set_download(download_covers);
+		covers_retry();
+		if (setup_boot != system_autoboot())
+			message = system_set_autoboot(setup_boot);
+		save_data();
+		// só marca como feito aqui, no último passo
+		FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
+		if (mark) {
+			fputs("feito\n", mark);
+			fclose(mark);
+		}
+		setup = false;
+		go(GO_HOME);
+	}
+}
+
+static void input_panel(uint16_t pressed, int dy)
+{
+	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : POWER_ITEMS;
+	if (dy) {
+		menu_sel = (menu_sel + dy + n) % n;
+		confirm = -1;
+	}
+	if (pressed & (INPUT_GAMEPAD_B | INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK)) {
+		view = under;
+		confirm = -1;
+		return;
+	}
+	if (!(pressed & INPUT_GAMEPAD_A))
+		return;
+	if (view == MENU) {
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER };
+		go(targets[menu_sel]);
+	} else if (view == POWER) {
+		if (menu_sel == 2) {
+			view = under;
+		} else if (confirm == menu_sel) {
+			system_power(menu_sel == 1);
+			confirm = -1;
+		} else {
+			confirm = menu_sel;
+		}
+	} else {
+		view = under;
+		if (selected >= shown_count)
+			return;
+		const int item = shown[selected];
+		if (menu_sel == 0) {
+			launch(items[item].path);
+		} else if (menu_sel == 1) {
+			toggle_favorite(items[item].path);
+			relist(true);
+		} else if (menu_sel == 2 && hidden_count < MAX_ITEMS) {
+			// sai da lista na hora; a procura confirma depois
+			snprintf(hidden[hidden_count++], 256, "%s", items[item].path);
+			memmove(&items[item], &items[item + 1], (size_t)(--count - item) * sizeof items[0]);
+			save_data();
+			save_list();
+			relist(false);
+		}
+	}
+}
+
+static void act(const Row *r)
+{
+	// o que mexe no boot ou derruba a tela pede um segundo A
+	const bool careful = r->action == DO_BOOT || r->action == DO_RESTART || r->action == DO_OFF || r->action == DO_MICROSOFT;
+	if (careful && confirm != r->action) {
+		confirm = r->action;
+		return;
+	}
+	confirm = -1;
+	message = "";
+	switch (r->action) {
+	case DO_THEME:
+		theme = r->arg;
+		save_data();
+		listed = -1;
+		break;
+	case DO_STATS:
+		show_stats = !show_stats;
+		save_data();
+		break;
+	case DO_ORDER:
+		reverse_order = !reverse_order;
+		save_data();
+		qsort(items, (size_t)count, sizeof items[0], by_name);
+		listed = -1;
+		break;
+	case DO_COVERS:
+		download_covers = !download_covers;
+		covers_set_download(download_covers);
+		covers_retry();
+		save_data();
+		break;
+	case DO_HIDDEN:
+		hidden_count = 0;
+		save_data();
+		scan_wanted = true;
+		break;
+	case DO_FOLDERS:
+		message = "";
+		browse("");
+		view = FILES;
+		break;
+	case DO_RESCAN:
+		scan_wanted = true;
+		covers_retry();
+		break;
+	case DO_BOOT:
+		message = system_set_autoboot(!autoboot);
+		autoboot = system_autoboot();
+		break;
+	case DO_MICROSOFT:
+		// só volta daqui se não conseguir abrir
+		xsdk_launch("flash:\\dash.xex", NULL, 0);
+		message = "Não abriu. Reinicie o console segurando RB.";
+		break;
+	case DO_RESTART:
+		system_power(true);
+		break;
+	case DO_OFF:
+		system_power(false);
+		break;
+	case DO_XEXMENU: {
+		const char *found_path = NULL;
+		for (int i = 0; i < count; i++)
+			if (strstr(items[i].path, "XeXMenu") || !strcasecmp(items[i].name, "XeX Menu"))
+				found_path = items[i].path;
+		if (found_path)
+			launch(found_path);
+		message = found_path ? "O XeXMenu não abriu." : "O XeXMenu não está no HD.";
+		break;
+	}
+	case DO_SETUP:
+		setup = true;
+		setup_step = SETUP_WELCOME;
+		setup_covers = download_covers;
+		setup_boot = autoboot;
+		break;
+	case DO_FTP:
+		ftp_allowed = !ftp_allowed;
+		ftp_set_enabled(ftp_allowed);
+		save_data();
+		break;
+	case DO_SCAN:
+		if (link_status.scanning)
+			link_stop_scan();
+		else
+			link_scan();
+		break;
+	case DO_DEVICE:
+		if (link_status.devices[r->arg].connected)
+			link_disconnect();
+		else
+			link_connect(link_status.devices[r->arg].mac);
+		break;
+	case DO_FILES:
+		browse("");
+		view = FILES;
+		break;
+	case DO_DISC:
+		view = DISC;
+		break;
+	}
+}
+
+static void input_settings(uint16_t pressed, int dx, int dy)
+{
+	if (!in_rows) {
+		const int next = section + dy;
+		if (dy && next >= 0 && next < SECTIONS) {
+			if (section == SEC_PADS)
+				link_leave();
+			section = next;
+			row_sel = 0;
+			message = "";
+		}
+		if ((pressed & INPUT_GAMEPAD_A) || dx > 0) {
+			in_rows = true;
+			row_sel = section == SEC_LOOK ? theme : 0;
+		} else if (pressed & INPUT_GAMEPAD_B) {
+			if (section == SEC_PADS)
+				link_leave();
+			view = under;
+		}
+		return;
+	}
+	const Row *r = &rows[row_sel];
+	if (pressed & INPUT_GAMEPAD_B) {
+		in_rows = false;
+		confirm = -1;
+		return;
+	}
+	if (r->kind == ROW_SLIDER && dx && !dy) {
+		if (screen_size + dx >= 80 && screen_size + dx <= 100) {
+			ui_set_scale(screen_size += dx);
+			save_data();
+		}
+		return;
+	}
+	if (dx || dy) {
+		const int next = move_rows(dx, dy);
+		if (next == row_sel && dx < 0)
+			in_rows = false;
+		row_sel = next;
+		confirm = -1;
+		return;
+	}
+	if ((pressed & INPUT_GAMEPAD_Y) && r->action == DO_DEVICE)
+		link_forget(link_status.devices[r->arg].mac);
+	if (pressed & INPUT_GAMEPAD_A)
+		act(r);
+}
+
+static void input_files(uint16_t pressed, int dx, int dy)
+{
+	const int move = dy + dx * 10;
+	if (file_count && move) {
+		file_sel += move;
+		file_sel = file_sel < 0 ? 0 : file_sel >= file_count ? file_count - 1 : file_sel;
+	}
+	if (pressed & INPUT_GAMEPAD_A)
+		browse_open();
+	if (pressed & INPUT_GAMEPAD_X)
+		toggle_folder();
+	if (pressed & INPUT_GAMEPAD_B) {
+		if (cwd[0])
+			browse_up();
+		else
+			view = under;
+	}
+}
+
+static void change_tab(int to)
+{
+	tab = to;
+	relist(false);
+}
+
+static void refresh_all(void)
+{
+	scan_wanted = true;
+	covers_retry();
+}
+
+static void input_library(uint16_t pressed, int dx, int dy)
+{
+	const int columns = grids[theme].columns;
+	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+		change_tab((tab + TABS - 1) % TABS);
+	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
+		change_tab((tab + 1) % TABS);
+	if (dx && selected + dx >= 0 && selected + dx < shown_count && selected / columns == (selected + dx) / columns)
+		selected += dx;
+	if (dy < 0 && selected >= columns)
+		selected -= columns;
+	if (dy > 0 && selected / columns < (shown_count - 1) / columns)
+		selected = selected + columns < shown_count ? selected + columns : shown_count - 1;
+	if (pressed & INPUT_GAMEPAD_B)
+		view = under = HOME;
+	if (pressed & INPUT_GAMEPAD_Y)
+		refresh_all();
+	if (selected >= shown_count)
+		return;
+	if (pressed & INPUT_GAMEPAD_X) {
+		toggle_favorite(items[shown[selected]].path);
+		relist(true);
+	}
+	if (pressed & INPUT_GAMEPAD_A)
+		launch(items[shown[selected]].path);
+}
+
+static void input_home(uint16_t pressed, int dx, int dy)
+{
+	int total;
+	const uint8_t *k = keys(&total);
+	// a ordem das fileiras de cima para baixo muda com o estilo
+	const bool above = STYLE == STYLE_PS5 || STYLE == STYLE_XBOX;
+	const int old = zone;
+	if (dy && zone == Z_GAMES) {
+		if (total && (above ? dy < 0 : dy > 0))
+			zone = Z_KEYS;
+		else if (STYLE == STYLE_PS5 && dy > 0 && selected < shown_count)
+			zone = Z_PLAY;
+	} else if (dy && ((zone == Z_KEYS && (above ? dy > 0 : dy < 0)) || (zone == Z_PLAY && dy < 0))) {
+		zone = Z_GAMES;
+	}
+	if (zone != old)
+		card = 0;
+	if (STYLE == STYLE_PS5) {
+		// Jogos e Programas; as outras listas ficam na biblioteca
+		if (pressed & (INPUT_GAMEPAD_LEFT_SHOULDER | INPUT_GAMEPAD_RIGHT_SHOULDER))
+			change_tab(tab == 0 ? 1 : 0);
+	} else if (STYLE == STYLE_TAHOE) {
+		if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+			change_tab((tab + TABS - 1) % TABS);
+		if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
+			change_tab((tab + 1) % TABS);
+	}
+	if (zone == Z_GAMES && dx && selected + dx >= 0 && selected + dx < home_count()) {
+		selected += dx;
+		slide = dx;
+		still = 0;
+	} else if (zone != Z_GAMES && dx) {
+		const int n = zone == Z_KEYS ? total : 3;
+		if (card + dx >= 0 && card + dx < n)
+			card += dx;
+	}
+	if (pressed & INPUT_GAMEPAD_Y)
+		refresh_all();
+	const bool has = selected < shown_count;
+	if ((pressed & INPUT_GAMEPAD_X) && has && zone != Z_KEYS) {
+		toggle_favorite(items[shown[selected]].path);
+		relist(true);
+	}
+	if (!(pressed & INPUT_GAMEPAD_A))
+		return;
+	if (zone == Z_KEYS)
+		go(k[card]);
+	else if (!has && STYLE == STYLE_PS5)
+		go(GO_LIBRARY);
+	else if (has && zone == Z_PLAY && card == 1)
+		open_options();
+	else if (has && zone == Z_PLAY && card == 2)
+		toggle_favorite(items[shown[selected]].path);
+	else if (has)
+		launch(items[shown[selected]].path);
+}
+
+// Segurar uma direção repete, primeiro devagar.
+static uint16_t repeat(uint16_t now, uint16_t pressed)
+{
+	enum { ARROWS = INPUT_GAMEPAD_DPAD_UP | INPUT_GAMEPAD_DPAD_DOWN | INPUT_GAMEPAD_DPAD_LEFT | INPUT_GAMEPAD_DPAD_RIGHT };
+	static int held;
+	static uint16_t last;
+	const uint16_t arrows = now & ARROWS;
+	held = arrows && arrows == last ? held + 1 : 0;
+	last = arrows;
+	return held > 24 && held % 6 == 0 ? pressed | arrows : pressed;
+}
+
+static void input(uint16_t pressed)
+{
+	const int dy = (pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0);
+	const int dx = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
+	if (setup) {
+		input_setup(pressed, dx);
+		return;
+	}
+	const bool panel = view == MENU || view == OPTIONS || view == POWER;
+	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS, onde é o caminho do menu; BACK é sempre o menu
+	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
+		(view == LIBRARY || (view == HOME && zone != Z_KEYS && STYLE != STYLE_STEAM))) {
+		open_options();
+		return;
+	}
+	if (!panel && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
+		if (view == SETTINGS && section == SEC_PADS)
+			link_leave();
+		if (view == HOME || view == LIBRARY)
+			under = view;
+		else
+			view = under;
+		view = MENU;
+		menu_sel = 0;
+		menu_slide = 1;
+		confirm = -1;
+		return;
+	}
+	if (panel)
+		input_panel(pressed, dy);
+	else if (view == SETTINGS)
+		input_settings(pressed, dx, dy);
+	else if (view == FILES)
+		input_files(pressed, dx, dy);
+	else if (view == DISC) {
+		if (pressed & INPUT_GAMEPAD_B)
+			view = under;
+		else if (transfer_busy() && (pressed & INPUT_GAMEPAD_X))
+			transfer_cancel();
+		else if (!transfer_busy() && (pressed & INPUT_GAMEPAD_A))
+			transfer_disc();
+	} else if (view == LIBRARY)
+		input_library(pressed, dx, dy);
+	else
+		input_home(pressed, dx, dy);
+}
+
+static void draw(void)
+{
+	const bool panel = view == MENU || view == OPTIONS || view == POWER;
+	const int back = panel ? under : view;
+	covers_frame();
+	if (setup) {
+		draw_setup(setup_step, setup_covers, setup_boot);
+		return;
+	}
+	if (back == FILES)
+		draw_files();
+	else if (back == DISC)
+		draw_disc();
+	else if (back == SETTINGS)
+		draw_settings();
+	else if (back == LIBRARY)
+		draw_library();
+	else
+		draw_home();
+	if (view == MENU) {
+		draw_panel("Nossa Dash", menu_items, menu_icons, MENU_ITEMS);
+	} else if (view == POWER) {
+		draw_panel("Energia", power_items, power_icons, POWER_ITEMS);
+	} else if (view == OPTIONS && selected < shown_count) {
+		const Item *it = &items[shown[selected]];
+		const char *const names[] = { it->game ? "Jogar" : "Abrir",
+			find(favs, fav_count, it->path) >= 0 ? "Tirar dos favoritos" : "Favoritar", "Esconder", "Cancelar" };
+		draw_panel(it->name, names, option_icons, OPTION_ITEMS);
+	}
+	draw_ftp();
+	if (show_stats)
+		draw_stats();
+}
+
+// Plugins de sistema a carregar junto com a dash, um caminho por linha (\Device\Harddisk0\Partition1\...).
+static void load_plugins(void)
+{
+	FILE *f = fopen("game:\\plugins.txt", "rb");
+	if (!f)
+		return;
+	char line[260];
+	while (fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (line[0] == '\\')
+			xsdk_log_write("dash: plugin %s 0x%08X", line, (unsigned)system_load_plugin(line));
+	}
+	fclose(f);
+}
+
 int main(void)
 {
-	xsdk_log_write("dash: v6.5");
-	mkdir("game:\\sys", 0777);
+	xsdk_log_write("dash: v" VERSION);
+	load_plugins();
 	NTSTATUS status = xsdk_gpu_open();
 	uint32_t width = 0, height = 0;
 	if (NT_SUCCESS(status))
@@ -549,306 +1241,55 @@ int main(void)
 		xsdk_log_write("dash: video falhou: 0x%08X", (unsigned)status);
 		return 1;
 	}
+	link_system_drives();
 	load_data();
-	scan_all();
+	load_list();
+	ui_set_scale(screen_size);
+	setup = !exists("game:\\primeira-vez.txt");
+	covers_start(download_covers);
+	scan_wanted = true;
+	pthread_t thread;
+	if (pthread_create(&thread, NULL, scan_thread, NULL) == 0)
+		pthread_detach(thread);
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
-	// Primeira vez que abre: mostra o setup (estilo, capas, abrir ao ligar). O marcador só é gravado ao concluir.
-	bool setup = !fopen_ok("game:\\primeira-vez.txt");
-	int setup_sel = 0;
-	bool setup_boot = true;
-	const char *setup_message = "";
-	ui_set_scale(screen_size);
-	covers_start(download_covers);
-	int tab = 0, selected = 0, row = 0, card = 0, view = HOME;
-	filter(tab);
-	// under: tela por baixo do menu; slide: animações que voltam a zero
-	int under = HOME, last_selected = 0, last_view = HOME;
-	float row_slide = 0, menu_slide = 0;
+	xsdk_log_write("dash: %d itens da lista guardada", count);
 	// Começa com tudo apertado: o A que abriu a dash não conta.
 	uint16_t before = 0xFFFF;
+	bool first = true;
 	for (;;) {
-		INPUT_STATE input = { 0 };
-		if (XamInputGetState(0, 0, &input) != ERROR_SUCCESS)
-			input = (INPUT_STATE){ 0 };
-		uint16_t now = input.gamepad.buttons;
-		if (input.gamepad.thumb_lx < -16000)
+		INPUT_STATE state = { 0 };
+		if (XamInputGetState(0, 0, &state) != ERROR_SUCCESS)
+			state = (INPUT_STATE){ 0 };
+		uint16_t now = state.gamepad.buttons;
+		if (state.gamepad.thumb_lx < -16000)
 			now |= INPUT_GAMEPAD_DPAD_LEFT;
-		if (input.gamepad.thumb_lx > 16000)
+		if (state.gamepad.thumb_lx > 16000)
 			now |= INPUT_GAMEPAD_DPAD_RIGHT;
-		if (input.gamepad.thumb_ly > 16000)
+		if (state.gamepad.thumb_ly > 16000)
 			now |= INPUT_GAMEPAD_DPAD_UP;
-		if (input.gamepad.thumb_ly < -16000)
+		if (state.gamepad.thumb_ly < -16000)
 			now |= INPUT_GAMEPAD_DPAD_DOWN;
-		uint16_t pressed = (uint16_t)((now & ~before) | ftp_key_wanted());
+		const uint16_t pressed = repeat(now, (uint16_t)(now & ~before)) | ftp_key_wanted();
 		before = now;
-		if (setup) {
-			const int sup = pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0, sdown = pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0;
-			const int sstep = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
-			const bool ok = pressed & INPUT_GAMEPAD_A;
-			setup_sel = (setup_sel + sdown - sup + SETUP_ITEMS) % SETUP_ITEMS;
-			if (setup_sel == 0 && sstep)
-				theme = (theme + sstep + THEMES) % THEMES;
-			if (setup_sel == 1 && (sstep || ok)) {
-				download_covers = !download_covers;
-				covers_set_download(download_covers);
-			}
-			if (setup_sel == 2 && (sstep || ok))
-				setup_boot = !setup_boot;
-			if (setup_sel == 3 && sstep) {
-				const int size = screen_size + sstep;
-				if (size >= 80 && size <= 100) {
-					screen_size = size;
-					ui_set_scale(screen_size);
-				}
-			}
-			if ((setup_sel == SETUP_ITEMS - 1 && ok) || (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
-				const char *result = "";
-				if (setup_boot && !system_autoboot())
-					result = system_set_autoboot(true);
-				autoboot = system_autoboot();
-				save_data();
-				FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
-				if (mark) {
-					fputs("setup feito\n", mark);
-					fclose(mark);
-				}
-				setup = false;
-				message = result;
-			}
-			pressed = 0;
-		}
-		if ((pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK)) && view != MENU) {
-			if (view == HOME || view == LIBRARY)
-				under = view;
-			view = MENU;
-			menu_sel = 0;
-			confirm = -1;
-			message = "";
-			pressed = 0;
-		}
-		const int up = pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0, down = pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0;
-		const int step = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
-		if (view == MENU || view == SETTINGS || view == POWER) {
-			const int n = view == MENU ? MENU_ITEMS : view == SETTINGS ? SETTINGS_ITEMS : POWER_ITEMS;
-			if (up || down) {
-				menu_sel = (menu_sel + down - up + n) % n;
-				confirm = -1;
-			}
-			if (view == SETTINGS && menu_sel == 7 && step) {
-				const int size = screen_size + step * 1;
-				if (size >= 80 && size <= 100) {
-					screen_size = size;
-					ui_set_scale(screen_size);
-					save_data();
-				}
-			}
-			if (pressed & (INPUT_GAMEPAD_B | INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK)) {
-				view = view == MENU ? under : MENU;
-				menu_sel = 0;
-				confirm = -1;
-				message = "";
-			} else if ((pressed & INPUT_GAMEPAD_A) && view == MENU) {
-				if (menu_sel <= 1) {
-					view = under = menu_sel ? LIBRARY : HOME;
-				} else if (menu_sel == 2) {
-					view = DISC;
-				} else if (menu_sel == 3) {
-					browse("");
-					view = FILES;
-				} else if (menu_sel == 4) {
-					message = "";
-					view = NET;
-				} else if (menu_sel == 5) {
-					autoboot = system_autoboot();
-					view = SETTINGS;
-				} else if (menu_sel == 6) {
-					view = INFO;
-				} else if (menu_sel == 7) {
-					launch("hdd:\\Games\\XeXMenu\\default.xex");
-				} else {
-					view = POWER;
-				}
-				menu_sel = 0;
-			} else if ((pressed & INPUT_GAMEPAD_A) && view == SETTINGS) {
-				if (menu_sel == 0) {
-					// mexe no boot: pede confirmação
-					if (confirm == 0) {
-						message = system_set_autoboot(!autoboot);
-						autoboot = system_autoboot();
-						confirm = -1;
-					} else {
-						confirm = 0;
-					}
-				} else if (menu_sel == 1) {
-					theme = (theme + 1) % THEMES;
-					save_data();
-				} else if (menu_sel == 7) {
-					// ajustado com esquerda e direita
-				} else if (menu_sel == 6) {
-					show_stats = !show_stats;
-					save_data();
-				} else if (menu_sel == 5) {
-					ftp_allowed = !ftp_allowed;
-					ftp_set_enabled(ftp_allowed);
-					save_data();
-				} else if (menu_sel == 4) {
-					download_covers = !download_covers;
-					covers_set_download(download_covers);
-					covers_retry();
-					save_data();
-				} else {
-					if (menu_sel == 2)
-						reverse_order = !reverse_order;
-					else
-						hidden_count = 0;
-					save_data();
-					scan_all();
-					selected = 0;
-					filter(tab);
-				}
-			} else if ((pressed & INPUT_GAMEPAD_A) && view == POWER) {
-				if (menu_sel == 2) {
-					view = HOME;
-				} else if (confirm == menu_sel) {
-					system_power(menu_sel == 1);
-					confirm = -1;
-				} else {
-					confirm = menu_sel;
-				}
-			}
-		} else if (view == DISC) {
-			if (pressed & INPUT_GAMEPAD_B)
-				view = under;
-			else if (transfer_busy() && (pressed & INPUT_GAMEPAD_X))
-				transfer_cancel();
-			else if (pressed & INPUT_GAMEPAD_A)
-				transfer_disc();
-		} else if (view == NET) {
-			if (pressed & INPUT_GAMEPAD_B)
-				view = under;
-			if (pressed & INPUT_GAMEPAD_A) {
-				// só volta daqui se não conseguir abrir
-				xsdk_launch("flash:\\dash.xex", NULL, 0);
-				message = "Não abriu. Ao sair de um jogo, segure Y para ir ao painel.";
-			}
-		} else if (view == INFO) {
-			if (pressed & INPUT_GAMEPAD_Y) {
-				hidden_count = 0;
-				save_data();
-				scan_all();
-				selected = 0;
-				filter(tab);
-			}
-			if (pressed & INPUT_GAMEPAD_B)
-				view = HOME;
-		} else if (view == FILES) {
-			const int move = down - up + step * ROWS;
-			if (file_count && move) {
-				file_sel += move;
-				file_sel = file_sel < 0 ? 0 : file_sel >= file_count ? file_count - 1 : file_sel;
-			}
-			if (pressed & INPUT_GAMEPAD_A)
-				browse_open();
-			if (pressed & INPUT_GAMEPAD_X) {
-				toggle_folder();
-				selected = 0;
-				filter(tab);
-			}
-			if (pressed & INPUT_GAMEPAD_B) {
-				if (cwd[0])
-					browse_up();
-				else
-					view = HOME;
-			}
-		} else {
-			int new_tab = tab;
-			bool refresh = false;
-			if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
-				new_tab = (tab + TABS - 1) % TABS;
-			if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
-				new_tab = (tab + 1) % TABS;
-			if (view == LIBRARY) {
-				row = 0;
-				const int jump = selected + (down - up) * COLUMNS;
-				if (jump >= 0 && jump < shown_count)
-					selected = jump;
-				if (pressed & INPUT_GAMEPAD_B && !shown_count)
-					view = under = HOME;
-			} else {
-				// no PS4 e no PS5 os atalhos ficam em cima
-				const bool above = themes[theme].style == STYLE_PS4 || themes[theme].style == STYLE_PS5;
-				if (up)
-					row = above;
-				if (down)
-					row = !above;
-			}
-			if (card >= shortcut_count())
-				card = 0;
-			if (row == 0 && selected + step >= 0 && selected + step < shown_count)
-				selected += step;
-			if (row == 1 && card + step >= 0 && card + step < shortcut_count())
-				card += step;
-			if ((pressed & INPUT_GAMEPAD_X) && row == 0 && shown_count) {
-				toggle_favorite(items[shown[selected]].path);
-				refresh = tab == 2;
-			}
-			// ocultar pede B duas vezes no mesmo item
-			static int to_hide = -1;
-			if (pressed & ~INPUT_GAMEPAD_B)
-				to_hide = -1;
-			if ((pressed & INPUT_GAMEPAD_B) && row == 0 && shown_count) {
-				if (to_hide == shown[selected] && hidden_count < MAX_ITEMS) {
-					snprintf(hidden[hidden_count++], 256, "%s", items[to_hide].path);
-					save_data();
-					scan_all();
-					refresh = true;
-					to_hide = -1;
-				} else {
-					to_hide = shown[selected];
-				}
-			}
-			hide_armed = to_hide >= 0;
-			if (pressed & INPUT_GAMEPAD_Y) {
-				scan_all();
-				covers_retry();
-				refresh = true;
-			}
-			if (pressed & INPUT_GAMEPAD_A) {
-				if (row == 0 && shown_count) {
-					launch(items[shown[selected]].path);
-				} else if (row == 1) {
-					// SteamOS tem 3 cartões; os consoles, 5 atalhos
-					static const int steam_views[CARDS] = { FILES, SETTINGS, LIBRARY };
-					static const int console_views[SHORTCUTS] = { LIBRARY, FILES, NET, SETTINGS, POWER };
-					const int target = themes[theme].style == STYLE_STEAM ? steam_views[card] : console_views[card];
-					{
-						under = target == LIBRARY ? LIBRARY : HOME;
-						menu_sel = 0;
-						confirm = -1;
-						message = "";
-						if (target == FILES)
-							browse("");
-						if (target == SETTINGS)
-							autoboot = system_autoboot();
-						view = target;
-					}
-				}
-			}
-			if (new_tab != tab || refresh) {
-				tab = new_tab;
-				selected = 0;
-				filter(tab);
-			}
-		}
 
-		const bool disc_new = disc_moved;
-		disc_moved = false;
-		if (transfer_changed() || disc_new) {
-			scan_all();
-			selected = 0;
-			filter(tab);
+		if (scan_ready) {
+			const bool same = found_count == count && !memcmp(found, items, (size_t)count * sizeof items[0]);
+			if (!same) {
+				swap_list();
+				scene_now = scene_before = -1;
+			}
+			__sync_synchronize();
+			scan_ready = false;
 		}
+		if (transfer_changed())
+			scan_wanted = true;
+		if (wanted_list() != listed)
+			relist(true);
+		if (pressed)
+			input(pressed);
+		if (wanted_list() != listed)
+			relist(false);
 
 		const char *run = ftp_run_wanted();
 		if (run) {
@@ -857,52 +1298,26 @@ int main(void)
 			xsdk_launch(path, NULL, 0);
 			xsdk_log_write("dash: nao abriu %s", path);
 		}
-
-		if (view == HOME && last_view == HOME && selected != last_selected)
-			row_slide = selected > last_selected ? 198 : -198;
-		if (view == MENU && last_view != MENU && last_view != SETTINGS && last_view != POWER)
-			menu_slide = 360;
-		last_selected = selected;
-		last_view = view;
-		row_slide *= 0.72f;
+		slide *= 0.74f;
 		menu_slide *= 0.70f;
+		if (slide < 0.004f && slide > -0.004f)
+			slide = 0;
 
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
 			break;
 		xsdk_gpu_set_target(width, height);
 		ui_begin();
-		const bool panel = view == MENU || view == SETTINGS || view == POWER;
-		const int back = panel ? under : view;
-		if (back == FILES)
-			draw_files();
-		else if (back == DISC)
-			draw_disc();
-		else if (back == NET)
-			draw_net();
-		else if (back == INFO)
-			draw_info();
-		else if (back == LIBRARY)
-			draw_library(tab, selected);
-		else
-			draw_home(tab, selected, row, card, row_slide);
-		if (view == MENU)
-			draw_panel("Nossa Dash", menu_items, menu_icons, MENU_ITEMS, menu_slide);
-		else if (view == SETTINGS)
-			draw_settings(menu_slide);
-		else if (view == POWER)
-			draw_panel("Energia", power_items, NULL, POWER_ITEMS, menu_slide);
-		if (setup)
-			draw_setup(setup_sel, setup_boot, setup_message);
-		draw_ftp();
-		if (show_stats)
-			draw_stats();
+		draw();
 		ui_end();
 		// copia pra tela e já limpa com o fundo pro próximo quadro
 		xsdk_gpu_resolve(address, width, height, BG);
 		if (ftp_shot_wanted())
 			ftp_shot_done(save_screen(address));
 		xsdk_present_end();
+		if (first)
+			xsdk_log_write("dash: primeira tela");
+		first = false;
 	}
 	xsdk_present_close();
 	xsdk_gpu_close();

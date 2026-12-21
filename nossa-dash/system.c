@@ -151,6 +151,7 @@ void system_stats(SystemStats *stats)
 		stats->ram_used_mb = stats->ram_total_mb - (int)(memory.title.available_pages / 256);
 	}
 	struct statvfs disk;
-	stats->disk_free_gb = statvfs("hdd:\\", &disk) == 0 ?
-		(float)((double)disk.f_bavail * (double)disk.f_frsize / 1e9) : -1;
+	const bool read = statvfs("hdd:\\", &disk) == 0;
+	stats->disk_free_gb = read ? (float)((double)disk.f_bavail * (double)disk.f_frsize / 1e9) : -1;
+	stats->disk_total_gb = read ? (float)((double)disk.f_blocks * (double)disk.f_frsize / 1e9) : 0;
 }

@@ -123,6 +123,29 @@ static bool join(const char *cwd, const char *arg, char *out)
 	return true;
 }
 
+#ifdef NOSSA_DEBUG
+// "Hdd" e "Usb" são a raiz do HD e do pendrive, para instalar plugins e editar o launch.ini.
+static bool drive_path(const char *v, char *path)
+{
+	const char *drive = !strncasecmp(v, "Hdd", 3) ? "hdd:" : !strncasecmp(v, "Usb", 3) ? "usb:" : NULL;
+	if (!drive || (v[3] && v[3] != '/'))
+		return false;
+	snprintf(path, PATH_MAX_, "%s\\%s", drive, v[3] ? v + 4 : "");
+	for (char *c = path; *c; c++)
+		if (*c == '/')
+			*c = '\\';
+	return true;
+}
+
+static bool is_drive_root(const char *v)
+{
+	return !strcasecmp(v, "Hdd") || !strcasecmp(v, "Usb");
+}
+#else
+#define drive_path(v, path) false
+#define is_drive_root(v) false
+#endif
+
 // Caminho virtual para o do console: Games/... vai para o HD; o resto, só arquivos soltos da pasta da dash.
 static bool real_path(const char *v, char *path)
 {
@@ -137,6 +160,8 @@ static bool real_path(const char *v, char *path)
 				*c = '\\';
 		return true;
 	}
+	if (drive_path(v, path))
+		return true;
 	return safe_path(v, path);
 }
 
@@ -154,8 +179,13 @@ static void send_list(int data, const char *v, bool names_only)
 	char base[PATH_MAX_] = "game:\\";
 	if (v[0] && !real_path(v, base))
 		return;
-	if (!v[0])
+	if (!v[0]) {
 		send_line(data, names_only, true, 0, "Games");
+#ifdef NOSSA_DEBUG
+		send_line(data, names_only, true, 0, "Hdd");
+		send_line(data, names_only, true, 0, "Usb");
+#endif
+	}
 	DIR *dir = opendir(base);
 	if (!dir)
 		return;
@@ -299,7 +329,7 @@ static void session(int fd)
 				char *slash = strrchr(cwd, '/');
 				*(slash ? slash : cwd) = 0;
 				reply(fd, "250 ok");
-			} else if (join(cwd, arg, v) && (!v[0] || !strcasecmp(v, "Games") ||
+			} else if (join(cwd, arg, v) && (!v[0] || !strcasecmp(v, "Games") || is_drive_root(v) ||
 					   (real_path(v, path) && stat(path, &st) == 0 && S_ISDIR(st.st_mode)))) {
 				snprintf(cwd, sizeof cwd, "%s", v);
 				reply(fd, "250 ok");
@@ -308,8 +338,9 @@ static void session(int fd)
 			}
 		} else if (!strcasecmp(command, "MKD") || !strcasecmp(command, "RMD")) {
 			const bool make = !strcasecmp(command, "MKD");
-			// só dentro de Games
-			const bool ok = join(cwd, arg, v) && !strncasecmp(v, "Games/", 6) && real_path(v, path) &&
+			// só dentro de Games (e, na depuração, de Hdd e Usb)
+			const bool ok = join(cwd, arg, v) && (!strncasecmp(v, "Games/", 6) || (is_drive_root("Hdd") &&
+				(!strncasecmp(v, "Hdd/", 4) || !strncasecmp(v, "Usb/", 4)))) && real_path(v, path) &&
 				(make ? mkdir(path, 0777) : rmdir(path)) == 0;
 			if (ok && make)
 				reply(fd, "257 \"/%s\"", v);
@@ -653,7 +684,7 @@ bool ftp_start(void)
 	FILE *f = fopen("game:\\ftp.cfg", "rb");
 	if (!f)
 		return false;
-	const bool read = fscanf(f, "%31s %31s", cfg_user, cfg_pass) == 2 && cfg_user[0] && strlen(cfg_pass) >= 6;
+	const bool read = fscanf(f, "%31s %31s", cfg_user, cfg_pass) == 2 && cfg_user[0] && cfg_pass[0];
 	fclose(f);
 	pthread_t thread;
 	return read && pthread_create(&thread, NULL, serve, NULL) == 0;

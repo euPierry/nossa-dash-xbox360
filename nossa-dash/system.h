@@ -10,13 +10,13 @@ bool system_autoboot(void);
 // Liga ou desliga; devolve a mensagem para a tela.
 const char *system_set_autoboot(bool on);
 
-// Carrega o plugin de teste; devolve o NTSTATUS do console (0 = carregado).
+// Carrega um plugin de sistema; devolve o NTSTATUS do console (0 = carregado).
 uint32_t system_load_plugin(const char *path);
 
 typedef struct {
 	float cpu, gpu, board; // graus Celsius
 	int ram_used_mb, ram_total_mb;
-	float disk_free_gb;
+	float disk_free_gb, disk_total_gb; // livre negativo se não deu para ler
 } SystemStats;
 
 void system_stats(SystemStats *stats);

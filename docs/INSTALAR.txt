@@ -1,16 +1,22 @@
-NOSSA DASH — como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+NOSSA DASH 7.0 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
 
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.
 2. Pelo seu gerenciador (Aurora, FSD, XeXMenu), abra Hdd1:\NossaDash\dash.xex.
-3. Jogos: ela lista o que estiver em Hdd1:\Games e nos pendrives (usb:). As capas
-   são baixadas sozinhas na primeira vez (precisa de internet) e guardadas em NossaDash\capas.
-4. Na PRIMEIRA vez que abrir, aparece um setup: escolha o estilo (SteamOS, Round, Obsidian, Xbox Series,
-   Switch, PS4, PS5), se quer baixar capas, o tamanho da tela e se a dash abre ao ligar o console
-   (precisa do DashLaunch; troca a linha Default do launch.ini e guarda a cópia em launch.ini.antes).
-   Tudo muda depois em Configurações. Emergência: segure RB ao ligar para abrir a tela da Microsoft.
-   Para abrir ao ligar, a pasta precisa estar em Hdd1:\NossaDash.
-5. FTP é opcional e vem DESLIGADO. Para ligar, crie NossaDash\ftp.cfg com uma linha:
-   usuario senha   (senha com 6+ caracteres). Sem rede confiável, deixe desligado.
+3. Na PRIMEIRA vez aparece um passo a passo: estilo (Tahoe, SteamOS, PS5, Xbox Series ou
+   Switch 2), baixar capas e prints, abrir ao ligar e tamanho da imagem. Tudo muda depois
+   em Configurações.
+4. Jogos: coloque em Hdd1:\Games, cada um na sua pasta. Ela também procura no pendrive.
+   Para usar outra pasta, abra Arquivos e aperte X em cima dela.
+5. Abrir ao ligar precisa do DashLaunch e da pasta em Hdd1:\NossaDash. A dash troca a linha
+   Default do launch.ini e guarda a cópia em launch.ini.antes.
+   EMERGÊNCIA: segure RB ao ligar para abrir a tela da Microsoft.
+6. O FTP é opcional e vem DESLIGADO. Para ligar, crie NossaDash\ftp.cfg com uma linha:
+   usuario senha
+   Use uma senha só para isso. Sem rede confiável, deixe desligado. A porta é a 2121.
 
-Projeto independente, sem relação com a Microsoft. Código: https://github.com/servidor123456/nossa-dash-xbox360
+ATUALIZAR DE UMA VERSÃO ANTIGA
+Troque só o dash.xex. Favoritos e recentes continuam. O passo a passo aparece uma vez.
+
+Projeto independente, sem relação com a Microsoft.
+Código: https://github.com/servidor123456/nossa-dash-xbox360

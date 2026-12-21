@@ -1,7 +1,7 @@
 # Nossa Dash — um launcher próprio para Xbox 360
 
 Launcher (dashboard) para Xbox 360 com visual inspirado no SteamOS, escrito em C com o SDK aberto
-[xsdk](https://github.com/xenosworks) — **sem XDK da Microsoft**.
+xsdk (xenosworks) — **sem XDK da Microsoft**.
 
 ![Launcher](docs/launcher.jpg)
 

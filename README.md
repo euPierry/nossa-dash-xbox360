@@ -21,9 +21,13 @@ Precisa do toolchain do xsdk (gcc para PowerPC do Xbox 360 + CMake ≥ 3.25).
 
 ```bash
 cd nossa-dash
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=<caminho-do-xsdk>/toolchain.cmake
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=<caminho-do-xsdk>/cmake/xsdk.cmake -G Ninja
 cmake --build build
 ```
+
+O resultado é `build/dash.xex` (compilado e conferido com o xsdk; **ainda não há relato de teste em outros consoles**).
+`atlas.h` (fonte Inter, licença OFL, gerado por `gen_atlas.py`) e `stb_image.h` (domínio público) já vêm no repositório.
+Crie `game:\ftp.cfg` só se quiser o FTP.
 
 O resultado é um `dash.xex`. Copie para o console e rode pelo seu método de execução de homebrew.
 Os binários **não** são distribuídos aqui; compile você mesmo.

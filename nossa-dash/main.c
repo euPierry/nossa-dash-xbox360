@@ -27,7 +27,7 @@
 #include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
-#define VERSION "7.0"
+#define VERSION "7.1"
 
 enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
 
@@ -1215,11 +1215,24 @@ static void draw(void)
 }
 
 // Plugins de sistema a carregar junto com a dash, um caminho por linha (\Device\Harddisk0\Partition1\...).
+// Existe enquanto a dash abre com plugins. Se o console travar nessa hora, ela sobra e a próxima abertura vai sem eles.
+#define PLUGINS_MARK "game:\\plugins-abrindo.txt"
+
 static void load_plugins(void)
 {
+	if (exists(PLUGINS_MARK)) {
+		xsdk_log_write("dash: a ultima abertura parou com os plugins, desta vez vai sem eles");
+		remove(PLUGINS_MARK);
+		return;
+	}
 	FILE *f = fopen("game:\\plugins.txt", "rb");
 	if (!f)
 		return;
+	FILE *mark = fopen(PLUGINS_MARK, "wb");
+	if (mark) {
+		fputs("abrindo\n", mark);
+		fclose(mark);
+	}
 	char line[260];
 	while (fgets(line, sizeof line, f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -1256,7 +1269,7 @@ int main(void)
 	xsdk_log_write("dash: %d itens da lista guardada", count);
 	// Começa com tudo apertado: o A que abriu a dash não conta.
 	uint16_t before = 0xFFFF;
-	bool first = true;
+	uint32_t frames = 0;
 	for (;;) {
 		INPUT_STATE state = { 0 };
 		if (XamInputGetState(0, 0, &state) != ERROR_SUCCESS)
@@ -1315,9 +1328,10 @@ int main(void)
 		if (ftp_shot_wanted())
 			ftp_shot_done(save_screen(address));
 		xsdk_present_end();
-		if (first)
+		if (++frames == 1)
 			xsdk_log_write("dash: primeira tela");
-		first = false;
+		if (frames == 180) // uns três segundos sem travar
+			remove(PLUGINS_MARK);
 	}
 	xsdk_present_close();
 	xsdk_gpu_close();

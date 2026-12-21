@@ -20,6 +20,7 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Favoritos, recentes, itens ocultos e escolha das pastas de jogos
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
+- Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
 - Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
 
 ## Instalar
@@ -34,7 +35,7 @@ O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 
-A versão 7.0 foi testada em um console só. Se algo der errado no seu, abra uma issue.
+A versão 7.1 foi testada em um console só. Se algo der errado no seu, abra uma issue.
 
 ## Compilar
 
@@ -64,13 +65,24 @@ utilitários para pacotes `.xzp` de skins e `index.html` é o primeiro protótip
 
 ## Plugins
 
-Se existir `NossaDash\plugins.txt`, a dash carrega os plugins listados nele ao abrir, um caminho por linha:
+A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 
-```
-\Device\Harddisk0\Partition1\NossaDash\meu-plugin.xex
-```
+| Plugin | O que faz | Vem ligado |
+|---|---|---|
+| `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
+| `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
 
-Um plugin ruim pode travar o console. Use só os que você conhece.
+Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
+no começo da linha. Para usar outro, acrescente o caminho dele.
+
+- O `fsr-forza.xex` foi feito para o Forza Horizon com a atualização 4 (TU4). Se o jogo for diferente, ele não mexe em nada.
+- Se o console travar enquanto a dash abre com plugins, a próxima abertura vai sem eles.
+- Um plugin ruim pode travar o console. Use só os que você conhece.
+
+Para controles e fones Bluetooth existe o [AnyLink 360](https://github.com/Tupapa2712/AnyLink360), de outro autor. Ele não
+vem junto porque o projeto não tem licença que permita redistribuir; baixe direto da página dele.
+
+Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, com `-DCMAKE_BUILD_TYPE=RelWithDebInfo`.
 
 ## Segurança
 

@@ -1,0 +1,7 @@
+Plugins que a dash carrega ao abrir. So valem as linhas que comecam com barra invertida.
+
+Forza Horizon: imagem mais nitida e sem o limite de 30 quadros por segundo (BACK + LB liga e desliga)
+\Device\Harddisk0\Partition1\NossaDash\fsr-forza.xex
+
+Menu Xbox com telas proprias (precisa de uma pasta sys feita por voce). Para ligar, tire o # da linha de baixo.
+#\Device\Harddisk0\Partition1\NossaDash\menu-xbox.xex

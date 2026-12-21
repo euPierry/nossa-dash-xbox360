@@ -1,4 +1,4 @@
-NOSSA DASH 7.0 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+NOSSA DASH 7.1 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
 
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.
@@ -15,8 +15,17 @@ NOSSA DASH 7.0 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
    usuario senha
    Use uma senha só para isso. Sem rede confiável, deixe desligado. A porta é a 2121.
 
+PLUGINS
+O arquivo NossaDash\plugins.txt diz quais plugins abrem junto com a dash.
+- fsr-forza.xex vem ligado: deixa o Forza Horizon (o primeiro, com a TU4) mais nítido e tira
+  o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro.
+- menu-xbox.xex vem desligado: só serve para quem fizer as próprias telas em NossaDash\sys.
+Para desligar um plugin, ponha # no começo da linha dele. Se o console travar ao abrir a dash,
+ligue de novo: ela abre sem os plugins.
+
 ATUALIZAR DE UMA VERSÃO ANTIGA
-Troque só o dash.xex. Favoritos e recentes continuam. O passo a passo aparece uma vez.
+Copie os arquivos da pasta por cima. Favoritos e recentes continuam. Se você tem um
+plugins.txt seu, não copie o do zip.
 
 Projeto independente, sem relação com a Microsoft.
 Código: https://github.com/servidor123456/nossa-dash-xbox360

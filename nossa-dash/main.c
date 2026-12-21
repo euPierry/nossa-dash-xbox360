@@ -343,29 +343,6 @@ static int by_name(const void *a, const void *b)
 static volatile uint32_t disc_id;
 static volatile bool disc_moved;
 
-// O Aurora foi apagado com ele aberto: estes arquivos estavam em uso e ficaram para trás.
-static void remove_aurora_leftovers(void)
-{
-	FILE *still = fopen("hdd:\\Aurora\\Aurora.xex", "rb");
-	if (still) {
-		fclose(still);
-		return;
-	}
-	static const char *const files[] = { "Data\\Databases\\content.db", "Data\\Databases\\settings.db",
-		"Data\\Logs\\debug.log", "Media\\Fonts\\xenonclatin.xtt", "Media\\Fonts\\xenonsclatin.xtt" };
-	static const char *const dirs[] = { "Data\\Databases", "Data\\Logs", "Data", "Media\\Fonts", "Media", "" };
-	char path[128];
-	for (int i = 0; i < 5; i++) {
-		snprintf(path, sizeof path, "hdd:\\Aurora\\%s", files[i]);
-		remove(path);
-	}
-	// só saem se estiverem vazias
-	for (int i = 0; i < 6; i++) {
-		snprintf(path, sizeof path, "hdd:\\Aurora%s%s", dirs[i][0] ? "\\" : "", dirs[i]);
-		rmdir(path);
-	}
-}
-
 static void scan_all(void)
 {
 	// o disco só é consultado ao abrir a dash e ao atualizar com Y, sem thread em segundo plano
@@ -552,9 +529,17 @@ static void toggle_folder(void)
 
 #include "screens.inc"
 
+static bool fopen_ok(const char *path)
+{
+	FILE *f = fopen(path, "rb");
+	if (f)
+		fclose(f);
+	return f != NULL;
+}
+
 int main(void)
 {
-	xsdk_log_write("dash: v6.3 (aberta)");
+	xsdk_log_write("dash: v6.4");
 	mkdir("game:\\sys", 0777);
 	NTSTATUS status = xsdk_gpu_open();
 	uint32_t width = 0, height = 0;
@@ -568,7 +553,19 @@ int main(void)
 	scan_all();
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
-	remove_aurora_leftovers();
+	// Primeira vez que abre: passa a iniciar com o console (o launch.ini original fica em launch.ini.antes;
+	// segurar RB ao ligar abre a tela da Microsoft). Depois, só o usuário muda isso em Configurações.
+	if (!fopen_ok("game:\\primeira-vez.txt")) {
+		const char *result = system_autoboot() ? "Ligado" : system_set_autoboot(true);
+		// só marca se deu certo; se a dash estiver fora de Hdd1\\NossaDash, tenta de novo na próxima
+		if (!strncmp(result, "Ligado", 6)) {
+			FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
+			if (mark) {
+				fputs("ja abriu uma vez\n", mark);
+				fclose(mark);
+			}
+		}
+	}
 	ui_set_scale(screen_size);
 	covers_start(download_covers);
 	int tab = 0, selected = 0, row = 0, card = 0, view = HOME;

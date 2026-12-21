@@ -5,10 +5,11 @@ NOSSA DASH — como instalar (Xbox 360 desbloqueado: RGH/JTAG)
 2. Pelo seu gerenciador (Aurora, FSD, XeXMenu), abra Hdd1:\NossaDash\dash.xex.
 3. Jogos: ela lista o que estiver em Hdd1:\Games e nos pendrives (usb:). As capas
    são baixadas sozinhas na primeira vez (precisa de internet) e guardadas em NossaDash\capas.
-4. Na PRIMEIRA vez que abrir, a Nossa Dash passa a iniciar sozinha ao ligar o console (precisa do
-   DashLaunch; ela troca a linha Default do launch.ini e guarda a cópia em launch.ini.antes).
-   Para desligar: Configurações da dash, primeira opção. Emergência: segure RB ao ligar para abrir
-   a tela da Microsoft. A pasta precisa estar em Hdd1:\NossaDash para isso funcionar.
+4. Na PRIMEIRA vez que abrir, aparece um setup: escolha o estilo (SteamOS, Round, Obsidian, Xbox Series,
+   Switch, PS4, PS5), se quer baixar capas, o tamanho da tela e se a dash abre ao ligar o console
+   (precisa do DashLaunch; troca a linha Default do launch.ini e guarda a cópia em launch.ini.antes).
+   Tudo muda depois em Configurações. Emergência: segure RB ao ligar para abrir a tela da Microsoft.
+   Para abrir ao ligar, a pasta precisa estar em Hdd1:\NossaDash.
 5. FTP é opcional e vem DESLIGADO. Para ligar, crie NossaDash\ftp.cfg com uma linha:
    usuario senha   (senha com 6+ caracteres). Sem rede confiável, deixe desligado.
 

@@ -539,7 +539,7 @@ static bool fopen_ok(const char *path)
 
 int main(void)
 {
-	xsdk_log_write("dash: v6.4");
+	xsdk_log_write("dash: v6.5");
 	mkdir("game:\\sys", 0777);
 	NTSTATUS status = xsdk_gpu_open();
 	uint32_t width = 0, height = 0;
@@ -553,19 +553,11 @@ int main(void)
 	scan_all();
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
-	// Primeira vez que abre: passa a iniciar com o console (o launch.ini original fica em launch.ini.antes;
-	// segurar RB ao ligar abre a tela da Microsoft). Depois, só o usuário muda isso em Configurações.
-	if (!fopen_ok("game:\\primeira-vez.txt")) {
-		const char *result = system_autoboot() ? "Ligado" : system_set_autoboot(true);
-		// só marca se deu certo; se a dash estiver fora de Hdd1\\NossaDash, tenta de novo na próxima
-		if (!strncmp(result, "Ligado", 6)) {
-			FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
-			if (mark) {
-				fputs("ja abriu uma vez\n", mark);
-				fclose(mark);
-			}
-		}
-	}
+	// Primeira vez que abre: mostra o setup (estilo, capas, abrir ao ligar). O marcador só é gravado ao concluir.
+	bool setup = !fopen_ok("game:\\primeira-vez.txt");
+	int setup_sel = 0;
+	bool setup_boot = true;
+	const char *setup_message = "";
 	ui_set_scale(screen_size);
 	covers_start(download_covers);
 	int tab = 0, selected = 0, row = 0, card = 0, view = HOME;
@@ -590,6 +582,42 @@ int main(void)
 			now |= INPUT_GAMEPAD_DPAD_DOWN;
 		uint16_t pressed = (uint16_t)((now & ~before) | ftp_key_wanted());
 		before = now;
+		if (setup) {
+			const int sup = pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0, sdown = pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0;
+			const int sstep = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
+			const bool ok = pressed & INPUT_GAMEPAD_A;
+			setup_sel = (setup_sel + sdown - sup + SETUP_ITEMS) % SETUP_ITEMS;
+			if (setup_sel == 0 && sstep)
+				theme = (theme + sstep + THEMES) % THEMES;
+			if (setup_sel == 1 && (sstep || ok)) {
+				download_covers = !download_covers;
+				covers_set_download(download_covers);
+			}
+			if (setup_sel == 2 && (sstep || ok))
+				setup_boot = !setup_boot;
+			if (setup_sel == 3 && sstep) {
+				const int size = screen_size + sstep;
+				if (size >= 80 && size <= 100) {
+					screen_size = size;
+					ui_set_scale(screen_size);
+				}
+			}
+			if ((setup_sel == SETUP_ITEMS - 1 && ok) || (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
+				const char *result = "";
+				if (setup_boot && !system_autoboot())
+					result = system_set_autoboot(true);
+				autoboot = system_autoboot();
+				save_data();
+				FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
+				if (mark) {
+					fputs("setup feito\n", mark);
+					fclose(mark);
+				}
+				setup = false;
+				message = result;
+			}
+			pressed = 0;
+		}
 		if ((pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK)) && view != MENU) {
 			if (view == HOME || view == LIBRARY)
 				under = view;
@@ -864,6 +892,8 @@ int main(void)
 			draw_settings(menu_slide);
 		else if (view == POWER)
 			draw_panel("Energia", power_items, NULL, POWER_ITEMS, menu_slide);
+		if (setup)
+			draw_setup(setup_sel, setup_boot, setup_message);
 		draw_ftp();
 		if (show_stats)
 			draw_stats();

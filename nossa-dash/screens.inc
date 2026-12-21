@@ -395,6 +395,34 @@ static void draw_settings(float slide)
 	draw_panel("Configurações", names, NULL, SETTINGS_ITEMS, slide);
 }
 
+
+// Primeira abertura: o usuário escolhe o estilo e o que quer ligar. O estilo aparece ao vivo atrás do painel.
+enum { SETUP_ITEMS = 5 };
+
+static void draw_setup(int sel, bool boot_on, const char *message)
+{
+	ui_rect(0, 0, 1280, 720, 0xB0000000);
+	const float x = 340, y = 110, w = 600, h = 500;
+	ui_round(x, y, w, h, 8, PANEL, PANEL);
+	ui_text(x + 32, y + 26, UI_TITLE, WHITE, 0, "Bem-vindo à Nossa Dash");
+	ui_text(x + 32, y + 72, UI_BODY, DIM, 0, "Escolha como quer a sua dash. Dá para mudar depois em Configurações.");
+	char style[64], size[48];
+	snprintf(style, sizeof style, "Estilo:  <  %s  >", themes[theme].name);
+	snprintf(size, sizeof size, "Tamanho da tela:  <  %d%%  >", screen_size);
+	const char *const names[SETUP_ITEMS] = { style,
+		download_covers ? "Baixar capas dos jogos: Sim" : "Baixar capas dos jogos: Não",
+		boot_on ? "Abrir a dash ao ligar o console: Sim" : "Abrir a dash ao ligar o console: Não",
+		size, "Concluir" };
+	for (int i = 0; i < SETUP_ITEMS; i++) {
+		const float row = y + 120 + i * 58;
+		const bool lit = i == sel;
+		ui_round(x + 24, row, w - 48, 48, 4, lit ? 0xFF1A9FFF : PANEL2, lit ? 0xFF1A9FFF : PANEL2);
+		ui_text(x + 44, row + 14, i == SETUP_ITEMS - 1 ? UI_BOLD : UI_BODY, WHITE, 0, names[i]);
+	}
+	ui_text(x + 32, y + h - 58, UI_BODY, YELLOW, 0, message);
+	ui_text(x + 32, y + h - 30, UI_BODY, DIM, 0, "Cima/Baixo: escolher    Esq/Dir: mudar    A: confirmar");
+}
+
 static void page(const char *title)
 {
 	ui_gradient(0, 0, 1280, 260, themes[theme].hero ? 0xFF1B2A3D : BG, BG);

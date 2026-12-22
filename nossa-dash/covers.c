@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "work.h"
 #include "xsdk/gpu.h"
 #include "xsdk/log.h"
 #include "xsdk/thread.h"
@@ -33,6 +34,8 @@
 #pragma GCC diagnostic pop
 
 enum { MAX_COVERS = 1200, MAX_FILE = 2 * 1024 * 1024, MAX_SIDE = 1920, MAX_LEVELS = 5 };
+// limites da imagem que a pessoa escolhe: foto de celular passa, o que não cabe na memória não
+enum { MAX_PICTURE_FILE = 12 * 1024 * 1024, MAX_PICTURE_PIXELS = 12600000 };
 enum { WAITING, WORKING, DECODED, READY, NONE };
 
 typedef struct {
@@ -41,6 +44,8 @@ typedef struct {
 	int kind;
 	const uint8_t *data; // imagem que já vem na dash
 	size_t size;
+	bool import;         // vem de import_from, a imagem que a pessoa acabou de escolher
+	bool gone;           // trocada por outra: não vale mais, e a memória sai alguns quadros depois
 	volatile int state;
 	volatile uint32_t asked; // quadro em que foi pedida por último: a mais recente é feita antes
 	void *levels[MAX_LEVELS];
@@ -58,6 +63,9 @@ static Entry entries[MAX_COVERS];
 static volatile int used;
 static volatile bool downloading;
 static volatile uint32_t clock_now;
+static char import_from[256];
+static volatile bool importing;
+static volatile int import_result;
 
 static uint32_t big_endian(const uint8_t *p)
 {
@@ -94,13 +102,22 @@ uint32_t title_id(const char *xex)
 	return id;
 }
 
-static uint8_t *read_file(const char *path, size_t *size)
+// Sem isto a biblioteca lê e grava de pouco em pouco, e uma imagem grande demora mais no HD do que para preparar.
+static FILE *open_whole(const char *path, const char *mode)
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = fopen(path, mode);
+	if (f)
+		setvbuf(f, NULL, _IONBF, 0);
+	return f;
+}
+
+static uint8_t *read_file(const char *path, size_t *size, size_t max)
+{
+	FILE *f = open_whole(path, "rb");
 	if (!f)
 		return NULL;
-	uint8_t *data = malloc(MAX_FILE);
-	*size = data ? fread(data, 1, MAX_FILE, f) : 0;
+	uint8_t *data = malloc(max);
+	*size = data ? fread(data, 1, max, f) : 0;
 	fclose(f);
 	if (!*size) {
 		free(data);
@@ -172,7 +189,7 @@ static uint8_t *fetch(uint32_t id, const char *name, size_t *size, bool *missing
 		if (data && connect(fd, where->ai_addr, where->ai_addrlen) == 0 && send(fd, request, length, 0) == length) {
 			size_t have = 0;
 			int got;
-			while (have < MAX_FILE && (got = recv(fd, data + have, MAX_FILE - have, 0)) > 0)
+			while (have < MAX_FILE && !work_closing() && (got = recv(fd, data + have, MAX_FILE - have, 0)) > 0)
 				have += (size_t)got;
 			data[have] = 0;
 			const char *body = strstr((const char *)data, "\r\n\r\n");
@@ -209,7 +226,7 @@ static uint8_t *fetch(uint32_t id, const char *name, size_t *size, bool *missing
 // De vez em quando a rede do console entrega um trecho estragado: confere e tenta de novo.
 static uint8_t *download(uint32_t id, const char *name, size_t *size, bool *missing)
 {
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 4 && !work_closing(); i++) {
 		bool broken;
 		uint8_t *data = fetch(id, name, size, missing, &broken);
 		if (!broken || !data)
@@ -312,6 +329,8 @@ static uint16_t *compress(const uint32_t *in, int w, int h)
 	return out;
 }
 
+static bool shrink_and_pack(Entry *e, uint32_t *pixels, int w, int h);
+
 static bool decode(Entry *e, const uint8_t *data, size_t size)
 {
 	int w, h, channels;
@@ -325,6 +344,12 @@ static bool decode(Entry *e, const uint8_t *data, size_t size)
 		const uint8_t *p = rgba + i * 4;
 		pixels[i] = 0xFF000000 | (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
 	}
+	return shrink_and_pack(e, pixels, w, h);
+}
+
+// Prepara os níveis da textura; pixels passa a ser desta função.
+static bool shrink_and_pack(Entry *e, uint32_t *pixels, int w, int h)
+{
 	Cover *c = &e->cover;
 	c->boxart = w == 219 && h == 300;
 	// prints aparecem pequenos; o resto fica no tamanho original, arredondado para blocos de 4
@@ -335,10 +360,10 @@ static bool decode(Entry *e, const uint8_t *data, size_t size)
 	c->height = nh;
 	uint32_t *level = nw == w && nh == h ? NULL : resize(pixels, w, h, nw, nh);
 	if (level) {
-		free(rgba);
+		free(pixels);
 		pixels = level;
 	} else if (nw != w || nh != h) {
-		free(rgba);
+		free(pixels);
 		return false;
 	}
 	if (e->data) {
@@ -380,10 +405,243 @@ static uint32_t fnv(const void *data, size_t size)
 	return h;
 }
 
+// ---- imagem escolhida pela pessoa ----
+
+// game:\capas\escolhida_<número da pasta>_<tipo>.bin: "ND" e o tamanho, depois RGB. Já reduzida, abre rápido.
+static void picture_path(char *out, size_t size, const Entry *e)
+{
+	// o mesmo pendrive pode ser usb: hoje e usb1: amanhã
+	const char *tail = strchr(e->xex, ':');
+	const bool stick = tail && (!strncasecmp(e->xex, "usb", 3) || !strncasecmp(e->xex, "xusb", 4));
+	const char *key = stick ? tail : e->xex;
+	snprintf(out, size, "game:\\capas\\escolhida_%08X_%s.bin", (unsigned)fnv(key, strlen(key)), e->kind == ART_BANNER ? "fundo" : "capa");
+}
+
+static bool load_picture(Entry *e)
+{
+	char path[64];
+	uint8_t head[6];
+	picture_path(path, sizeof path, e);
+	FILE *f = fopen(path, "rb");
+	if (!f)
+		return false;
+	uint32_t *pixels = NULL;
+	int w = 0, h = 0;
+	if (fread(head, 1, 6, f) == 6 && head[0] == 'N' && head[1] == 'D') {
+		w = head[2] << 8 | head[3];
+		h = head[4] << 8 | head[5];
+		const size_t count = (size_t)w * h;
+		if (w >= 8 && h >= 8 && w <= MAX_SIDE && h <= MAX_SIDE && (pixels = malloc(count * 4)) != NULL) {
+			// o RGB entra encostado no fim do bloco e é aberto da frente para trás dele, sem outra memória
+			uint8_t *rgb = (uint8_t *)pixels + count;
+			if (fread(rgb, 3, count, f) != count) {
+				free(pixels);
+				pixels = NULL;
+			}
+			for (size_t i = 0; pixels && i < count; i++) {
+				const uint32_t r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
+				pixels[i] = 0xFF000000 | r << 16 | g << 8 | b;
+			}
+		}
+	}
+	fclose(f);
+	return pixels && shrink_and_pack(e, pixels, w, h);
+}
+
+static bool save_picture(const Entry *e, const uint32_t *pixels, int w, int h)
+{
+	char path[64];
+	picture_path(path, sizeof path, e);
+	mkdir("game:\\capas", 0777);
+	const size_t size = 6 + (size_t)w * h * 3;
+	uint8_t *out = malloc(size), *p = out;
+	if (!out)
+		return false;
+	const uint8_t head[6] = { 'N', 'D', (uint8_t)(w >> 8), (uint8_t)w, (uint8_t)(h >> 8), (uint8_t)h };
+	memcpy(p, head, 6);
+	p += 6;
+	for (int i = 0; i < w * h; i++) {
+		*p++ = (uint8_t)(pixels[i] >> 16);
+		*p++ = (uint8_t)(pixels[i] >> 8);
+		*p++ = (uint8_t)pixels[i];
+	}
+	FILE *f = fopen(path, "wb");
+	bool ok = f && fwrite(out, 1, size, f) == size;
+	ok = f && fclose(f) == 0 && ok;
+	if (f && !ok)
+		remove(path);
+	free(out);
+	return ok;
+}
+
+static bool import_picture(Entry *e)
+{
+	size_t size = 0;
+	int w, h, channels;
+	uint8_t *data = read_file(import_from, &size, MAX_PICTURE_FILE);
+	uint8_t *rgba = data && size < MAX_PICTURE_FILE && stbi_info_from_memory(data, (int)size, &w, &h, &channels) && w >= 8 && h >= 8 &&
+		(int64_t)w * h <= MAX_PICTURE_PIXELS ? stbi_load_from_memory(data, (int)size, &w, &h, &channels, 4) : NULL;
+	free(data);
+	if (!rgba) {
+		xsdk_log_write("capas: %s nao serve", import_from);
+		return false;
+	}
+	uint32_t *pixels = (uint32_t *)(void *)rgba;
+	for (int i = 0; i < w * h; i++) {
+		const uint8_t *p = rgba + i * 4;
+		pixels[i] = 0xFF000000 | (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+	}
+	const int most_w = e->kind == ART_BANNER ? 1280 : 600, most_h = 900;
+	const float by = fminf(1, fminf((float)most_w / w, (float)most_h / h));
+	const int nw = (int)(w * by) < 8 ? 8 : (int)(w * by), nh = (int)(h * by) < 8 ? 8 : (int)(h * by);
+	uint32_t *small = resize(pixels, w, h, nw, nh);
+	free(rgba);
+	if (!small)
+		return false;
+	if (!save_picture(e, small, nw, nh)) {
+		free(small);
+		return false;
+	}
+	return shrink_and_pack(e, small, nw, nh);
+}
+
+// ---- imagem já pronta ----
+
+// Abrir um JPG, reduzir e comprimir leva um bom tempo no Xbox. O resultado fica em game:\capas\pronta_<número>.bin e nas
+// próximas vezes é só ler. Vale enquanto o arquivo de origem for o mesmo (tamanho e data).
+enum { PACK_MARK = 0x4E445031 }; // "NDP1": mudar quando o preparo mudar
+
+typedef struct {
+	uint32_t mark, source_size, source_time, kind;
+	uint32_t width, height, levels, boxart, blur_w, blur_h;
+	uint32_t sum; // do que vem depois
+} PackHead;
+
+static size_t level_bytes(int w, int h, int l) { return (size_t)((w >> l) + 3) / 4 * (((h >> l) + 3) / 4) * 8; }
+
+static size_t pack_bytes(const PackHead *p)
+{
+	size_t n = (size_t)p->blur_w * p->blur_h * 4;
+	for (uint32_t l = 0; l < p->levels; l++)
+		n += level_bytes((int)p->width, (int)p->height, (int)l);
+	return n;
+}
+
+static void pack_path(char *out, size_t size, const char *source)
+{
+	snprintf(out, size, "game:\\capas\\pronta_%08X.bin", (unsigned)fnv(source, strlen(source)));
+}
+
+static bool load_pack(Entry *e, const char *source, const struct stat *st)
+{
+	char path[64];
+	PackHead p;
+	pack_path(path, sizeof path, source);
+	FILE *f = open_whole(path, "rb");
+	if (!f)
+		return false;
+	uint8_t *data = NULL;
+	size_t size = 0;
+	if (fread(&p, 1, sizeof p, f) == sizeof p && p.mark == PACK_MARK && p.source_size == (uint32_t)st->st_size
+		&& p.source_time == (uint32_t)st->st_mtime && p.kind == (uint32_t)e->kind && p.levels >= 1 && p.levels <= 4 && p.width >= 4
+		&& p.width <= 1280 && p.height >= 4 && p.height <= MAX_SIDE && p.blur_w <= 160 && p.blur_h <= 90) {
+		size = pack_bytes(&p);
+		data = malloc(size);
+		if (data && (fread(data, 1, size, f) != size || fnv(data, size) != p.sum)) {
+			free(data);
+			data = NULL;
+		}
+	}
+	fclose(f);
+	if (!data)
+		return false;
+	const uint8_t *at = data;
+	bool ok = true;
+	for (uint32_t l = 0; l < p.levels; l++) {
+		const size_t n = level_bytes((int)p.width, (int)p.height, (int)l);
+		if ((e->levels[l] = malloc(n)) != NULL)
+			memcpy(e->levels[l], at, n);
+		ok &= e->levels[l] != NULL;
+		at += n;
+	}
+	const size_t blur = (size_t)p.blur_w * p.blur_h * 4;
+	if (blur && (e->blur = malloc(blur)) != NULL)
+		memcpy(e->blur, at, blur);
+	free(data);
+	for (int l = 0; !ok && l < 4; l++) {
+		free(e->levels[l]);
+		e->levels[l] = NULL;
+	}
+	if (!ok) {
+		free(e->blur);
+		e->blur = NULL;
+		return false;
+	}
+	e->blur_w = (int)p.blur_w;
+	e->blur_h = (int)p.blur_h;
+	e->cover.width = (int)p.width;
+	e->cover.height = (int)p.height;
+	e->cover.levels = (int)p.levels;
+	e->cover.boxart = p.boxart;
+	return true;
+}
+
+static void save_pack(const Entry *e, const char *source, const struct stat *st)
+{
+	const Cover *c = &e->cover;
+	PackHead p = { .mark = PACK_MARK, .source_size = (uint32_t)st->st_size, .source_time = (uint32_t)st->st_mtime, .kind = (uint32_t)e->kind,
+		.width = (uint32_t)c->width, .height = (uint32_t)c->height, .levels = (uint32_t)c->levels, .boxart = c->boxart };
+	if (e->blur) {
+		p.blur_w = (uint32_t)e->blur_w;
+		p.blur_h = (uint32_t)e->blur_h;
+	}
+	const size_t size = pack_bytes(&p);
+	uint8_t *data = malloc(sizeof p + size), *at = data + sizeof p;
+	if (!data)
+		return;
+	for (int l = 0; l < c->levels; l++) {
+		const size_t n = level_bytes(c->width, c->height, l);
+		memcpy(at, e->levels[l], n);
+		at += n;
+	}
+	if (e->blur)
+		memcpy(at, e->blur, (size_t)e->blur_w * e->blur_h * 4);
+	p.sum = fnv(data + sizeof p, size);
+	memcpy(data, &p, sizeof p);
+	char path[64];
+	pack_path(path, sizeof path, source);
+	mkdir("game:\\capas", 0777);
+	FILE *f = open_whole(path, "wb");
+	const bool whole = f && fwrite(data, 1, sizeof p + size, f) == sizeof p + size;
+	if (f && (fclose(f) != 0 || !whole))
+		remove(path);
+	free(data);
+}
+
+// Lê o arquivo de origem, ou direto o resultado pronto dele: aí *done vira true e não há dados para devolver.
+static uint8_t *read_source(Entry *e, const char *path, size_t *size, struct stat *st, bool *done)
+{
+	if (stat(path, st) != 0)
+		return NULL;
+#ifdef NOSSA_DEBUG
+	struct timespec a, b;
+	clock_gettime(CLOCK_MONOTONIC, &a);
+#endif
+	*done = load_pack(e, path, st);
+#ifdef NOSSA_DEBUG
+	clock_gettime(CLOCK_MONOTONIC, &b);
+	xsdk_log_write("tempo: pronta %s, %dx%d, %d ms", *done ? "sim" : "nao", e->cover.width, e->cover.height,
+		(int)((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000));
+#endif
+	return *done ? NULL : read_file(path, size, MAX_FILE);
+}
+
 static bool find_cover(Entry *e)
 {
 	if (e->data)
 		return decode(e, e->data, e->size);
+	if ((e->kind == ART_COVER || e->kind == ART_BANNER) && load_picture(e))
+		return true;
 	char path[300], file[32], remote[32];
 	const char *slash = strrchr(e->xex, '\\');
 	const int folder = slash ? (int)(slash - e->xex) : 0;
@@ -391,15 +649,17 @@ static bool find_cover(Entry *e)
 	static const char *const local[2][2] = { { "cover.jpg", "cover.png" }, { "banner.jpg", "background.jpg" } };
 	size_t size = 0;
 	uint8_t *data = NULL;
+	struct stat st = { 0 };
+	bool done = false;
 	if (shot >= 1) {
 		snprintf(path, sizeof path, "%.*s\\print%d.jpg", folder, e->xex, shot);
-		data = read_file(path, &size);
+		data = read_source(e, path, &size, &st, &done);
 	}
-	for (int i = 0; shot < 1 && i < 2 && !data; i++) {
+	for (int i = 0; shot < 1 && i < 2 && !data && !done; i++) {
 		snprintf(path, sizeof path, "%.*s\\%s", folder, e->xex, local[e->kind == ART_BANNER][i]);
-		data = read_file(path, &size);
+		data = read_source(e, path, &size, &st, &done);
 	}
-	if (!data) {
+	if (!data && !done) {
 		const uint32_t id = title_id(e->xex);
 		if (!id)
 			return false;
@@ -411,9 +671,9 @@ static bool find_cover(Entry *e)
 			snprintf(remote, sizeof remote, "%s", e->kind == ART_BANNER ? "background.jpg" : "boxartlg.jpg");
 		}
 		snprintf(path, sizeof path, "game:\\capas\\%08X%s.jpg", (unsigned)id, file);
-		data = read_file(path, &size);
+		data = read_source(e, path, &size, &st, &done);
 		bool missing = false;
-		if (!data && downloading && (data = download(id, remote, &size, &missing)) != NULL) {
+		if (!data && !done && downloading && (data = download(id, remote, &size, &missing)) != NULL) {
 			mkdir("game:\\capas", 0777);
 			FILE *f = fopen(path, "wb");
 			if (f) {
@@ -437,7 +697,9 @@ static bool find_cover(Entry *e)
 		(size == GENERIC_COVER_SIZE && fnv(data, size) == GENERIC_COVER_HASH));
 	const bool ok = data && !generic && decode(e, data, size);
 	free(data);
-	return ok;
+	if (ok && !work_closing() && stat(path, &st) == 0)
+		save_pack(e, path, &st);
+	return ok || done;
 }
 
 static void *work(void *core)
@@ -448,12 +710,28 @@ static void *work(void *core)
 		Entry *best = NULL;
 		const int n = used;
 		for (int i = 0; i < n; i++)
-			if (entries[i].state == WAITING && (!best || entries[i].asked > best->asked))
+			if (entries[i].state == WAITING && !entries[i].gone && (!best || entries[i].asked > best->asked))
 				best = &entries[i];
-		if (best && __sync_bool_compare_and_swap(&best->state, WAITING, WORKING)) {
-			const bool ok = find_cover(best);
+		WORK_SCOPE(allowed);
+		if (allowed && best && __sync_bool_compare_and_swap(&best->state, WAITING, WORKING)) {
+			bool ok = best->import && import_picture(best);
+			if (best->import) {
+				import_result = ok ? 1 : -1;
+				__sync_synchronize();
+				importing = false;
+			}
+#ifdef NOSSA_DEBUG
+			struct timespec a, b;
+			clock_gettime(CLOCK_MONOTONIC, &a);
+#endif
+			ok = ok || find_cover(best);
+#ifdef NOSSA_DEBUG
+			clock_gettime(CLOCK_MONOTONIC, &b);
+			xsdk_log_write("tempo: imagem tipo %d %s, %d ms", (int)best->kind, ok ? "ok" : "sem",
+				(int)((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000));
+#endif
 			__sync_synchronize();
-			best->state = ok ? DECODED : NONE;
+			best->state = ok ? DECODED : work_closing() ? WAITING : NONE;
 			continue;
 		}
 		nanosleep(&(struct timespec){ .tv_nsec = 30000000 }, NULL);
@@ -480,7 +758,7 @@ void covers_set_download(bool download_them)
 void covers_retry(void)
 {
 	for (int i = 0; i < used; i++)
-		if (entries[i].state == NONE)
+		if (entries[i].state == NONE && !entries[i].gone)
 			entries[i].state = WAITING;
 }
 
@@ -515,9 +793,35 @@ static bool finish(Entry *e)
 
 static uint32_t finished_at;
 
+bool covers_working(void)
+{
+	for (int i = 0; i < used; i++)
+		if (!entries[i].gone && (entries[i].state == WAITING || entries[i].state == WORKING))
+			return true;
+	return false;
+}
+
 void covers_frame(void)
 {
 	clock_now++;
+	for (int i = 0; i < used; i++) {
+		Entry *e = &entries[i];
+		// asked guarda aqui o quadro da troca; a placa de vídeo já terminou os quadros que usavam a imagem
+		if (!e->gone || (e->state != READY && e->state != DECODED) || clock_now - e->asked < 30)
+			continue;
+		if (e->state == READY) {
+			xsdk_texture_free(&e->cover.texture);
+			if (e->cover.has_blur)
+				xsdk_texture_free(&e->cover.blur);
+		}
+		for (int l = 0; l < MAX_LEVELS; l++) {
+			free(e->levels[l]);
+			e->levels[l] = NULL;
+		}
+		free(e->blur);
+		e->blur = NULL;
+		e->state = NONE;
+	}
 }
 
 static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t size)
@@ -525,7 +829,7 @@ static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t s
 	const uint32_t hash = fnv(xex, strlen(xex));
 	for (int i = 0; i < used; i++) {
 		Entry *e = &entries[i];
-		if (e->hash != hash || e->kind != kind || strcmp(e->xex, xex))
+		if (e->gone || e->hash != hash || e->kind != kind || strcmp(e->xex, xex))
 			continue;
 		e->asked = clock_now;
 		if (e->state == DECODED && finished_at != clock_now) {
@@ -548,6 +852,49 @@ static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t s
 		used++;
 	}
 	return NULL;
+}
+
+bool cover_set(const char *xex, int kind, const char *picture)
+{
+	if (importing || used >= MAX_COVERS)
+		return false;
+	const uint32_t hash = fnv(xex, strlen(xex));
+	for (int i = 0; i < used; i++)
+		if (!entries[i].gone && entries[i].hash == hash && entries[i].kind == kind && !strcmp(entries[i].xex, xex)) {
+			entries[i].asked = clock_now;
+			entries[i].gone = true;
+		}
+	Entry *e = &entries[used];
+	snprintf(e->xex, sizeof e->xex, "%s", xex);
+	e->hash = hash;
+	e->kind = kind;
+	e->asked = clock_now;
+	e->state = WAITING;
+	if (picture) {
+		snprintf(import_from, sizeof import_from, "%s", picture);
+		import_result = 0;
+		importing = e->import = true;
+	} else {
+		char path[64];
+		picture_path(path, sizeof path, e);
+		remove(path);
+	}
+	__sync_synchronize();
+	used++;
+	return true;
+}
+
+int cover_set_result(void)
+{
+	const int r = importing ? 0 : import_result;
+	if (r)
+		import_result = 0;
+	return r;
+}
+
+const Cover *picture_get(const char *name, const uint8_t *data, size_t size)
+{
+	return get(name, ART_OWN, data, size);
 }
 
 const Cover *cover_get(const char *xex)

@@ -1,4 +1,4 @@
-NOSSA DASH 7.1 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+NOSSA DASH 0.2 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
 
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.
@@ -23,7 +23,14 @@ O arquivo NossaDash\plugins.txt diz quais plugins abrem junto com a dash.
 Para desligar um plugin, ponha # no começo da linha dele. Se o console travar ao abrir a dash,
 ligue de novo: ela abre sem os plugins.
 
+NOVO NA 0.2
+- Editar um jogo: na biblioteca, START em cima dele e Editar. Dá para trocar nome, capa, fundo e categoria.
+- Perfis: em Configurações > Perfis, para escolher quem vai jogar ao ligar. Vem desligado.
+- Até três pendrives ao mesmo tempo.
+- Atualizar pela internet: em Configurações > Sobre. A versão anterior fica em dash-anterior.xex.
+
 ATUALIZAR DE UMA VERSÃO ANTIGA
+A contagem recomeçou: a 7.1 passou a se chamar 0.1, então a 0.2 é mais nova que ela.
 Copie os arquivos da pasta por cima. Favoritos e recentes continuam. Se você tem um
 plugins.txt seu, não copie o do zip.
 

@@ -13,6 +13,7 @@
 
 #include "covers.h"
 #include "pipe.h"
+#include "work.h"
 #include "xsdk/log.h"
 
 enum { MAX_ENTRIES = 4096 };
@@ -163,9 +164,12 @@ static void run_disc(void)
 static void *work(void *unused)
 {
 	(void)unused;
-	XamLoaderSetSpindleSpeed(4, 4);
-	run_disc();
-	XamLoaderSetSpindleSpeed(1, 1);
+	if (work_begin()) {
+		XamLoaderSetSpindleSpeed(4, 4);
+		run_disc();
+		XamLoaderSetSpindleSpeed(1, 1);
+		work_end();
+	}
 	__sync_synchronize();
 	busy = false;
 	return NULL;

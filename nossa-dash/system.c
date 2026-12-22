@@ -122,6 +122,14 @@ const char *system_set_autoboot(bool on)
 	return on ? "Ligado. Segure RB para ir à tela do Xbox." : "Desligado. A tela do Xbox volta a abrir primeiro.";
 }
 
+void system_log_memory(const char *when)
+{
+	MM_QUERY_STATISTICS_RESULT m = { .size = sizeof m };
+	if (NT_SUCCESS(MmQueryStatistics(&m)))
+		xsdk_log_write("memoria do sistema %s: livre %u KB, reserva %u KB, programas %u KB", when, (unsigned)m.system.available_pages * 4,
+			(unsigned)m.system.pool_pages * 4, (unsigned)m.system.image_pages * 4);
+}
+
 uint32_t system_load_plugin(const char *path)
 {
 	typedef NTSTATUS (*load_image_fn)(const char *name, uint32_t flags, uint32_t version, HANDLE *module);
@@ -140,6 +148,32 @@ uint32_t system_load_plugin(const char *path)
 	return (uint32_t)status;
 }
 
+bool system_space(const char *root, float *free_gb, float *total_gb)
+{
+	struct statvfs disk;
+	if (statvfs(root, &disk) != 0)
+		return false;
+	*free_gb = (float)((double)disk.f_bavail * (double)disk.f_frsize / 1e9);
+	*total_gb = (float)((double)disk.f_blocks * (double)disk.f_frsize / 1e9);
+	return true;
+}
+
+bool system_drive_opens(const char *name, const char *device)
+{
+	(void)name;
+	char path[80];
+	const uint16_t n = (uint16_t)snprintf(path, sizeof path, "%s\\", device);
+	const ANSI_STRING text = { n, (uint16_t)(n + 1), path };
+	const OBJECT_ATTRIBUTES attributes = { 0, &text, 0x40 }; // sem diferenciar maiúsculas
+	IO_STATUS_BLOCK io;
+	HANDLE handle = 0;
+	if (!NT_SUCCESS(NtCreateFile(&handle, GENERIC_READ | SYNCHRONIZE, &attributes, &io, NULL, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
+			FILE_OPEN, FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT)))
+		return false;
+	NtClose(handle);
+	return true;
+}
+
 void system_stats(SystemStats *stats)
 {
 	// temperaturas desligadas: ler o SMC a cada segundo é suspeito dos travamentos do console
@@ -150,8 +184,8 @@ void system_stats(SystemStats *stats)
 		stats->ram_total_mb = (int)(memory.total_physical_pages / 256);
 		stats->ram_used_mb = stats->ram_total_mb - (int)(memory.title.available_pages / 256);
 	}
-	struct statvfs disk;
-	const bool read = statvfs("hdd:\\", &disk) == 0;
-	stats->disk_free_gb = read ? (float)((double)disk.f_bavail * (double)disk.f_frsize / 1e9) : -1;
-	stats->disk_total_gb = read ? (float)((double)disk.f_blocks * (double)disk.f_frsize / 1e9) : 0;
+	if (!system_space("hdd:\\", &stats->disk_free_gb, &stats->disk_total_gb)) {
+		stats->disk_free_gb = -1;
+		stats->disk_total_gb = 0;
+	}
 }

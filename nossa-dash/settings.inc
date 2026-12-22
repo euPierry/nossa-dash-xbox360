@@ -1,20 +1,21 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, MENU, OPTIONS, POWER };
-enum { SEC_LOOK, SEC_LIBRARY, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
-static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, MENU, OPTIONS, POWER, EDIT, KEYS }; // de MENU em diante, por cima de outra tela
+enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
+static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };
-static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_POWER, ICON_WIFI, ICON_BLUETOOTH, ICON_DATABASE, ICON_INFO };
+static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_USER, ICON_POWER, ICON_WIFI, ICON_BLUETOOTH, ICON_DATABASE, ICON_INFO };
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_FOLDERS, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC };
+	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE };
 
 typedef struct {
 	int kind, action, arg;
 	UiIcon icon;
 	char title[72], sub[128], value[48];
 	bool on;
+	float fill; // ROW_BAR: quanto está cheio, de 0 a 1
 	float x, y, w, h;
 } Row;
 
@@ -42,6 +43,30 @@ static void add_switch(int action, UiIcon icon, const char *title, const char *s
 	add_row(ROW_SWITCH, action, icon, title, sub, on ? "Ligado" : "Desligado")->on = on;
 }
 
+// A atualização inteira cabe numa linha: procurar, instalar e o andamento.
+static void add_update_row(void)
+{
+	char title[64], percent[16];
+	const int state = update_state();
+	if (state == UPDATE_LOADING) {
+		snprintf(title, sizeof title, "Baixando a %s", update_version());
+		snprintf(percent, sizeof percent, "%d%%", (int)(100 * update_progress()));
+		add_row(ROW_BAR, DO_UPDATE, ICON_DOWNLOAD, title, "Não desligue o Xbox", percent)->fill = update_progress();
+		return;
+	}
+	if (state == UPDATE_FOUND)
+		snprintf(title, sizeof title, "Instalar a versão %s", update_version());
+	else
+		snprintf(title, sizeof title, "Atualizar pela internet");
+	add_row(ROW_LINK, DO_UPDATE, ICON_DOWNLOAD, title,
+		state == UPDATE_CHECKING ? "Procurando..."
+			: state == UPDATE_NONE ? "Você já tem a mais nova"
+			: state == UPDATE_FOUND ? "A dash abre de novo no fim"
+			: state == UPDATE_READY ? "Abrindo de novo..."
+			: state == UPDATE_FAILED ? "Não deu certo"
+									 : "Procurar no GitHub", "");
+}
+
 static void build_rows(void)
 {
 	char line[128], other[64];
@@ -64,6 +89,13 @@ static void build_rows(void)
 		add_row(ROW_LINK, DO_FOLDERS, ICON_FOLDER, "Pastas de jogos", line, "");
 		snprintf(line, sizeof line, "%d jogos e %d programas", tab_count(0), tab_count(1));
 		add_row(ROW_LINK, DO_RESCAN, ICON_REFRESH, "Procurar jogos de novo", scan_busy ? "Procurando..." : line, "");
+	} else if (section == SEC_PROFILES) {
+		add_switch(DO_ASK, ICON_POWER, "Perguntar ao ligar", "Escolha quem vai jogar toda vez que ligar o Xbox", ask_profile);
+		add_row(ROW_LINK, DO_WHO, ICON_USER, "Trocar de perfil", "", signed_name[0] ? signed_name : "Sem perfil");
+		for (int i = 0; i < profile_count; i++) {
+			add_switch(DO_PROFILE, profiles[i].hidden ? ICON_HIDE : ICON_EYE, profiles[i].name, "Aparece na tela de perfis", !profiles[i].hidden);
+			rows[row_count - 1].arg = i;
+		}
 	} else if (section == SEC_BOOT) {
 		add_switch(DO_BOOT, ICON_POWER, "Abrir ao ligar", "O Xbox entra direto na Nossa Dash", autoboot);
 		add_row(ROW_LINK, DO_RESTART, ICON_REFRESH, "Reiniciar o console", "", "");
@@ -105,20 +137,23 @@ static void build_rows(void)
 			r->on = d->connected;
 		}
 	} else if (section == SEC_DISK) {
-		const SystemStats *s = stats_now();
-		if (s->disk_free_gb >= 0) {
-			snprintf(line, sizeof line, "%.1f GB livres de %.0f GB", s->disk_free_gb, s->disk_total_gb);
-			snprintf(other, sizeof other, "%d%% usado", s->disk_total_gb > 0 ? (int)(100 - 100 * s->disk_free_gb / s->disk_total_gb) : 0);
-		} else {
-			snprintf(line, sizeof line, "Sem leitura do HD");
-			other[0] = 0;
+		// uma linha para cada unidade que respondeu na última procura
+		for (int d = 0; d < DRIVES; d++) {
+			const float total = drive_total[d], free_gb = drive_free[d];
+			if (!(drives_here >> d & 1) || total <= 0 || free_gb < 0)
+				continue;
+			snprintf(line, sizeof line, "%.1f GB livres de %.*f GB", free_gb, total < 10 ? 1 : 0, total);
+			snprintf(other, sizeof other, "%d%% usado", (int)(100 - 100 * free_gb / total));
+			add_row(ROW_BAR, DO_NOTHING, ICON_DATABASE, drives[d].label, line, other)->fill = 1 - free_gb / total;
 		}
-		add_row(ROW_BAR, DO_NOTHING, ICON_DATABASE, "HD do Xbox", line, other);
+		if (!row_count)
+			add_row(ROW_INFO, DO_NOTHING, ICON_DATABASE, "HD do Xbox", "", scan_busy ? "Lendo..." : "Sem leitura");
 		add_row(ROW_LINK, DO_DISC, ICON_DISC, "Copiar jogo do disco", "Do leitor para Hdd1\\Games", "");
 		add_row(ROW_LINK, DO_FILES, ICON_FOLDER, "Arquivos", "Ver as pastas do HD e do pendrive", "");
 	} else {
 		const SystemStats *s = stats_now();
 		add_row(ROW_INFO, DO_NOTHING, ICON_INFO, "Nossa Dash", "", VERSION);
+		add_update_row();
 		snprintf(line, sizeof line, "%d", tab_count(0));
 		add_row(ROW_INFO, DO_NOTHING, ICON_PAD, "Jogos", "", line);
 		snprintf(line, sizeof line, "%d", tab_count(1));
@@ -244,8 +279,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 		ui_text(x + 22, y + 132, UI_BOLD, WHITE, w - 36, r->title);
 		ui_text(x + 22, y + 158, UI_SMALL, asking ? YELLOW : r->on ? good : 0x90FFFFFF, w - 36, second);
 		if (r->kind == ROW_BAR) {
-			const SystemStats *s = stats_now();
-			const float used = s->disk_total_gb > 0 ? 1 - s->disk_free_gb / s->disk_total_gb : 0;
+			const float used = r->fill;
 			ui_round(x + 22, y + 104, w - 44, 8, 4, 0x30FFFFFF, 0x30FFFFFF);
 			ui_round(x + 22, y + 104, 8 + (w - 52) * used, 8, 4, 0xFF3FB23F, 0xFF3FB23F);
 		}
@@ -288,8 +322,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 	const float mid = y + h / 2;
 	const char *sub = r->sub;
 	if (r->kind == ROW_BAR) {
-		const SystemStats *s = stats_now();
-		const float used = s->disk_total_gb > 0 ? 1 - s->disk_free_gb / s->disk_total_gb : 0, bw = 240;
+		const float used = r->fill, bw = 240;
 		ui_round(right - bw, mid - 5, bw, 10, 5, fade(text, 0.18f), fade(text, 0.18f));
 		ui_round(right - bw, mid - 5, 10 + (bw - 10) * used, 10, 5, lit && STYLE == STYLE_TAHOE ? WHITE : ACCENT,
 			lit && STYLE == STYLE_TAHOE ? WHITE : ACCENT);
@@ -329,11 +362,14 @@ static const char *section_help(void)
 	static const char *const help[SECTIONS] = {
 		"O estilo muda na hora. Se a imagem passa das bordas da TV, diminua o tamanho.",
 		"Os jogos ficam em Hdd1\\Games, cada um na sua pasta. Capas e prints vêm do servidor da Microsoft.",
+		"Desligue quem não deve aparecer na tela de perfis. Perfil com senha abre a janela do Xbox para digitar.",
 		"Quando ligado, o Xbox abre direto na Nossa Dash. O arquivo original fica guardado e pode voltar a qualquer hora.",
 		"No PC, abra um programa de FTP, digite o endereço do Xbox e use a porta 2121.",
 		"Controles com fio e sem fio do Xbox 360 funcionam sempre. Bluetooth precisa do plugin AnyLink 360 e de um adaptador USB.",
 		"Copiar do disco deixa o jogo no HD, sem precisar do disco depois.",
 		"Projeto aberto, sem ligação com a Microsoft." };
+	if (section == SEC_ABOUT && !message[0] && update_state() == UPDATE_FAILED)
+		return update_error();
 	return message[0] ? message : help[section];
 }
 
@@ -501,12 +537,12 @@ static void draw_settings(void)
 static int menu_sel;
 static float menu_slide;
 static const char *const menu_items[] = { "Início", "Biblioteca", "Copiar disco", "Arquivos", "Rede e FTP", "Controles e Bluetooth",
-	"Configurações", "Energia" };
-static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR, ICON_POWER };
-static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_HIDE, ICON_CLOSE };
+	"Trocar de perfil", "Configurações", "Energia" };
+static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
+static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_GEAR, ICON_HIDE, ICON_CLOSE };
 static const char *const power_items[] = { "Desligar", "Reiniciar", "Cancelar" };
 static const UiIcon power_icons[] = { ICON_POWER, ICON_REFRESH, ICON_CLOSE };
-enum { MENU_ITEMS = 8, OPTION_ITEMS = 4, POWER_ITEMS = 3 };
+enum { MENU_ITEMS = 9, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)
@@ -598,7 +634,8 @@ static Area page(const char *title, const char *sub, int open)
 
 static void draw_files(void)
 {
-	const Area a = page("Arquivos", cwd[0] ? cwd : "Escolha o HD ou o pendrive", GO_FILES);
+	const Area a = page(pick == 1 ? "Escolha a capa" : pick ? "Escolha o fundo" : "Arquivos",
+		cwd[0] ? cwd : pick ? "Uma imagem JPG ou PNG do HD ou do pendrive" : "Escolha o HD ou o pendrive", GO_FILES);
 	const float step = 38;
 	const int seen = (int)((a.bottom - a.y) / step);
 	const int first = file_sel >= seen ? file_sel - seen + 1 : 0;
@@ -612,9 +649,8 @@ static void draw_files(void)
 			colour = back == WHITE ? 0xFF0E141B : WHITE;
 			dim = fade(colour, 0.75f);
 		}
-		ui_icon(files[i].folder ? ICON_FOLDER : ICON_FILE, a.x + 14, y + 7, 22, lit ? colour : files[i].folder ? ACCENT : DIM);
-		ui_text(a.x + 50, y + 7, UI_BODY, colour, 700, cwd[0] ? files[i].name : !strncmp(files[i].name, "hdd", 3) ? "HD do Xbox"
-			: !strncmp(files[i].name, "usb", 3) ? "Pendrive" : files[i].name);
+		ui_icon(files[i].folder ? ICON_FOLDER : is_picture(files[i].name) ? ICON_PHOTO : ICON_FILE, a.x + 14, y + 7, 22, lit ? colour : files[i].folder ? ACCENT : DIM);
+		ui_text(a.x + 50, y + 7, UI_BODY, colour, 700, cwd[0] || drive_of(files[i].name) < 0 ? files[i].name : drives[drive_of(files[i].name)].label);
 		char full[330], info[32];
 		snprintf(full, sizeof full, "%s%s", cwd, files[i].name);
 		if (find(folders, folder_count, full) >= 0) {
@@ -630,8 +666,10 @@ static void draw_files(void)
 		right_text(a.x + a.w - 16, y + 9, UI_SMALL, dim, info);
 	}
 	if (!file_count)
-		ui_text(a.x + 14, a.y + 8, UI_BODY, DIM, 0, "Pasta vazia ou sem acesso.");
-	if (STYLE == STYLE_STEAM)
+		ui_text(a.x + 14, a.y + 8, UI_BODY, DIM, 0, pick ? "Nenhuma imagem JPG ou PNG aqui." : "Pasta vazia ou sem acesso.");
+	if (pick)
+		hints((const Hint[]){ { "A", STYLE == STYLE_STEAM ? "ESCOLHER" : "Escolher" }, { "B", STYLE == STYLE_STEAM ? "VOLTAR" : "Voltar" } }, 2, NULL);
+	else if (STYLE == STYLE_STEAM)
 		hints((const Hint[]){ { "A", "ABRIR" }, { "X", "USAR COMO PASTA DE JOGOS" }, { "B", "VOLTAR" } }, 3, NULL);
 	else
 		hints((const Hint[]){ { "A", "Abrir" }, { "X", STYLE == STYLE_TAHOE ? "Pasta de jogos" : "Usar como pasta de jogos" }, { "B", "Voltar" } }, 3, NULL);

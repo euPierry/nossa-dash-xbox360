@@ -3,6 +3,7 @@
 #include "xsdk/kernel.h"
 
 #include "pipe.h"
+#include "work.h"
 
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -303,6 +304,13 @@ static void session(int fd)
 			arg = command + strlen(command);
 		char path[PATH_MAX_], v[PATH_MAX_];
 
+		// SITE fica de fora: SHOT e RUN esperam pela tela, que pode ser justo quem está esperando as tarefas
+		const bool site = !strcasecmp(command, "SITE");
+		const bool held __attribute__((cleanup(work_leave))) = !site && work_begin();
+		if (!site && !held) {
+			reply(fd, "421 a dash esta saindo");
+			break;
+		}
 		if (!strcasecmp(command, "USER")) {
 			snprintf(user, sizeof user, "%s", arg);
 			logged = false;
@@ -421,10 +429,10 @@ static void session(int fd)
 					set_timeout(data, 30);
 					setvbuf(f, NULL, _IONBF, 0);
 					int from = data;
-					ok = pipe_copy(from_socket, &from, to_file, f, NULL);
+					ok = pipe_copy(from_socket, &from, to_file, f, &work_stop);
 				} else if (ok && retrieve) {
 					size_t n;
-					while (ok && (n = fread(block, 1, BLOCK, f)) > 0)
+					while (ok && !work_closing() && (n = fread(block, 1, BLOCK, f)) > 0)
 						for (size_t sent = 0; ok && sent < n;) {
 							const int s = send(data, block + sent, n - sent, 0);
 							ok = s > 0;

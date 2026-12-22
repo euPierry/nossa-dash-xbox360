@@ -109,10 +109,21 @@ static void switch_button(float x, float y, bool on)
 		ui_circle(on ? x + 38 : x + 14, y + 14, 22, WHITE);
 }
 
-static void avatar(float x, float y, float size, float radius)
+static void plain_avatar(float x, float y, float size, float radius)
 {
 	ui_round(x, y, size, size, radius, 0xFF8A5CF6, 0xFF4C1D95);
 	ui_icon(ICON_USER, x + size * 0.2f, y + size * 0.2f, size * 0.6f, WHITE);
+}
+
+// a foto de quem entrou; sem perfil, o boneco
+static void avatar(float x, float y, float size, float radius)
+{
+	const Profile *p = signed_profile();
+	const Cover *c = p && p->face ? picture_get(p->key, p->face, p->face_size) : NULL;
+	if (c)
+		ui_image(&c->texture, x, y, size, size, 0, 0, 1, 1, radius, WHITE);
+	else
+		plain_avatar(x, y, size, radius);
 }
 
 // ---- botões do rodapé ----
@@ -307,7 +318,8 @@ static const char *played(int n)
 
 static const char *place(int n)
 {
-	return !strncmp(items[n].path, "dvd:", 4) ? "No leitor de disco" : !strncmp(items[n].path, "usb:", 4) ? "No pendrive" : "No HD";
+	const int d = drive_of(items[n].path);
+	return !strncmp(items[n].path, "dvd:", 4) ? "No leitor de disco" : d >= 0 ? drives[d].where : "No HD";
 }
 
 static int tab_count(int t)
@@ -323,7 +335,7 @@ static int tab_count(int t)
 
 // Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5
 enum { Z_GAMES, Z_KEYS, Z_PLAY };
-enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES };
+enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES, GO_WHO };
 static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar disco", "Arquivos", "Rede", "Controles",
 	"Configurações", "Energia" };
 static const UiIcon go_icons[GOES] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR,
@@ -646,7 +658,7 @@ static void home_xbox(void)
 	ui_gradient(0, 475, 1280, 120, 0xE80C0C0C, 0xFF0C0C0C);
 	ui_rect(0, 595, 1280, 125, 0xFF0C0C0C);
 	avatar(56, 30, 52, 26);
-	ui_text(122, 34, UI_BOLD, WHITE, 0, "Jogador");
+	ui_text(122, 34, UI_BOLD, WHITE, 220, signed_name[0] ? signed_name : "Jogador");
 	ui_text(122, 58, UI_SMALL, 0xB0FFFFFF, 0, "Nossa Dash");
 	const float cw = ui_width(UI_NAME, clock_text());
 	ui_text(1224 - cw, 43, UI_NAME, WHITE, 0, clock_text());
@@ -952,9 +964,9 @@ static void draw_library(void)
 	if (STYLE == STYLE_STEAM)
 		hints((const Hint[]){ { "A", "ABRIR" }, { "X", "FAVORITO" }, { "B", "VOLTAR" } }, 3, "OPÇÕES");
 	else if (STYLE == STYLE_TAHOE)
-		hints((const Hint[]){ { "A", "Abrir" }, { "B", "Voltar" } }, 2, NULL);
+		hints((const Hint[]){ { "A", "Abrir" }, { "START", "Opções" }, { "B", "Voltar" } }, 3, NULL);
 	else if (STYLE == STYLE_SWITCH)
-		hints((const Hint[]){ { "X", "Favorito" }, { "B", "Voltar" }, { "A", "Iniciar" } }, 3, NULL);
+		hints((const Hint[]){ { "START", "Opções" }, { "X", "Favorito" }, { "B", "Voltar" }, { "A", "Iniciar" } }, 4, NULL);
 	else
-		hints((const Hint[]){ { "A", "Abrir" }, { "X", "Favorito" }, { "B", "Voltar" } }, 3, NULL);
+		hints((const Hint[]){ { "A", "Abrir" }, { "START", "Opções" }, { "X", "Favorito" }, { "B", "Voltar" } }, 4, NULL);
 }

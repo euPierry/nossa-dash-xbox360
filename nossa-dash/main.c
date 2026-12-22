@@ -1,5 +1,6 @@
 // Nossa Dash: dashboard própria para Xbox 360, em cinco estilos. Start abre o menu.
 #include <dirent.h>
+#include <errno.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -17,6 +18,8 @@
 #include "ftp.h"
 #include "system.h"
 #include "transfer.h"
+#include "update.h"
+#include "work.h"
 #include "ui.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
@@ -27,7 +30,7 @@
 #include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
-#define VERSION "7.1"
+#define VERSION "0.2"
 
 enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
 
@@ -35,6 +38,9 @@ typedef struct {
 	char name[64];
 	char path[256];
 	bool game;
+	// o que a dash achou, antes do que a pessoa mudou
+	bool first_game;
+	char first_name[64];
 } Item;
 
 static Item items[MAX_ITEMS];
@@ -64,10 +70,13 @@ static int folder_count;
 static char hidden[MAX_ITEMS][256];
 static int hidden_count;
 
+#include "drives.inc"
+#include "profiles.inc"
+
 static int find(char list[][256], int n, const char *path)
 {
 	for (int i = 0; i < n; i++)
-		if (!strcmp(list[i], path))
+		if (same_path(list[i], path))
 			return i;
 	return -1;
 }
@@ -83,6 +92,9 @@ static void save_data(void)
 	fprintf(f, "N %d\n", ftp_allowed);
 	fprintf(f, "D %d\n", show_stats);
 	fprintf(f, "Z %d\n", screen_size);
+	fprintf(f, "L %d\n", ask_profile);
+	for (int i = 0; i < hidden_profile_count; i++)
+		fprintf(f, "U %08X%08X\n", (unsigned)(hidden_profiles[i] >> 32), (unsigned)hidden_profiles[i]);
 	for (int i = 0; i < fav_count; i++)
 		fprintf(f, "F %s\n", favs[i]);
 	for (int i = 0; i < recent_count; i++)
@@ -112,14 +124,18 @@ static void load_data(void)
 			const int size = atoi(line + 2);
 			if (size >= 80 && size <= 100)
 				screen_size = size;
-		} else if (line[0] == 'D')
+		} else if (line[0] == 'L')
+			ask_profile = line[2] == '1';
+		else if (line[0] == 'U' && hidden_profile_count < MAX_PROFILES)
+			hidden_profiles[hidden_profile_count++] = strtoull(line + 2, NULL, 16);
+		else if (line[0] == 'D')
 			show_stats = line[2] == '1';
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
 			theme = line[2] >= '0' && line[2] < '5' ? line[2] - '0' : 0;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
-			// número dos temas até a versão 6.9: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
+			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
 		else if (line[0] == 'F' && fav_count < MAX_ITEMS)
 			snprintf(favs[fav_count++], 256, "%.255s", line + 2);
@@ -153,22 +169,40 @@ static bool is_package(const char *path)
 	return strstr(path, "\\00007000\\") || strstr(path, "\\000D0000\\") || strstr(path, "\\00080000\\");
 }
 
+// Para tudo que mexe em arquivos antes de trocar de programa ou desligar (ver work.h).
+static void go_quiet(void)
+{
+	transfer_cancel();
+	if (!work_quiet(8000))
+		xsdk_log_write("dash: saindo com uma tarefa ainda aberta");
+}
+
+// Abre outro programa; só volta se não conseguir.
+static void open_program(const char *path)
+{
+	go_quiet();
+	xsdk_launch(path, NULL, 0);
+	work_resume();
+	xsdk_log_write("dash: nao abriu %s", path);
+}
+
 // Abrir o arquivo do pacote direto derruba para a dash da Microsoft: monta como godpkg: e abre o default.xex de dentro.
 static void launch_package(const char *path)
 {
 	char device[300];
-	if (!strncasecmp(path, "hdd:\\", 5))
-		snprintf(device, sizeof device, "\\Device\\Harddisk0\\Partition1\\%s", path + 5);
-	else if (!strncasecmp(path, "usb:\\", 5))
-		snprintf(device, sizeof device, "\\Device\\Mass0\\%s", path + 5);
+	const int d = drive_of(path);
+	if (d >= 0)
+		snprintf(device, sizeof device, "%s%s", drives[d].device, path + strlen(drives[d].name));
 	else
 		snprintf(device, sizeof device, "%s", path);
+	go_quiet();
 	const uint32_t r = XamContentOpenFile(0xFE, "godpkg", device, 0x4000043, 0, 0, NULL);
 	xsdk_log_write("dash: montar %s -> 0x%08X", device, (unsigned)r);
-	if (r != 0)
+	if (r != 0) {
+		work_resume();
 		return;
-	xsdk_launch("godpkg:\\default.xex", NULL, 0);
-	xsdk_log_write("dash: nao abriu godpkg:\\default.xex");
+	}
+	open_program("godpkg:\\default.xex");
 	XamContentClose("\\??\\godpkg", NULL);
 }
 
@@ -187,8 +221,7 @@ static void launch(const char *path)
 		launch_package(copy);
 		return;
 	}
-	xsdk_launch(copy, NULL, 0);
-	xsdk_log_write("dash: nao abriu %s", copy);
+	open_program(copy);
 }
 
 
@@ -263,11 +296,11 @@ static bool add_if_title(const char *folder, const char *name)
 		for (int k = 0; k < found_count; k++)
 			skip |= !strcasecmp(found[k].path, path);
 		for (int k = 0; k < hidden_count; k++)
-			skip |= !strcmp(hidden[k], path);
+			skip |= same_path(hidden[k], path);
 		if (!skip && found_count < MAX_ITEMS) {
-			pretty_name(found[found_count].name, sizeof found[found_count].name, name);
+			pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
 			// tudo das pastas de jogos é jogo (ports e indies não têm TitleID de editora), menos os programas conhecidos
-			found[found_count].game = scanning_games && !is_program(name);
+			found[found_count].first_game = scanning_games && !is_program(name);
 			snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
 			xsdk_log_write("dash: %s", path);
 			found_count++;
@@ -279,11 +312,11 @@ static bool add_if_title(const char *folder, const char *name)
 
 static void scan(const char *base)
 {
-	DIR *dir = opendir(base);
+	DIR *dir = work_closing() ? NULL : opendir(base);
 	if (!dir)
 		return;
 	struct dirent *e;
-	while ((e = readdir(dir)) != NULL) {
+	while (!work_closing() && (e = readdir(dir)) != NULL) {
 		// o exploit e a própria dash ficam de fora
 		if (e->d_name[0] == '.' || !strncasecmp(e->d_name, "BadUpdatePayload", 16) || !strcasecmp(e->d_name, "NossaDash"))
 			continue;
@@ -311,7 +344,7 @@ static void add_package(const char *path)
 		if (!strcasecmp(found[k].path, path))
 			return;
 	for (int k = 0; k < hidden_count; k++)
-		if (!strcmp(hidden[k], path))
+		if (same_path(hidden[k], path))
 			return;
 	if (found_count >= MAX_ITEMS)
 		return;
@@ -328,10 +361,10 @@ static void add_package(const char *path)
 	const uint32_t id = (uint32_t)head[0x360] << 24 | head[0x361] << 16 | head[0x362] << 8 | head[0x363];
 	if (!len)
 		snprintf(name, sizeof name, "%08X", (unsigned)id);
-	snprintf(found[found_count].name, sizeof found[found_count].name, "%s", name);
+	snprintf(found[found_count].first_name, sizeof found[found_count].first_name, "%s", name);
 	snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
 	// homebrew empacotado (XeXMenu, C0DE9999) vai para Programas
-	found[found_count].game = is_retail_game(path);
+	found[found_count].first_game = is_retail_game(path);
 	xsdk_log_write("dash: GOD %s (%s)", path, name);
 	found_count++;
 }
@@ -352,11 +385,11 @@ static bool has_default_xex(const char *folder)
 // Procura <TitleID>\00007000 (GOD), 000D0000 (Arcade) e 00080000 (demo) logo abaixo de base.
 static void scan_god_root(const char *base, int depth)
 {
-	DIR *titles = opendir(base);
+	DIR *titles = work_closing() ? NULL : opendir(base);
 	if (!titles)
 		return;
 	struct dirent *t;
-	while ((t = readdir(titles)) != NULL) {
+	while (!work_closing() && (t = readdir(titles)) != NULL) {
 		// só pastas: testar arquivo como se fosse pasta atrasava a abertura
 		if (t->d_type != DT_DIR || t->d_name[0] == '.' || !strcasecmp(t->d_name, "FFFE07D1") ||
 			!strcasecmp(t->d_name, "NossaDash"))
@@ -375,7 +408,7 @@ static void scan_god_root(const char *base, int depth)
 				continue;
 			any = true;
 			struct dirent *e;
-			while ((e = readdir(packs)) != NULL) {
+			while (!work_closing() && (e = readdir(packs)) != NULL) {
 				char path[256];
 				// a pasta .data ao lado guarda os blocos; o pacote é o arquivo sem extensão
 				if (e->d_name[0] == '.' || strchr(e->d_name, '.') ||
@@ -400,11 +433,7 @@ static void scan_packages(const char *drive)
 	scan_god_root(base, 1);
 }
 
-static int by_name(const void *a, const void *b)
-{
-	const int r = strcasecmp(((const Item *)a)->name, ((const Item *)b)->name);
-	return reverse_order ? -r : r;
-}
+#include "edits.inc"
 
 // TitleID do jogo no leitor, 0 sem disco. Quem olha é uma thread à parte, porque o leitor demora a responder.
 static volatile uint32_t disc_id;
@@ -415,38 +444,60 @@ static void scan_all(void)
 {
 	// o disco só é consultado ao abrir a dash e ao atualizar com Y, sem thread em segundo plano
 	disc_id = transfer_busy() ? disc_id : title_id("dvd:\\default.xex");
-	static const char *const drives[] = { "hdd:\\", "usb:\\" };
 	static const char *const game_dirs[] = { "Games", "Jogos", "XBOX 360", "XBLA", "Xbox Original" };
+	const uint32_t here = drives_here = probe_drives(1);
+	for (int d = 0; d < DRIVES; d++) {
+		char root[16];
+		snprintf(root, sizeof root, "%s\\", drives[d].name);
+		if (!(here >> d & 1) || !system_space(root, &drive_free[d], &drive_total[d]))
+			drive_free[d] = -1;
+	}
 	found_count = 0;
 	// primeiro as pastas de jogos, pra que o item já entre marcado como jogo
 	scanning_games = true;
-	for (int d = 0; d < 2; d++)
-		for (int g = 0; g < 5; g++) {
+	for (int d = 0; d < DRIVES; d++)
+		for (int g = 0; g < 5 && here >> d & 1; g++) {
 			char base[128];
-			snprintf(base, sizeof base, "%s%s", drives[d], game_dirs[g]);
+			snprintf(base, sizeof base, "%s\\%s", drives[d].name, game_dirs[g]);
 			scan(base);
 			scan_god_root(base, 1);
 		}
 	for (int i = 0; i < folder_count; i++) {
-		scan(folders[i]);
-		scan_god_root(folders[i], 1);
+		// a pasta escolhida num pendrive vale em qualquer um deles
+		const char *tail = strchr(folders[i], ':');
+		for (int d = 0; d < DRIVES; d++) {
+			char base[300];
+			if (!tail || !(here >> d & 1) || (d != drive_of(folders[i]) && !(on_stick(folders[i]) && on_stick(drives[d].name))))
+				continue;
+			if (snprintf(base, sizeof base, "%s%s", drives[d].name, tail + 1) < 256) {
+				scan(base);
+				scan_god_root(base, 1);
+			}
+		}
 	}
-	for (int d = 0; d < 2; d++)
-		scan_packages(drives[d]);
-	scanning_games = false;
-	for (int d = 0; d < 2; d++) {
+	for (int d = 0; d < DRIVES; d++) {
 		char base[128];
-		scan(drives[d]);
-		snprintf(base, sizeof base, "%sApps", drives[d]);
+		if (!(here >> d & 1))
+			continue;
+		snprintf(base, sizeof base, "%s\\", drives[d].name);
+		scan_packages(base);
+	}
+	scanning_games = false;
+	for (int d = 0; d < DRIVES; d++) {
+		char base[128];
+		if (!(here >> d & 1))
+			continue;
+		snprintf(base, sizeof base, "%s\\", drives[d].name);
+		scan(base);
+		snprintf(base, sizeof base, "%s\\Apps", drives[d].name);
 		scan(base);
 	}
-	qsort(found, (size_t)found_count, sizeof found[0], by_name);
 	// o jogo que está no leitor vem na frente de todos
 	if (disc_id && found_count < MAX_ITEMS) {
 		memmove(&found[1], &found[0], (size_t)found_count * sizeof found[0]);
-		snprintf(found[0].name, sizeof found[0].name, "Disco no leitor");
+		snprintf(found[0].first_name, sizeof found[0].first_name, "Disco no leitor");
 		snprintf(found[0].path, sizeof found[0].path, "dvd:\\default.xex");
-		found[0].game = true;
+		found[0].first_game = true;
 		found_count++;
 	}
 	xsdk_log_write("dash: %d itens", found_count);
@@ -456,16 +507,34 @@ static void *scan_thread(void *unused)
 {
 	(void)unused;
 	xsdk_thread_move(5);
-	for (;;) {
+	if (work_begin()) {
+		scan_profiles();
+		__sync_synchronize();
+		profiles_ready = true;
+		work_end();
+	}
+	// com a lista da última vez já na tela, as imagens vêm antes: as duas coisas juntas brigam pelo HD
+	for (int waited = 0; count && waited < 80 && !work_closing() && (waited < 10 || covers_working()); waited++)
+		nanosleep(&(struct timespec){ .tv_nsec = 50000000 }, NULL);
+	for (uint32_t turns = 1;; turns++, nanosleep(&(struct timespec){ .tv_nsec = 50000000 }, NULL)) {
+		WORK_SCOPE(ok);
+		if (!ok)
+			continue;
+		// pendrive colocado ou tirado: olha a cada quatro segundos
+		if (turns % 80 == 0 && !scan_wanted && !scan_ready && !transfer_busy() && probe_drives(1) != drives_here)
+			scan_wanted = true;
 		if (scan_wanted && !scan_ready) {
 			scan_wanted = false;
 			scan_busy = true;
 			scan_all();
 			__sync_synchronize();
-			scan_ready = true;
+			// interrompida no meio, a lista está incompleta: não serve
+			if (work_closing())
+				scan_wanted = true;
+			else
+				scan_ready = true;
 			scan_busy = false;
 		}
-		nanosleep(&(struct timespec){ .tv_nsec = 50000000 }, NULL);
 	}
 	return NULL;
 }
@@ -483,8 +552,8 @@ static void load_list(void)
 		if (!bar || strlen(line) < 5 || strlen(bar + 1) > 255)
 			continue;
 		*bar = 0;
-		items[count].game = line[0] == 'J';
-		snprintf(items[count].name, sizeof items[count].name, "%.63s", line + 2);
+		items[count].first_game = line[0] == 'J';
+		snprintf(items[count].first_name, sizeof items[count].first_name, "%.63s", line + 2);
 		snprintf(items[count++].path, sizeof items[0].path, "%.255s", bar + 1);
 	}
 	fclose(f);
@@ -496,8 +565,8 @@ static void save_list(void)
 	if (!f)
 		return;
 	for (int i = 0; i < count; i++)
-		if (strncmp(items[i].path, "dvd:", 4) && !strchr(items[i].name, '|'))
-			fprintf(f, "%c %s|%s\n", items[i].game ? 'J' : 'P', items[i].name, items[i].path);
+		if (strncmp(items[i].path, "dvd:", 4) && !strchr(items[i].first_name, '|'))
+			fprintf(f, "%c %s|%s\n", items[i].first_game ? 'J' : 'P', items[i].first_name, items[i].path);
 	fclose(f);
 }
 
@@ -541,7 +610,7 @@ static void filter(int list)
 	if (list == 3 || home)
 		for (int r = 0; r < recent_count; r++)
 			for (int i = 0; i < count; i++)
-				if (!strcmp(items[i].path, recents[r]) && (list != HOME_GAMES || items[i].game) && (list != HOME_PROGRAMS || !items[i].game))
+				if (same_path(items[i].path, recents[r]) && shown_count < MAX_ITEMS && (list != HOME_GAMES || items[i].game) && (list != HOME_PROGRAMS || !items[i].game))
 					shown[shown_count++] = i;
 	if (list == 3)
 		return;
@@ -564,6 +633,14 @@ typedef struct {
 static Entry files[MAX_FILES];
 static int file_count, file_sel;
 static char cwd[256]; // vazio = lista de unidades
+static int pick;         // escolhendo a imagem de um jogo: 1 capa, 2 fundo; 0 é o explorador comum
+static char picked[256]; // a imagem escolhida
+
+static bool is_picture(const char *name)
+{
+	const char *dot = strrchr(name, '.');
+	return dot && (!strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg") || !strcasecmp(dot, ".png"));
+}
 
 static int by_entry(const void *a, const void *b)
 {
@@ -578,8 +655,12 @@ static void browse(const char *path)
 	file_count = file_sel = 0;
 	snprintf(cwd, sizeof cwd, "%s", target);
 	if (!target[0]) {
-		files[file_count++] = (Entry){ "hdd:", true, 0 };
-		files[file_count++] = (Entry){ "usb:", true, 0 };
+		const uint32_t here = probe_drives(1);
+		for (int d = 0; d < DRIVES; d++)
+			if (here >> d & 1) {
+				files[file_count] = (Entry){ .folder = true };
+				snprintf(files[file_count++].name, sizeof files[0].name, "%s", drives[d].name);
+			}
 		return;
 	}
 	DIR *dir = opendir(target);
@@ -593,6 +674,8 @@ static void browse(const char *path)
 		struct stat st = { 0 };
 		snprintf(full, sizeof full, "%s%s", target, e->d_name);
 		stat(full, &st);
+		if (pick && !S_ISDIR(st.st_mode) && !is_picture(e->d_name))
+			continue;
 		snprintf(files[file_count].name, sizeof files[0].name, "%.63s", e->d_name);
 		files[file_count].folder = S_ISDIR(st.st_mode);
 		files[file_count++].size = (long)st.st_size;
@@ -604,7 +687,8 @@ static void browse(const char *path)
 static void browse_up(void)
 {
 	const size_t n = strlen(cwd);
-	if (n <= 5) {
+	const char *first = strchr(cwd, '\\');
+	if (!first || !first[1]) {
 		browse("");
 		return;
 	}
@@ -630,6 +714,11 @@ static void browse_open(void)
 	}
 	const char *dot = strrchr(e->name, '.');
 	snprintf(next, sizeof next, "%s%s", cwd, e->name);
+	if (pick) {
+		if (strlen(next) < sizeof picked)
+			snprintf(picked, sizeof picked, "%.255s", next);
+		return;
+	}
 	// o exploit não se abre por aqui
 	if (dot && !strcasecmp(dot, ".xex") && !strstr(cwd, "BadUpdatePayload") && strlen(next) < 256)
 		launch(next);
@@ -637,7 +726,7 @@ static void browse_open(void)
 
 static void toggle_folder(void)
 {
-	if (!cwd[0] || !file_count || !files[file_sel].folder)
+	if (pick || !cwd[0] || !file_count || !files[file_sel].folder)
 		return;
 	char path[330];
 	snprintf(path, sizeof path, "%s%s", cwd, files[file_sel].name);
@@ -655,6 +744,7 @@ static void toggle_folder(void)
 #include "controls.inc"
 #include "screens.inc"
 #include "settings.inc"
+#include "people.inc"
 
 // ---- entrada ----
 
@@ -673,7 +763,7 @@ static bool exists(const char *path)
 
 static int wanted_list(void)
 {
-	const int at = view == MENU || view == OPTIONS || view == POWER ? under : view;
+	const int at = view >= MENU ? under : view;
 	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
 	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : EVERYTHING;
 }
@@ -706,10 +796,19 @@ static void swap_list(void)
 		snprintf(path, sizeof path, "%s", items[shown[selected]].path);
 	memcpy(items, found, sizeof items);
 	count = found_count;
+	covers_retry(); // pode ser um pendrive que acabou de chegar, com as capas dele
 	save_list();
 	relist_at(path);
 }
 
+
+static bool same_items(void)
+{
+	for (int i = 0; i < count; i++)
+		if (strcmp(items[i].path, found[i].path) || strcmp(items[i].name, found[i].name) || items[i].game != found[i].game)
+			return false;
+	return true;
+}
 
 static void open_settings(int which, bool rows_too)
 {
@@ -722,10 +821,17 @@ static void open_settings(int which, bool rows_too)
 	view = SETTINGS;
 }
 
+static void open_who(void)
+{
+	who_sel = -1;
+	view = WHO;
+}
+
 static void go(int target)
 {
 	zone = Z_GAMES;
 	card = 0;
+	pick = 0;
 	switch (target) {
 	case GO_HOME:
 		view = HOME;
@@ -749,6 +855,9 @@ static void go(int target)
 		break;
 	case GO_PADS:
 		open_settings(SEC_PADS, true);
+		break;
+	case GO_WHO:
+		open_who();
 		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
@@ -807,9 +916,123 @@ static void input_setup(uint16_t pressed, int dx)
 	}
 }
 
+static char edit_path[256]; // o jogo que está sendo mudado
+
+static void open_panel(int which)
+{
+	view = which;
+	menu_sel = 0;
+	menu_slide = 1;
+}
+
+static void edit_choice(int item)
+{
+	const Item *it = &items[item];
+	snprintf(edit_path, sizeof edit_path, "%s", it->path);
+	switch (menu_sel) {
+	case 0:
+		key_open(it->name);
+		open_panel(KEYS);
+		break;
+	case 1:
+	case 2:
+		pick = menu_sel;
+		browse("");
+		view = FILES;
+		break;
+	case 3: {
+		const bool game = !it->game;
+		set_edit(edit_path, NULL, game ? "J" : "P");
+		toast(game ? "Agora está em Jogos" : "Agora está em Programas");
+		relist_at(edit_path);
+		break;
+	}
+	case 4:
+		if (!cover_set(edit_path, ART_COVER, NULL) || !cover_set(edit_path, ART_BANNER, NULL)) {
+			toast("Espere a outra imagem terminar");
+			break;
+		}
+		set_edit(edit_path, "", "-");
+		toast("Voltou ao original");
+		relist_at(edit_path);
+		break;
+	}
+}
+
+static void input_keys(uint16_t pressed, int dx, int dy)
+{
+	key_x = (key_x + dx + KEY_COLUMNS) % KEY_COLUMNS;
+	key_y = (key_y + dy + KEY_ROWS) % KEY_ROWS;
+	if (pressed & INPUT_GAMEPAD_A)
+		key_add(key_text(key_y, key_x));
+	if (pressed & INPUT_GAMEPAD_X)
+		key_erase();
+	if (pressed & INPUT_GAMEPAD_Y)
+		key_add(" ");
+	if (pressed & (INPUT_GAMEPAD_LEFT_SHOULDER | INPUT_GAMEPAD_RIGHT_SHOULDER))
+		key_upper = !key_upper;
+	if (pressed & INPUT_GAMEPAD_B)
+		view = under;
+	if (pressed & INPUT_GAMEPAD_START) {
+		// sem espaços sobrando; vazio volta ao nome original
+		size_t n = strlen(typed);
+		while (n && typed[n - 1] == ' ')
+			typed[--n] = 0;
+		set_edit(edit_path, typed + strspn(typed, " "), NULL);
+		relist_at(edit_path);
+		view = under;
+	}
+}
+
+static void who_done(void)
+{
+	char line[80];
+	if (sign_failed)
+		snprintf(line, sizeof line, "Não deu para trocar de perfil");
+	else if (signed_xuid)
+		snprintf(line, sizeof line, "Entrou como %s", signed_name);
+	else
+		snprintf(line, sizeof line, "Jogando sem perfil");
+	toast(line);
+	if (view == WHO)
+		view = under;
+}
+
+static void input_who(uint16_t pressed, int dx)
+{
+	int list[MAX_PROFILES + 1];
+	const int n = who_list(list);
+	if (sign_step != SIGN_IDLE)
+		return;
+	if (who_sel >= 0 && who_sel + dx >= 0 && who_sel + dx < n)
+		who_sel += dx;
+	if (pressed & INPUT_GAMEPAD_B) {
+		view = under;
+	} else if ((pressed & INPUT_GAMEPAD_A) && who_sel >= 0) {
+		if (!sign_start(list[who_sel] < 0 ? 0 : profiles[list[who_sel]].xuid))
+			view = under; // a janela do Xbox cuida do resto
+		else if (sign_step == SIGN_IDLE)
+			who_done();
+	}
+}
+
+// Uma vez por quadro com a tela de perfis aberta: aponta para quem já entrou assim que a lista chega.
+static void who_frame(void)
+{
+	int list[MAX_PROFILES + 1];
+	if (who_sel >= 0 || !profiles_ready)
+		return;
+	const int n = who_list(list);
+	refresh_signed();
+	who_sel = 0;
+	for (int i = 0; i < n; i++)
+		if (list[i] >= 0 && profiles[list[i]].xuid == signed_xuid)
+			who_sel = i;
+}
+
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : POWER_ITEMS;
+	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -822,28 +1045,38 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == POWER) {
 		if (menu_sel == 2) {
 			view = under;
 		} else if (confirm == menu_sel) {
+			go_quiet();
 			system_power(menu_sel == 1);
 			confirm = -1;
 		} else {
 			confirm = menu_sel;
 		}
 	} else {
+		const int from = view;
 		view = under;
 		if (selected >= shown_count)
 			return;
 		const int item = shown[selected];
-		if (menu_sel == 0) {
+		if (from == EDIT) {
+			edit_choice(item);
+		} else if (menu_sel == 0) {
 			launch(items[item].path);
 		} else if (menu_sel == 1) {
 			toggle_favorite(items[item].path);
 			relist(true);
-		} else if (menu_sel == 2 && hidden_count < MAX_ITEMS) {
+		} else if (menu_sel == 2) {
+			// todo disco tem o mesmo caminho: o nome de um ficaria em todos
+			if (strncmp(items[item].path, "dvd:", 4))
+				open_panel(EDIT);
+			else
+				toast("Copie o jogo para o HD para poder editar");
+		} else if (menu_sel == 3 && hidden_count < MAX_ITEMS) {
 			// sai da lista na hora; a procura confirma depois
 			snprintf(hidden[hidden_count++], 256, "%s", items[item].path);
 			memmove(&items[item], &items[item + 1], (size_t)(--count - item) * sizeof items[0]);
@@ -877,7 +1110,7 @@ static void act(const Row *r)
 	case DO_ORDER:
 		reverse_order = !reverse_order;
 		save_data();
-		qsort(items, (size_t)count, sizeof items[0], by_name);
+		apply_edits(items, count);
 		listed = -1;
 		break;
 	case DO_COVERS:
@@ -891,7 +1124,27 @@ static void act(const Row *r)
 		save_data();
 		scan_wanted = true;
 		break;
+	case DO_ASK:
+		ask_profile = !ask_profile;
+		save_data();
+		break;
+	case DO_WHO:
+		open_who();
+		break;
+	case DO_UPDATE:
+		if (update_state() != UPDATE_FOUND)
+			update_check(VERSION);
+		else if (transfer_busy())
+			message = "Espere a cópia do disco acabar para atualizar.";
+		else
+			update_install();
+		break;
+	case DO_PROFILE:
+		toggle_profile(r->arg);
+		save_data();
+		break;
 	case DO_FOLDERS:
+		pick = 0;
 		message = "";
 		browse("");
 		view = FILES;
@@ -906,13 +1159,15 @@ static void act(const Row *r)
 		break;
 	case DO_MICROSOFT:
 		// só volta daqui se não conseguir abrir
-		xsdk_launch("flash:\\dash.xex", NULL, 0);
+		open_program("flash:\\dash.xex");
 		message = "Não abriu. Reinicie o console segurando RB.";
 		break;
 	case DO_RESTART:
+		go_quiet();
 		system_power(true);
 		break;
 	case DO_OFF:
+		go_quiet();
 		system_power(false);
 		break;
 	case DO_XEXMENU: {
@@ -949,6 +1204,7 @@ static void act(const Row *r)
 			link_connect(link_status.devices[r->arg].mac);
 		break;
 	case DO_FILES:
+		pick = 0;
 		browse("");
 		view = FILES;
 		break;
@@ -1015,13 +1271,22 @@ static void input_files(uint16_t pressed, int dx, int dy)
 	}
 	if (pressed & INPUT_GAMEPAD_A)
 		browse_open();
+	if (picked[0]) {
+		toast(cover_set(edit_path, pick == 1 ? ART_COVER : ART_BANNER, picked) ? "Preparando a imagem..." : "Espere a outra imagem terminar");
+		picked[0] = 0;
+		pick = 0;
+		view = under;
+		return;
+	}
 	if (pressed & INPUT_GAMEPAD_X)
 		toggle_folder();
 	if (pressed & INPUT_GAMEPAD_B) {
-		if (cwd[0])
+		if (cwd[0]) {
 			browse_up();
-		else
+		} else {
+			pick = 0;
 			view = under;
+		}
 	}
 }
 
@@ -1141,7 +1406,15 @@ static void input(uint16_t pressed)
 		input_setup(pressed, dx);
 		return;
 	}
-	const bool panel = view == MENU || view == OPTIONS || view == POWER;
+	if (view == KEYS) {
+		input_keys(pressed, dx, dy);
+		return;
+	}
+	if (view == WHO) {
+		input_who(pressed, dx);
+		return;
+	}
+	const bool panel = view >= MENU;
 	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS, onde é o caminho do menu; BACK é sempre o menu
 	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
 		(view == LIBRARY || (view == HOME && zone != Z_KEYS && STYLE != STYLE_STEAM))) {
@@ -1155,6 +1428,7 @@ static void input(uint16_t pressed)
 			under = view;
 		else
 			view = under;
+		pick = 0;
 		view = MENU;
 		menu_sel = 0;
 		menu_slide = 1;
@@ -1182,14 +1456,15 @@ static void input(uint16_t pressed)
 
 static void draw(void)
 {
-	const bool panel = view == MENU || view == OPTIONS || view == POWER;
-	const int back = panel ? under : view;
+	const int back = view >= MENU ? under : view;
 	covers_frame();
 	if (setup) {
 		draw_setup(setup_step, setup_covers, setup_boot);
 		return;
 	}
-	if (back == FILES)
+	if (back == WHO)
+		draw_who();
+	else if (back == FILES)
 		draw_files();
 	else if (back == DISC)
 		draw_disc();
@@ -1206,9 +1481,18 @@ static void draw(void)
 	} else if (view == OPTIONS && selected < shown_count) {
 		const Item *it = &items[shown[selected]];
 		const char *const names[] = { it->game ? "Jogar" : "Abrir",
-			find(favs, fav_count, it->path) >= 0 ? "Tirar dos favoritos" : "Favoritar", "Esconder", "Cancelar" };
+			find(favs, fav_count, it->path) >= 0 ? "Tirar dos favoritos" : "Favoritar", "Editar", "Esconder", "Cancelar" };
 		draw_panel(it->name, names, option_icons, OPTION_ITEMS);
+	} else if (view == EDIT && selected < shown_count) {
+		const Item *it = &items[shown[selected]];
+		const char *const names[] = { "Mudar o nome", "Trocar a capa", "Trocar o fundo", it->game ? "Passar para Programas" : "Passar para Jogos",
+			"Voltar ao original", "Cancelar" };
+		const UiIcon icons[] = { ICON_KEYBOARD, ICON_PHOTO, ICON_DESKTOP, it->game ? ICON_APPS : ICON_PAD, ICON_REFRESH, ICON_CLOSE };
+		draw_panel(it->name, names, icons, EDIT_ITEMS);
+	} else if (view == KEYS) {
+		draw_keys();
 	}
+	draw_toast();
 	draw_ftp();
 	if (show_stats)
 		draw_stats();
@@ -1242,10 +1526,39 @@ static void load_plugins(void)
 	fclose(f);
 }
 
+// Depois da troca a dash abre de novo já na versão nova, que acha este aviso e conta o que houve.
+#define UPDATED_MARK "game:\\atualizada.txt"
+
+static void open_updated(void)
+{
+	static bool tried;
+	if (tried)
+		return;
+	tried = true;
+	FILE *f = fopen(UPDATED_MARK, "wb");
+	if (f) {
+		fputs(update_version(), f);
+		fclose(f);
+	}
+	// só volta daqui se não conseguir abrir
+	open_program(update_program());
+	toast("Atualizada. Desligue e ligue o Xbox para usar");
+}
+
+static void tell_updated(void)
+{
+	if (!exists(UPDATED_MARK))
+		return;
+	remove(UPDATED_MARK);
+	toast("Nossa Dash " VERSION " instalada");
+}
+
 int main(void)
 {
 	xsdk_log_write("dash: v" VERSION);
+	system_log_memory("antes dos plugins");
 	load_plugins();
+	system_log_memory("depois dos plugins");
 	NTSTATUS status = xsdk_gpu_open();
 	uint32_t width = 0, height = 0;
 	if (NT_SUCCESS(status))
@@ -1255,15 +1568,21 @@ int main(void)
 		return 1;
 	}
 	link_system_drives();
+	drives_here = probe_drives(1); // dá nome às unidades antes de a lista guardada procurar as capas
 	load_data();
+	load_edits();
 	load_list();
+	apply_edits(items, count);
 	ui_set_scale(screen_size);
 	setup = !exists("game:\\primeira-vez.txt");
+	if (just_turned_on() && ask_profile && !setup)
+		open_who();
 	covers_start(download_covers);
 	scan_wanted = true;
 	pthread_t thread;
 	if (pthread_create(&thread, NULL, scan_thread, NULL) == 0)
 		pthread_detach(thread);
+	tell_updated();
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
 	xsdk_log_write("dash: %d itens da lista guardada", count);
@@ -1287,7 +1606,8 @@ int main(void)
 		before = now;
 
 		if (scan_ready) {
-			const bool same = found_count == count && !memcmp(found, items, (size_t)count * sizeof items[0]);
+			apply_edits(found, found_count);
+			const bool same = found_count == count && same_items();
 			if (!same) {
 				swap_list();
 				scene_now = scene_before = -1;
@@ -1295,8 +1615,17 @@ int main(void)
 			__sync_synchronize();
 			scan_ready = false;
 		}
+		if (sign_frame())
+			who_done();
+		if (view == WHO)
+			who_frame();
+		const int swapped = cover_set_result();
+		if (swapped)
+			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");
 		if (transfer_changed())
 			scan_wanted = true;
+		if (update_state() == UPDATE_READY)
+			open_updated();
 		if (wanted_list() != listed)
 			relist(true);
 		if (pressed)
@@ -1308,8 +1637,7 @@ int main(void)
 		if (run) {
 			char path[128];
 			snprintf(path, sizeof path, "game:\\%s", run);
-			xsdk_launch(path, NULL, 0);
-			xsdk_log_write("dash: nao abriu %s", path);
+			open_program(path);
 		}
 		slide *= 0.74f;
 		menu_slide *= 0.70f;

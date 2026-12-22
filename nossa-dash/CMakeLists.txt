@@ -1,8 +1,14 @@
 cmake_minimum_required(VERSION 3.25)
 project(dash C)
-add_executable(dash main.c ftp.c system.c ui.c covers.c transfer.c pipe.c)
+# https://github.com/xenosworks/mbedtls-xenon (com o submódulo framework): conexão segura para a atualização
+set(MBEDTLS_XENON ${CMAKE_CURRENT_SOURCE_DIR}/../mbedtls-xenon CACHE PATH "Pasta do mbedtls-xenon")
+set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+add_subdirectory(${MBEDTLS_XENON} mbedtls EXCLUDE_FROM_ALL)
+add_executable(dash main.c ftp.c system.c ui.c covers.c transfer.c pipe.c update.c work.c)
 set_target_properties(dash PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_options(dash PRIVATE -Wall -Wextra)
+target_link_libraries(dash PRIVATE mbedtls)
 xsdk_add_shaders(dash ui.vert ui.frag)
 xsdk_add_xex(dash)
 

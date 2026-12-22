@@ -18,6 +18,10 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Capas, fundos e prints dos jogos baixados do servidor de imagens do Xbox (dá para desligar)
 - Prints do jogo selecionado na tela inicial, nos estilos SteamOS e Xbox Series
 - Favoritos, recentes, itens ocultos e escolha das pastas de jogos
+- Trocar o nome, a capa, o fundo e a categoria (Jogos ou Programas) de qualquer item, e voltar ao original quando quiser
+- Até três pendrives ao mesmo tempo, além do HD, da memória interna e dos cartões de memória
+- Perfis: escolher com qual entrar ao ligar e quais aparecem na lista (vem desligado)
+- Atualização pela internet, direto daqui do GitHub, em Configurações > Sobre
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
@@ -35,14 +39,34 @@ O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 
-A versão 7.1 foi testada em um console só. Se algo der errado no seu, abra uma issue.
+A versão 0.2 foi testada em um console só. Nele ainda não deu para testar dois pendrives juntos nem a pergunta de perfil ao
+ligar. Se algo der errado no seu, abra uma issue.
+
+A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e a seguinte é a 0.2.
+
+## Novidades da 0.2
+
+| Editar um jogo | Escolher o perfil |
+|---|---|
+| ![Editar um jogo](docs/telas/editar-jogo.jpg) | ![Perfis](docs/telas/perfis.jpg) |
+| **Atualizar pela internet** | |
+| ![Atualizar](docs/telas/atualizar.jpg) | |
+
+- **Editar um jogo:** na biblioteca, aperte START em cima dele e escolha Editar. A capa e o fundo podem ser um JPG ou PNG do HD ou do pendrive.
+- **Perfis:** em Configurações > Perfis.
+- **Atualizar:** em Configurações > Sobre. A dash confere o arquivo antes de trocar e guarda a versão anterior em
+  `NossaDash\dash-anterior.xex`. Quem está na 0.1 ou antes precisa instalar a 0.2 à mão uma vez.
 
 ## Compilar
 
 Precisa do toolchain do xsdk (GCC 15 ou mais novo para o PowerPC do Xbox 360, por causa do `#embed`) e CMake 3.25 ou
 mais novo.
 
+A atualização pela internet usa o [mbedtls-xenon](https://github.com/xenosworks/mbedtls-xenon). Baixe ao lado da pasta
+`nossa-dash` (ou aponte outro lugar com `-DMBEDTLS_XENON=<caminho>`):
+
 ```bash
+git clone --recurse-submodules https://github.com/xenosworks/mbedtls-xenon
 cd nossa-dash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<caminho-do-xsdk>/cmake/xsdk.cmake
 cmake --build build
@@ -59,6 +83,14 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `ui.c`, `ui.vert`, `ui.frag` | Desenho na placa de vídeo |
 | `covers.c` | Capas, fundos e prints |
 | `ftp.c`, `transfer.c`, `pipe.c` | FTP e cópia de disco |
+| `drives.inc` | HD, pendrives e cartões |
+| `edits.inc` | Nome, capa, fundo e categoria trocados pelo usuário |
+| `profiles.inc`, `people.inc` | Perfis do console e a tela de escolha |
+| `update.c`, `roots.inc` | Atualização pelo GitHub e os certificados que ela aceita |
+| `work.c` | Para as tarefas em segundo plano antes de abrir um jogo |
+
+Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
+`arquivo dash.xex <tamanho em bytes> <sha256>`.
 
 Fora da pasta `nossa-dash/`: `servidor/serve.py` é um servidor HTTP somente leitura de jogos extraídos, `tools/` tem
 utilitários para pacotes `.xzp` de skins e `index.html` é o primeiro protótipo da interface. A dash não usa nenhum deles.
@@ -92,6 +124,7 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - Os comandos de depuração (ler e gravar memória, copiar qualquer arquivo, carregar plugin) **só existem** se compilar
   com `-DNOSSA_DEBUG=ON`. Nunca distribua um build assim.
 - As imagens são baixadas por HTTP simples de `download.xbox.com`.
+- A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. Só acontece quando você manda.
 
 ## Aviso legal
 

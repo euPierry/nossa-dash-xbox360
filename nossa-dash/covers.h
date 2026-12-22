@@ -1,6 +1,7 @@
 #ifndef DASH_COVERS_H
 #define DASH_COVERS_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "xsdk/texture.h"
@@ -20,6 +21,7 @@ void covers_start(bool download);
 void covers_set_download(bool download);
 // Chamar uma vez por quadro, antes das telas.
 void covers_frame(void);
+bool covers_working(void); // ainda há imagem pedida para carregar
 // Capa do jogo desse .xex, ou NULL se ainda não há. Chamar só na thread da tela.
 const Cover *cover_get(const char *xex);
 // O mesmo para o fundo deitado, 1280x720.
@@ -28,6 +30,13 @@ const Cover *banner_get(const char *xex);
 const Cover *shot_get(const char *xex, int n);
 // Esquece o que não foi achado, para tentar de novo.
 void covers_retry(void);
+
+// Põe no jogo a imagem de um arquivo, JPG ou PNG; picture NULL volta à original. false se outra troca ainda está em andamento.
+bool cover_set(const char *xex, int kind, const char *picture);
+// Como terminou a última troca: 1 deu certo, -1 a imagem não serve, 0 nada novo.
+int cover_set_result(void);
+// Imagem que já está na memória, como a foto de um perfil. O nome começa com '@'.
+const Cover *picture_get(const char *name, const uint8_t *data, size_t size);
 
 // Imagens que vêm dentro da dash.
 typedef enum { ART_WALLPAPER, ART_GLASS, ART_LOOK } Art; // ART_LOOK + número do tema: miniatura

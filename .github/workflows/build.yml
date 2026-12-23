@@ -39,7 +39,12 @@ jobs:
       - name: Compilador (GCC 15 para o Xbox 360)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          cd xsdk
+          # ftp.gnu.org às vezes não responde: baixa de um espelho antes; o build.sh confere o SHA-256 igual
+          mkdir -p $HOME/xsdk-gcc-work/src && cd $HOME/xsdk-gcc-work/src
+          for f in binutils/binutils-2.47.tar.xz gcc/gcc-15.3.0/gcc-15.3.0.tar.xz; do
+            curl -sSfL --retry 3 -O "https://mirrors.kernel.org/gnu/$f" || curl -sSfL --retry 3 -O "https://ftpmirror.gnu.org/gnu/$f" || true
+          done
+          cd $GITHUB_WORKSPACE/xsdk
           PREFIX=$HOME/xsdk-gcc WORK=$HOME/xsdk-gcc-work JOBS=$(nproc) bash tools/toolchain/build.sh \
             || { tail -n 80 $HOME/xsdk-gcc-work/logs/*.log; exit 1; }
 

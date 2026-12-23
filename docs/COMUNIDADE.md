@@ -1,12 +1,12 @@
-# Comunidade: salas, chat e servidores (plano)
+# Comunidade: salas, chat e servidores
 
 Objetivo: a parte online "igual console novo" (salas, chat, amigos, lista de servidores), inspirada na Series360,
 **sem nenhum servidor nosso**. Tudo usa serviços públicos que já existem.
 
 ## 1. Aba Comunidade (lista do GitHub)
 
-- Arquivo `comunidade.json` na raiz deste repositório: servidores e comunidades (nome, descrição, site, Discord,
-  jogos, idioma).
+- Arquivo `comunidade.txt` na raiz deste repositório: servidores e comunidades (nome, tipo, descrição, jogos, site,
+  Discord) e em que rede fica o chat. O formato está explicado no começo do arquivo.
 - A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.json` e usa a
   cópia quando estiver sem internet.
 - Servidor novo entra editando o arquivo, sem lançar versão nova.
@@ -18,15 +18,16 @@ O console conecta direto numa rede IRC pública com TLS (porta 6697, usando o mb
 | No console | No IRC |
 |---|---|
 | Chat geral | canal `#nossadash` |
-| Sala de um jogo | canal `#nossadash-<TitleID>`; a lista de salas vem do `LIST #nossadash-*` |
+| Sala | canal `#nossadash-<nome>`, com o nome no assunto; a lista vem do `LIST #nossadash*` |
 | Party / sala privada | canal com senha (`+k`), convite por mensagem |
 | Mensagem para alguém | `PRIVMSG` |
 | Amigos online | `MONITOR` com os nomes salvos em `NossaDash\amigos.txt` |
 | Gamertag | apelido = nome do perfil escolhido, com sufixo se já estiver em uso |
 
-- Teclado na tela (o mesmo de "editar jogo") e teclado USB.
+- Teclado na tela (o mesmo de "editar jogo"). Teclado USB ainda não.
 - Bloquear e silenciar pessoas, guardado em `NossaDash\bloqueados.txt`.
-- Vem **desligado**: o usuário liga em Configurações > Comunidade e vê um aviso de que o chat é público.
+- Vem **desligado**: na primeira vez a tela avisa que o chat é público e só conecta com A. Depois entra sozinho ao
+  abrir a Comunidade; dá para desligar em Configurações > Rede e FTP.
 - O chat só existe enquanto a dash está aberta: ao abrir um jogo, a dash fecha e sai da rede.
 
 ## 3. Jogar online nas salas
@@ -39,11 +40,24 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
   direto para o IP do outro (UPnP para abrir a porta). Sem servidor nenhum, mas cada jogador da sala vê o IP dos
   outros, e não funciona em toda rede (CGNAT).
 
-## Ordem
+## Andamento
 
-1. Aba Comunidade.
-2. Chat e salas no IRC.
-3. Jogar online: investigar A; se não der, fazer B.
+1. Aba Comunidade: **feito** (`community.c`, `comunidade.txt`).
+2. Chat, salas, party, amigos e bloqueio no IRC: **feito** (`chat.c`, `community.inc`). O processamento das mensagens
+   foi testado no PC com mensagens de exemplo; a conexão de verdade só no console.
+3. Jogar online: **ainda não**. O que se sabe do LiNK (dez/2026):
+   - É do Team Phoenix (o mesmo do Aurora), fechado; o protocolo e a API do XboxUnity não são documentados em lugar
+     nenhum. Usar seria estudar o binário do Aurora e falar com os servidores do XboxUnity sem permissão deles.
+   - Ele funciona com um plugin que intercepta o System Link do jogo enquanto o jogo roda (portas 3071 e 3072). A
+     opção B precisa da mesma coisa: um plugin nosso que pega os pacotes da porta 3074 e manda para os outros.
+   - Até lá, o XLink Kai (na lista) já leva o System Link do 360 pela internet, com um PC ou Raspberry Pi em casa.
+     A sala no chat serve para combinar a partida.
+
+## No GitHub
+
+- Para criar o canal: entre uma vez em `#nossadash` no Libera.Chat com um cliente de PC, registre o apelido no NickServ
+  e o canal no ChanServ (`/msg ChanServ REGISTER #nossadash`). Assim o dono do canal pode tirar quem bagunçar.
+- Para mudar a lista: edite `comunidade.txt` na branch `main`.
 
 ## Riscos
 

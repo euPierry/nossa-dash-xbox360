@@ -26,6 +26,9 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
 - Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
+- Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
+  mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
+  quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
 
 ## Instalar
 
@@ -88,6 +91,9 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `profiles.inc`, `people.inc` | Perfis do console e a tela de escolha |
 | `update.c`, `roots.inc` | Atualização pelo GitHub e os certificados que ela aceita |
 | `work.c` | Para as tarefas em segundo plano antes de abrir um jogo |
+| `tls.c` | Conexão segura usada pela atualização e pelo chat |
+| `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
+| `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
@@ -125,6 +131,9 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
   com `-DNOSSA_DEBUG=ON`. Nunca distribua um build assim.
 - As imagens são baixadas por HTTP simples de `download.xbox.com`.
 - A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. Só acontece quando você manda.
+- O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
+  (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
+  `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.
 
 ## Aviso legal
 

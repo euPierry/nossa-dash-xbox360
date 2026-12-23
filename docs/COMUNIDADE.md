@@ -55,7 +55,7 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
 
 ## No GitHub
 
-- Para criar o canal: entre uma vez em `#nossadash` no Libera.Chat com um cliente de PC, registre o apelido no NickServ
+- O canal `#nossadash` no Libera.Chat está registrado (dono: Pierry). Para outro canal: entre com um cliente de PC, registre o apelido no NickServ
   e o canal no ChanServ (`/msg ChanServ REGISTER #nossadash`). Assim o dono do canal pode tirar quem bagunçar.
 - Para mudar a lista: edite `comunidade.txt` na branch `main`.
 

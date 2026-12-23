@@ -698,8 +698,11 @@ void chat_say(const char *target, const char *text)
 void chat_topic(const char *room, const char *topic)
 {
 	pthread_mutex_lock(&lock);
-	if (state == CHAT_ON)
+	// sala nova: o Libera cria com +s (secreta), que some do LIST; quem cria tira, numa sala que já existe não muda nada
+	if (state == CHAT_ON) {
+		send_line("MODE %s -s", room);
 		send_line("TOPIC %s :%.300s", room, topic);
+	}
 	pthread_mutex_unlock(&lock);
 }
 

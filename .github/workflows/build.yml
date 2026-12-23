@@ -1,0 +1,81 @@
+# Compila a dash e os plugins no GitHub, sem precisar de nada instalado no PC.
+# O compilador do xsdk (GCC 15) leva uns minutos na primeira vez e depois fica guardado no cache.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  XSDK_REF: 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - name: Pacotes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git
+
+      - name: xsdk
+        run: |
+          git clone https://github.com/xenosworks/xsdk.git xsdk
+          git -C xsdk checkout "$XSDK_REF"
+
+      - name: Cache do compilador
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/xsdk-gcc
+          key: xsdk-gcc-${{ hashFiles('xsdk/tools/toolchain/**') }}-glslang-v1
+
+      - name: Compilador (GCC 15 para o Xbox 360)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd xsdk
+          PREFIX=$HOME/xsdk-gcc WORK=$HOME/xsdk-gcc-work JOBS=$(nproc) tools/toolchain/build.sh \
+            || { tail -n 80 $HOME/xsdk-gcc-work/logs/*.log; exit 1; }
+
+      - name: glslang
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git ~/glslang-xenon
+          cd ~/glslang-xenon && python3 update_glslang_sources.py
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=ON \
+            -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
+          cmake --build build
+          cp build/StandAlone/glslang ~/xsdk-gcc/bin/
+
+      - name: libxsdk
+        run: make -C xsdk -j$(nproc)
+
+      - name: mbedtls-xenon
+        run: git clone --depth 1 --recurse-submodules https://github.com/xenosworks/mbedtls-xenon repo/mbedtls-xenon
+
+      - name: Dash
+        run: |
+          cd repo/nossa-dash
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc
+          cmake --build build
+
+      - name: Plugins
+        run: |
+          cd repo/plugins
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc
+          cmake --build build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dash
+          path: |
+            repo/nossa-dash/build/dash.xex
+            repo/plugins/build/*.xex

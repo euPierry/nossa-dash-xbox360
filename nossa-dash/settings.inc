@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, MENU, OPTIONS, POWER, EDIT, KEYS }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };
@@ -8,7 +8,7 @@ static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_US
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_FOLDERS, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE };
+	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE, DO_CHAT };
 
 typedef struct {
 	int kind, action, arg;
@@ -110,6 +110,7 @@ static void build_rows(void)
 		add_row(ROW_INFO, DO_NOTHING, ICON_INFO, "Endereço do Xbox", "", ip);
 		add_switch(DO_FTP, ICON_FOLDER, "FTP", ftp_on ? "Copie jogos do PC pela rede, porta 2121" : "Falta o arquivo ftp.cfg na pasta da dash",
 			ftp_on && ftp_allowed);
+		add_switch(DO_CHAT, ICON_STAR, "Chat da comunidade", chat_state() == CHAT_ON ? "Conectado agora" : "Entra no chat ao abrir a Comunidade", chat_auto);
 		add_row(ROW_LINK, DO_MICROSOFT, ICON_GEAR, "Escolher Wi-Fi e senha", "Abre as configurações de rede da Microsoft", "");
 	} else if (section == SEC_PADS) {
 		link_refresh();
@@ -536,13 +537,13 @@ static void draw_settings(void)
 
 static int menu_sel;
 static float menu_slide;
-static const char *const menu_items[] = { "Início", "Biblioteca", "Copiar disco", "Arquivos", "Rede e FTP", "Controles e Bluetooth",
-	"Trocar de perfil", "Configurações", "Energia" };
-static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
+static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Copiar disco", "Arquivos", "Rede e FTP",
+	"Controles e Bluetooth", "Trocar de perfil", "Configurações", "Energia" };
+static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
 static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_GEAR, ICON_HIDE, ICON_CLOSE };
 static const char *const power_items[] = { "Desligar", "Reiniciar", "Cancelar" };
 static const UiIcon power_icons[] = { ICON_POWER, ICON_REFRESH, ICON_CLOSE };
-enum { MENU_ITEMS = 9, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
+enum { MENU_ITEMS = 10, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)

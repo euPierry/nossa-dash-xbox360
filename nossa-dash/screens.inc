@@ -335,7 +335,7 @@ static int tab_count(int t)
 
 // Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5
 enum { Z_GAMES, Z_KEYS, Z_PLAY };
-enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES, GO_WHO };
+enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES, GO_WHO, GO_COMMUNITY };
 static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar disco", "Arquivos", "Rede", "Controles",
 	"Configurações", "Energia" };
 static const UiIcon go_icons[GOES] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR,

@@ -119,6 +119,8 @@ static void draw_who(void)
 
 // ---- teclado ----
 
+static const char *keys_title = "Nome do jogo";
+
 static void draw_keys(void)
 {
 	const float kw = 72, kh = 50, gap = 8, w = 11 * kw + 10 * gap + 64, h = 512, x = (1280 - w) / 2, y = 96;
@@ -132,7 +134,7 @@ static void draw_keys(void)
 		ui_shadow(x, y + 10, w, h, r, 60, 0xD0000000);
 		ui_round(x, y, w, h, r, PANEL, PANEL);
 	}
-	ui_text(x + 32, y + 24, UI_HEAD, TEXT, 0, "Nome do jogo");
+	ui_text(x + 32, y + 24, UI_HEAD, TEXT, 0, keys_title);
 	const float field = y + 68, fw = w - 64;
 	ui_round(x + 32, field, fw, 56, 12, fade(TEXT, 0.10f), fade(TEXT, 0.10f));
 	ui_border(x + 32, field, fw, 56, 12, 2, ACCENT);

@@ -1,4 +1,5 @@
 // Nossa Dash: dashboard própria para Xbox 360, em cinco estilos. Start abre o menu.
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <unistd.h>
@@ -14,6 +15,8 @@
 
 #include <arpa/inet.h>
 
+#include "chat.h"
+#include "community.h"
 #include "covers.h"
 #include "ftp.h"
 #include "system.h"
@@ -64,6 +67,7 @@ static bool download_covers = true;
 static bool ftp_allowed = true;
 static bool show_stats;
 static int screen_size = 100;
+static bool chat_auto; // entra sozinho no chat ao abrir a Comunidade
 // pastas de jogos escolhidas pelo usuário e itens ocultos
 static char folders[MAX_FOLDERS][256];
 static int folder_count;
@@ -93,6 +97,7 @@ static void save_data(void)
 	fprintf(f, "D %d\n", show_stats);
 	fprintf(f, "Z %d\n", screen_size);
 	fprintf(f, "L %d\n", ask_profile);
+	fprintf(f, "K %d\n", chat_auto);
 	for (int i = 0; i < hidden_profile_count; i++)
 		fprintf(f, "U %08X%08X\n", (unsigned)(hidden_profiles[i] >> 32), (unsigned)hidden_profiles[i]);
 	for (int i = 0; i < fav_count; i++)
@@ -130,6 +135,8 @@ static void load_data(void)
 			hidden_profiles[hidden_profile_count++] = strtoull(line + 2, NULL, 16);
 		else if (line[0] == 'D')
 			show_stats = line[2] == '1';
+		else if (line[0] == 'K')
+			chat_auto = line[2] == '1';
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
@@ -827,6 +834,8 @@ static void open_who(void)
 	view = WHO;
 }
 
+static void open_community(void);
+
 static void go(int target)
 {
 	zone = Z_GAMES;
@@ -858,6 +867,9 @@ static void go(int target)
 		break;
 	case GO_WHO:
 		open_who();
+		break;
+	case GO_COMMUNITY:
+		open_community();
 		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
@@ -925,6 +937,8 @@ static void open_panel(int which)
 	menu_slide = 1;
 }
 
+#include "community.inc"
+
 static void edit_choice(int item)
 {
 	const Item *it = &items[item];
@@ -932,6 +946,8 @@ static void edit_choice(int item)
 	switch (menu_sel) {
 	case 0:
 		key_open(it->name);
+		keys_for = KEYS_NAME;
+		keys_title = "Nome do jogo";
 		open_panel(KEYS);
 		break;
 	case 1:
@@ -973,7 +989,10 @@ static void input_keys(uint16_t pressed, int dx, int dy)
 		key_upper = !key_upper;
 	if (pressed & INPUT_GAMEPAD_B)
 		view = under;
-	if (pressed & INPUT_GAMEPAD_START) {
+	if ((pressed & INPUT_GAMEPAD_START) && keys_for != KEYS_NAME) {
+		view = under;
+		keys_done();
+	} else if (pressed & INPUT_GAMEPAD_START) {
 		// sem espaços sobrando; vazio volta ao nome original
 		size_t n = strlen(typed);
 		while (n && typed[n - 1] == ' ')
@@ -1032,7 +1051,7 @@ static void who_frame(void)
 
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : POWER_ITEMS;
+	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -1045,8 +1064,11 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
+	} else if (view == PERSON) {
+		view = under;
+		person_choice(menu_sel);
 	} else if (view == POWER) {
 		if (menu_sel == 2) {
 			view = under;
@@ -1185,6 +1207,12 @@ static void act(const Row *r)
 		setup_step = SETUP_WELCOME;
 		setup_covers = download_covers;
 		setup_boot = autoboot;
+		break;
+	case DO_CHAT:
+		chat_auto = !chat_auto;
+		if (!chat_auto)
+			chat_stop();
+		save_data();
 		break;
 	case DO_FTP:
 		ftp_allowed = !ftp_allowed;
@@ -1414,6 +1442,13 @@ static void input(uint16_t pressed)
 		input_who(pressed, dx);
 		return;
 	}
+	if (view == COMMUNITY) {
+		// BACK abre o menu, como nas outras telas; START fica para quem escreve
+		if (!(pressed & INPUT_GAMEPAD_BACK)) {
+			input_community(pressed, dx, dy);
+			return;
+		}
+	}
 	const bool panel = view >= MENU;
 	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS, onde é o caminho do menu; BACK é sempre o menu
 	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
@@ -1464,6 +1499,8 @@ static void draw(void)
 	}
 	if (back == WHO)
 		draw_who();
+	else if (back == COMMUNITY)
+		draw_community();
 	else if (back == FILES)
 		draw_files();
 	else if (back == DISC)
@@ -1491,6 +1528,11 @@ static void draw(void)
 		draw_panel(it->name, names, icons, EDIT_ITEMS);
 	} else if (view == KEYS) {
 		draw_keys();
+	} else if (view == PERSON) {
+		const char *names[PERSON_ITEMS];
+		person_names(names);
+		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
+		draw_panel(person, names, icons, PERSON_ITEMS);
 	}
 	draw_toast();
 	draw_ftp();
@@ -1619,6 +1661,7 @@ int main(void)
 			who_done();
 		if (view == WHO)
 			who_frame();
+		community_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

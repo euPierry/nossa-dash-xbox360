@@ -15,7 +15,7 @@
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "psa/crypto.h"
-#include "roots.inc"
+#include "tls.h"
 #include "work.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -40,69 +40,9 @@ static int fail(const char *why)
 	return UPDATE_FAILED;
 }
 
-// ---- conexão segura ----
+// ---- conexão segura: tls.c ----
 
-typedef struct {
-	mbedtls_entropy_context entropy;
-	mbedtls_ctr_drbg_context drbg;
-	mbedtls_x509_crt roots;
-	mbedtls_ssl_config conf;
-} Safe;
-
-// Console sem internet da Microsoft costuma perder a data. Com o relógio antes desta data (a desta versão) não dá para
-// julgar a validade de um certificado: só nesse caso a data é ignorada; o dono e a assinatura são conferidos sempre.
-enum { CLOCK_FLOOR = 1797811200 }; // 21/12/2026
-
-static int check_certificate(void *context, mbedtls_x509_crt *certificate, int depth, uint32_t *flags)
-{
-	(void)context;
-	(void)certificate;
-	(void)depth;
-	if (time(NULL) < CLOCK_FLOOR)
-		*flags &= ~(uint32_t)(MBEDTLS_X509_BADCERT_EXPIRED | MBEDTLS_X509_BADCERT_FUTURE);
-	return 0;
-}
-
-static bool safe_open(Safe *s)
-{
-	mbedtls_entropy_init(&s->entropy);
-	mbedtls_ctr_drbg_init(&s->drbg);
-	mbedtls_x509_crt_init(&s->roots);
-	mbedtls_ssl_config_init(&s->conf);
-	if (psa_crypto_init() != PSA_SUCCESS || mbedtls_ctr_drbg_seed(&s->drbg, mbedtls_entropy_func, &s->entropy, (const unsigned char *)"nossa-dash", 10) != 0
-		|| mbedtls_x509_crt_parse(&s->roots, (const unsigned char *)roots_pem, sizeof roots_pem) != 0
-		|| mbedtls_ssl_config_defaults(&s->conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT) != 0)
-		return false;
-#ifdef NOSSA_DEBUG
-	// só na versão de teste: um certificado a mais, para testar com um servidor de casa
-	FILE *f = fopen("game:\\teste-ca.pem", "rb");
-	if (f) {
-		static unsigned char pem[4096];
-		const size_t n = fread(pem, 1, sizeof pem - 1, f);
-		fclose(f);
-		pem[n] = 0;
-		mbedtls_x509_crt_parse(&s->roots, pem, n + 1);
-	}
-#endif
-	mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
-	mbedtls_ssl_conf_ca_chain(&s->conf, &s->roots, NULL);
-	mbedtls_ssl_conf_verify(&s->conf, check_certificate, NULL);
-	mbedtls_ssl_conf_rng(&s->conf, mbedtls_ctr_drbg_random, &s->drbg);
-	mbedtls_ssl_conf_read_timeout(&s->conf, WAIT_MS);
-	mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
-	mbedtls_ssl_conf_max_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
-	return true;
-}
-
-static void safe_close(Safe *s)
-{
-	mbedtls_ssl_config_free(&s->conf);
-	mbedtls_x509_crt_free(&s->roots);
-	mbedtls_ctr_drbg_free(&s->drbg);
-	mbedtls_entropy_free(&s->entropy);
-}
-
-static bool again(int result) { return result == MBEDTLS_ERR_SSL_WANT_READ || result == MBEDTLS_ERR_SSL_WANT_WRITE; }
+#define again tls_again
 
 static int receive(mbedtls_ssl_context *ssl, uint8_t *to, size_t room)
 {
@@ -138,7 +78,7 @@ static bool ends(const char *host, const char *with)
 enum { GOT_FAILED = -1, GOT_NO_NET = -2, GOT_UNSAFE = -3, GOT_MISSING = -4, GOT_MOVED = -5 };
 
 // Um pedido. Devolve os bytes do arquivo em to, ou GOT_*. Com GOT_MOVED, url passa a ser o endereço novo.
-static int ask(Safe *safe, char *url, uint8_t *to, size_t room, bool any_host)
+static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host)
 {
 	char host[128], port[8] = "443";
 	const char *rest = url + 8;
@@ -242,14 +182,28 @@ end:
 	return result;
 }
 
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host);
+
 static int fetch(const char *name, uint8_t *to, size_t room)
 {
-	Safe *safe = calloc(1, sizeof *safe);
+	char address[256];
+	snprintf(address, sizeof address, PLACE "%s", name);
+	return fetch_url(address, to, room, false);
+}
+
+int update_get(const char *address, uint8_t *to, size_t room)
+{
+	const int n = fetch_url(address, to, room, false);
+	return n >= 0 ? n : -1;
+}
+
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host)
+{
+	TlsBase *safe = calloc(1, sizeof *safe);
 	char *url = malloc(URL_BYTES);
 	int result = GOT_FAILED;
-	bool any_host = false;
-	if (safe && url && safe_open(safe)) {
-		snprintf(url, URL_BYTES, PLACE "%s", name);
+	if (safe && url && tls_base_open(safe, WAIT_MS)) {
+		snprintf(url, URL_BYTES, "%s", address);
 #ifdef NOSSA_DEBUG
 		char place[200] = "";
 		FILE *f = fopen("game:\\teste-url.txt", "rb");
@@ -257,8 +211,9 @@ static int fetch(const char *name, uint8_t *to, size_t room)
 			any_host = fgets(place, sizeof place, f) != NULL;
 			fclose(f);
 			place[strcspn(place, "\r\n")] = 0;
-			if (any_host)
-				snprintf(url, URL_BYTES, "%s%s", place, name);
+			const char *name = strrchr(address, '/');
+			if (any_host && name)
+				snprintf(url, URL_BYTES, "%s%s", place, name + 1);
 		}
 #endif
 		result = GOT_MOVED;
@@ -266,7 +221,7 @@ static int fetch(const char *name, uint8_t *to, size_t room)
 			result = ask(safe, url, to, room, any_host);
 	}
 	if (safe)
-		safe_close(safe);
+		tls_base_close(safe);
 	free(safe);
 	free(url);
 	return result;

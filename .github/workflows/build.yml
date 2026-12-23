@@ -31,7 +31,7 @@ jobs:
 
       - name: Cache do compilador
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/xsdk-gcc
           key: xsdk-gcc-${{ hashFiles('xsdk/tools/toolchain/**') }}-glslang-v1
@@ -57,6 +57,22 @@ jobs:
             -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
           cmake --build build
           cp build/StandAlone/glslang ~/xsdk-gcc/bin/
+
+      # guarda já aqui, mesmo que a dash falhe depois: o compilador leva uns 15 minutos para montar
+      - name: Guardar o compilador
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/xsdk-gcc
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # funções do sistema que a dash usa e o xsdk ainda não lista (números da tabela do Xenia)
+      - name: Imports da dash
+        run: |
+          printf '%s\n' \
+            'xboxkrnl.exe  0x029  HalSendSMCMessage' \
+            'xam.xex       0x1AD  XamLoaderSetSpindleSpeed' \
+            'xam.xex       0x269  XamContentOpenFile' >> xsdk/imports/imports.txt
 
       - name: libxsdk
         run: make -C xsdk -j$(nproc)

@@ -500,9 +500,11 @@ static void session(TlsBase *base, char *in)
 	if (mbedtls_ssl_setup(&ssl, &base->conf) || mbedtls_ssl_set_hostname(&ssl, host))
 		goto end;
 	mbedtls_ssl_set_bio(&ssl, &net, mbedtls_net_send, NULL, mbedtls_net_recv_timeout);
+	// cada leitura espera WAIT_MS; desiste em 20 s ou quando mandam parar
+	const time_t began = time(NULL);
 	do
 		code = mbedtls_ssl_handshake(&ssl);
-	while (tls_again(code) || code == MBEDTLS_ERR_SSL_TIMEOUT);
+	while ((tls_again(code) || code == MBEDTLS_ERR_SSL_TIMEOUT) && wanted && !work_closing() && time(NULL) - began < 20);
 	if (code) {
 		xsdk_log_write("chat: %s: -0x%04X", host, (unsigned)-code);
 		snprintf(error_text, sizeof error_text, code == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED

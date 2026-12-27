@@ -19,8 +19,8 @@ O console conecta direto numa rede IRC pública com TLS (porta 6697, usando o mb
 |---|---|
 | Chat geral | canal `#nossadash` |
 | Sala | canal `#nossadash-<nome>`, com o nome no assunto; a lista vem do `LIST #nossadash*` |
-| Party / sala privada | canal com senha (`+k`), convite por mensagem |
-| Mensagem para alguém | `PRIVMSG` |
+| Party / sala privada | canal com senha (`+k`), convite por mensagem, pelo menu da pessoa no Chat ou em Amigos |
+| Mensagem para alguém | `PRIVMSG`; quem recebe vê um aviso em qualquer tela, e a conversa fica na aba Salas |
 | Amigos online | `MONITOR` com os nomes salvos em `NossaDash\amigos.txt` |
 | Gamertag | apelido = nome do perfil escolhido, com sufixo se já estiver em uso |
 

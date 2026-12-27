@@ -1,9 +1,11 @@
 #include "headset.h"
 
 #include <pthread.h>
+#include <stddef.h>
 #include <string.h>
 #include <time.h>
 
+#include "../plugins/voz-ps5/canal.h"
 #include "xsdk/audio.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -62,6 +64,11 @@ static volatile bool ear_on;
 static volatile uint32_t ear_ms; // quando o fone tocou o último pacote
 static int16_t ear_ring[EAR_RING];
 static volatile uint32_t ear_from, ear_to; // contam sempre para a frente; a thread do som escreve, a da rede lê
+
+// O controle de PS5 por cabo não aparece como headset: a voz dele vem do plugin voz-ps5, por uma memória dividida.
+static Canal *canal;
+static volatile bool canal_on;
+static uint32_t canal_state;
 
 static int64_t now_ms(void)
 {
@@ -144,6 +151,58 @@ static void feed_ear(void)
 	}
 }
 
+// Acha a memória do plugin, se ele estiver carregado, pela marca.
+static void look_canal(void)
+{
+	static const uint32_t mark[4] = CANAL_MARK;
+	HANDLE module = 0;
+	if (canal || XexGetModuleHandle("voz-ps5.xex", &module) != 0 || !module)
+		return;
+	const LDR_DATA_TABLE_ENTRY *e = (const LDR_DATA_TABLE_ENTRY *)module;
+	const uint32_t end = e->image_base + e->image_size;
+	for (uint32_t at = e->image_base; at + sizeof(Canal) <= end; at += 4) {
+		if (!(at & 0xFFF) && !MmIsAddressValid((const void *)(uintptr_t)at)) {
+			at += 0x1000 - 4;
+			continue;
+		}
+		Canal *c = (Canal *)(uintptr_t)at;
+		if (c->mark[0] == mark[0] && c->mark[1] == mark[1] && c->mark[2] == mark[2] && c->mark[3] == mark[3] &&
+			c->version == CANAL_VERSION) {
+			canal = c;
+			xsdk_log_write("voz: plugin do controle de PS5 em %08X", (unsigned)at);
+			return;
+		}
+	}
+}
+
+// Um quadro do microfone do controle de PS5. Enquanto alguém chama isto, o plugin mantém o som do controle ligado.
+static bool read_canal(int16_t pcm[SOUND_FRAME])
+{
+	if (!canal)
+		return false;
+	canal->beat++;
+	const uint32_t state = canal->state;
+	if (state != canal_state) {
+		canal_state = state;
+		xsdk_log_write("voz: controle de PS5: estado %u", (unsigned)state);
+	}
+	const bool on = state == CANAL_MIC || state == CANAL_MIC_FONE;
+	if (on && !canal_on)
+		canal->mic_from = canal->mic_to; // nada de voz velha
+	canal_on = on;
+	uint32_t from = canal->mic_from;
+	const uint32_t to = canal->mic_to;
+	__sync_synchronize();
+	if (to - from > SOUND_FRAME * 8) // atrasou: pula
+		from = to - SOUND_FRAME * 2;
+	const bool ready = on && to - from >= SOUND_FRAME;
+	for (int i = 0; ready && i < SOUND_FRAME; i++)
+		pcm[i] = canal->mic[from++ % CANAL_RING];
+	__sync_synchronize();
+	canal->mic_from = from;
+	return ready;
+}
+
 // O headset pode estar em qualquer um dos quatro controles.
 static void look(void)
 {
@@ -174,13 +233,19 @@ static void look(void)
 				return;
 			}
 		ear_on = anylink;
+		canal_on = false; // o headset de verdade vale mais
 		return;
 	}
+	look_canal();
 }
 
 void headset_open(void) { looked_ms = -LOOK_MS; }
-void headset_close(void) { drop(); }
-bool headset_present(void) { return voice != NULL; }
+void headset_close(void)
+{
+	drop();
+	canal_on = false; // sem os pedidos, o plugin solta o controle em um segundo
+}
+bool headset_present(void) { return voice != NULL || canal_on; }
 
 // Lê um pacote. Devolve se havia um; *ready diz se completou um quadro.
 static bool read_packet(int16_t pcm[SOUND_FRAME], bool *ready)
@@ -244,7 +309,7 @@ bool headset_read(int16_t pcm[SOUND_FRAME])
 	bool ready = false;
 	while (!ready && read_packet(pcm, &ready))
 		;
-	return ready;
+	return ready || (!voice && read_canal(pcm));
 }
 
 // ---- som na TV, ou no fone do controle ----
@@ -256,6 +321,14 @@ static pthread_t speaker;
 // De 16 para 8 kHz. Verdadeiro se o fone está mesmo tocando: aí a TV fica quieta, para o microfone não devolver a voz.
 static bool to_ear(const int16_t *pcm, int n)
 {
+	if (canal_on && canal->state == CANAL_MIC_FONE) {
+		uint32_t to = canal->ear_to;
+		for (int i = 0; i < n && to - canal->ear_from < CANAL_RING; i++)
+			canal->ear[to++ % CANAL_RING] = pcm[i];
+		__sync_synchronize();
+		canal->ear_to = to;
+		return true;
+	}
 	if (!ear_on)
 		return false;
 	uint32_t to = ear_to;

@@ -110,6 +110,7 @@ A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 |---|---|---|
 | `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
 | `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
+| `voz-ps5.xex` | Microfone e fone do controle de PS5 **por cabo USB** na voz da Comunidade. Ainda não testado num console: não está no zip nem no `plugins.txt`. Licença GPL-3.0 ([plugins/voz-ps5](plugins/voz-ps5)) | Não |
 
 Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
 no começo da linha. Para usar outro, acrescente o caminho dele.

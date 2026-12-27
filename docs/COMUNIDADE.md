@@ -63,8 +63,21 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
   da 3.0, o controle ligado **por cabo USB** com um headset na entrada de 3,5 mm aparece para a dash como um headset de Xbox 360,
   e a dash fala e ouve por ele. Pelo código do AnyLink 5.3 (dez/2026), o que não leva microfone até a dash:
   - DualSense: só som, só por cabo, e desligado de fábrica no plugin; o microfone é pulado de propósito, porque derrubava o USB.
-  - Controle por Bluetooth: só os botões.
-  - Fone Bluetooth e headset USB: som sim; o microfone fica só dentro do plugin.
+  - Controle por Bluetooth: só os botões. O DualSense manda e recebe som por Bluetooth em pacotes Opus dentro dos relatórios
+    dele (0x31 e 0x36), e o AnyLink não os lê nem deixa outro programa usar a ligação.
+  - Fone Bluetooth: som sim. O código tem um lugar para o microfone (HFP), mas nada o liga: `OnScoRxPcm8k` nunca é chamada.
+  - Headset USB: som sim; o microfone fica só dentro do plugin.
+- **Controle de PS5 por cabo** (`plugins/voz-ps5`, **não testado num console**). Plugin nosso, GPL-3.0, que pede ao console só
+  as interfaces de som do DualSense; os botões continuam com o AnyLink. A dash e ele dividem uma memória (`canal.h`) em 16 kHz.
+  - O som do controle só liga com a voz aberta, e solta um segundo depois. Primeiro o microfone; o fone, só depois de meio
+    segundo de microfone bom.
+  - Com `ds4_audio_enabled=1` no AnyLink os dois disputam o som: deixar desligado, como vem de fábrica.
+  - Dúvida que só o console responde: o DualSense é USB 2.0 rápido e cai no controlador EHCI. O AmpJack só conferiu som pelo
+    OHCI. O AnyLink pede o som desse controle com intervalo 1, e o descritor dele diz 4 (1 ms); pode ser a causa das quedas
+    (#44 dele), mas é suposição. O plugin usa 4.
+  - Teste em duas etapas. Sem `NossaDash\voz-ps5\ligar.txt` ele só copia o trecho do kernel que cuida do USB para `usb.bin` e
+    sai, para conferir a dúvida acima antes. Com o arquivo, atende o controle e anota tudo em `voz-ps5.log`.
+  - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar. Nada é gravado na flash.
 
 ## Andamento
 

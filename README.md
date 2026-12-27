@@ -3,6 +3,14 @@
 Launcher (dashboard) para Xbox 360 desbloqueado, escrito em C com o SDK aberto xsdk (xenosworks), **sem XDK da
 Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 
+Funciona com desbloqueio por **exploit** (Bad Update, ABadAvatar), **RGH** ou **JTAG**.
+
+**[⬇️ Baixar a 0.2](https://github.com/euPierry/nossa-dash-xbox360/releases/latest)** ·
+**[📖 Como instalar, passo a passo](docs/TUTORIAL.md)** ·
+**[🚧 O que vem na 0.3](#chegando-na-03)**
+
+## Estilos da 0.2
+
 | Tahoe | SteamOS |
 |---|---|
 | ![Tahoe](docs/telas/tahoe.jpg) | ![SteamOS](docs/telas/steamos.jpg) |
@@ -11,7 +19,29 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 | **Switch 2** | **Configurações** |
 | ![Switch 2](docs/telas/switch-2.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
 
-## O que tem
+## Chegando na 0.3
+
+> 🚧 **Ainda não dá para baixar.** A 0.3 está em teste e pode mudar até sair. O que está no download de hoje é a 0.2.
+
+| Catálogo | Xbox 360 |
+|---|---|
+| ![Catálogo](docs/telas/catalogo.jpg) | ![Xbox 360](docs/telas/xbox-360.jpg) |
+| **Painéis** | **Estante** |
+| ![Painéis](docs/telas/paineis.jpg) | ![Estante](docs/telas/estante.jpg) |
+
+- **Quatro estilos novos**, que se juntam aos cinco de hoje:
+  - **Catálogo:** a arte do jogo no topo, os 10 jogos que você mais abre, coleções e uma página para cada jogo.
+  - **Xbox 360:** as abas e os blocos da última dash oficial, redesenhados.
+  - **Painéis:** cada jogo é uma faixa com a arte dele, que abre quando você passa por ela.
+  - **Estante:** os jogos ficam em pé numa prateleira, e a parede toma a cor da capa.
+- **Aviso de versão nova:** a dash avisa na tela quando sai uma atualização. Um botão baixa, instala e abre de novo.
+- **Comunidade:** uma área no menu com lista de servidores para jogar online, salas, chat, party com senha, mensagens
+  privadas e amigos. O chat é público, vem desligado e serve para combinar a partida: ele ainda não liga um console ao
+  outro para jogar. Falta testar com mais de uma pessoa.
+
+Em desenvolvimento, ainda sem versão certa: **chat de voz** nas salas da Comunidade.
+
+## O que tem na 0.2
 
 - Cinco estilos: Tahoe, SteamOS, PS5, Xbox Series e Switch 2, cada um com início, biblioteca e configurações próprios
 - Passo a passo na primeira vez: estilo, capas, abrir ao ligar e tamanho da imagem
@@ -29,13 +59,21 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 
 ## Instalar
 
-Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
+### 👉 [Tutorial passo a passo, com desenhos](docs/TUTORIAL.md)
+
+Nunca instalou nada no Xbox? Comece por ele: vai do download até a dash aberta e ensina o que fazer se der problema.
+
+**Seu desbloqueio é por exploit**, sem abrir o console? Funciona. A dash foi feita e testada em um
+Xbox 360 desbloqueado por software. Só é preciso rodar o exploit de novo quando o Xbox desliga:
+[veja o que muda](docs/TUTORIAL.md#meu-desbloqueio-é-por-exploit).
+
+**Resumo para quem já conhece.** Com o Xbox 360 já desbloqueado:
 
 1. Baixe o **NossaDash.zip** em [Releases](https://github.com/euPierry/nossa-dash-xbox360/releases/latest).
 2. Copie a pasta `NossaDash` para a raiz do HD do Xbox.
 3. Abra `Hdd1:\NossaDash\dash.xex` pelo gerenciador que você já usa.
 
-O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
+Os detalhes de FTP e plugins estão em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 

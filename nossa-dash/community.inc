@@ -469,14 +469,30 @@ static void draw_community(void)
 
 // ---- entrada ----
 
+static int left_to = HOME; // para onde o B sai da Comunidade, guardado enquanto um painel usa under
+
+// Teclado ou menu de uma pessoa por cima da Comunidade.
+static void open_over(int panel)
+{
+	left_to = under;
+	under = view;
+	open_panel(panel);
+}
+
+// O painel fechou: under volta a ser a tela de onde se veio, senão o B abriria a própria Comunidade.
+static void panel_closed(void)
+{
+	if (under == COMMUNITY)
+		under = left_to;
+}
+
 static void open_keyboard(int purpose, const char *title, size_t max)
 {
 	keys_for = purpose;
 	keys_title = title;
 	key_open("");
 	typed_max = max < sizeof typed ? max : sizeof typed - 1;
-	under = view;
-	open_panel(KEYS);
+	open_over(KEYS);
 }
 
 // "Futebol do Zé!" vira "futebol-do-ze"
@@ -552,8 +568,7 @@ static void keys_done(void)
 static void person_menu(const char *who)
 {
 	snprintf(person, sizeof person, "%s", who);
-	under = view;
-	open_panel(PERSON);
+	open_over(PERSON);
 }
 
 static void person_choice(int item)

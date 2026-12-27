@@ -1,19 +1,22 @@
 # Nossa Dash — um launcher próprio para Xbox 360
 
 Launcher (dashboard) para Xbox 360 desbloqueado, escrito em C com o SDK aberto xsdk (xenosworks), **sem XDK da
-Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
+Microsoft**. Vem com seis estilos completos, e a troca acontece na hora.
 
 | Tahoe | SteamOS |
 |---|---|
 | ![Tahoe](docs/telas/tahoe.jpg) | ![SteamOS](docs/telas/steamos.jpg) |
 | **PS5** | **Xbox Series** |
 | ![PS5](docs/telas/ps5.jpg) | ![Xbox Series](docs/telas/xbox-series.jpg) |
-| **Switch 2** | **Configurações** |
-| ![Switch 2](docs/telas/switch-2.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
+| **Switch 2** | **Catálogo** |
+| ![Switch 2](docs/telas/switch-2.jpg) | ![Catálogo](docs/telas/catalogo.jpg) |
+| **Catálogo, mais abertos e coleções** | **Configurações** |
+| ![Mais abertos e coleções](docs/telas/catalogo-colecoes.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
 
 ## O que tem
 
-- Cinco estilos: Tahoe, SteamOS, PS5, Xbox Series e Switch 2, cada um com início, biblioteca e configurações próprios
+- Seis estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2 e Catálogo, cada um com início e biblioteca próprios
+- No estilo Catálogo, os 10 jogos que você mais abre, coleções e uma página de detalhes para cada jogo
 - Passo a passo na primeira vez: estilo, capas, abrir ao ligar e tamanho da imagem
 - Capas, fundos e prints dos jogos baixados do servidor de imagens do Xbox (dá para desligar)
 - Prints do jogo selecionado na tela inicial, nos estilos SteamOS e Xbox Series
@@ -81,7 +84,8 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | Arquivo | O que faz |
 |---|---|
 | `main.c` | Lista de jogos, ajustes e controle |
-| `screens.inc` | Início e biblioteca dos cinco estilos |
+| `screens.inc` | Início e biblioteca dos estilos |
+| `catalog.inc` | Início, biblioteca e detalhes do estilo Catálogo |
 | `settings.inc` | Configurações, menus, arquivos, cópia de disco e primeira vez |
 | `ui.c`, `ui.vert`, `ui.frag` | Desenho na placa de vídeo |
 | `covers.c` | Capas, fundos e prints |

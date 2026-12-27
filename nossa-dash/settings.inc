@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, DETAILS, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };
@@ -177,6 +177,7 @@ static const Pane panes[THEMES] = {
 	{ 496, 124, 720, 652, 24, 78, 78, 126 },
 	{ 428, 104, 788, 632, 16, 198, 198, 142 },
 	{ 456, 112, 768, 650, 24, 76, 76, 134 },
+	{ 384, 74, 848, 662, 16, 52, 66, 151 },
 };
 
 // Coloca cada opção na tela; devolve a altura total.
@@ -244,7 +245,7 @@ static void theme_thumb(const Row *r, float x, float y, float w, float h, float 
 static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 {
 	const float x = r->x, w = r->w, h = r->h;
-	const uint32_t good = STYLE == STYLE_XBOX ? 0xFF7FD87F : STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? 0xFF6FCB8A : GREEN;
+	const uint32_t good = STYLE == STYLE_XBOX ? 0xFF7FD87F : STEAMY || STYLE == STYLE_PS5 ? 0xFF6FCB8A : GREEN;
 	const bool asking = confirm >= 0 && confirm == r->action;
 	if (r->kind == ROW_THEME) {
 		if (STYLE == STYLE_XBOX) {
@@ -257,7 +258,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 				ui_ring(x, y, w, h, 9, 3, 3, WHITE);
 			return;
 		}
-		const float th = h - 30, radius = STYLE == STYLE_TAHOE ? 16 : STYLE == STYLE_STEAM ? 5 : STYLE == STYLE_PS5 ? 14 : 18;
+		const float th = h - 30, radius = STYLE == STYLE_TAHOE ? 16 : STEAMY ? 5 : STYLE == STYLE_PS5 ? 14 : 18;
 		if (STYLE == STYLE_TAHOE)
 			ui_shadow(x, y + 6, w, th, radius, 16, 0x40042548);
 		theme_thumb(r, x, y, w, th, radius);
@@ -265,7 +266,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 		if (lit)
 			ui_ring(x, y, w, th, radius, STYLE == STYLE_TAHOE ? 0 : 3, STYLE == STYLE_SWITCH ? 5 : STYLE == STYLE_TAHOE ? 4 : 3,
 				STYLE == STYLE_PS5 ? WHITE : ACCENT);
-		const float tw = ui_width(UI_SMALL, r->title), tx = STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? x : x + (w - tw) / 2;
+		const float tw = ui_width(UI_SMALL, r->title), tx = STEAMY || STYLE == STYLE_PS5 ? x : x + (w - tw) / 2;
 		ui_text(tx, y + th + 8, UI_SMALL, lit || r->on ? TEXT : DIM, 0, r->title);
 		if (r->on)
 			ui_icon(ICON_CHECK_FULL, tx + tw + 7, y + th + 7, 20, ACCENT);
@@ -296,7 +297,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 		} else if (!last) {
 			ui_rect(x + 18, y + h - 1, w - 36, 1, LINE);
 		}
-	} else if (STYLE == STYLE_STEAM) {
+	} else if (STEAMY) {
 		if (lit)
 			ui_round(x - 12, y, w + 24, h, 5, 0xFF3D4450, 0xFF3D4450);
 		else if (!last)
@@ -319,7 +320,7 @@ static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
 	}
 	(void)first;
 	const float left = x + pad;
-	float right = x + w - (STYLE == STYLE_STEAM ? 0 : STYLE == STYLE_TAHOE ? 18 : 26);
+	float right = x + w - (STEAMY ? 0 : STYLE == STYLE_TAHOE ? 18 : 26);
 	const float mid = y + h / 2;
 	const char *sub = r->sub;
 	if (r->kind == ROW_BAR) {
@@ -419,7 +420,7 @@ static void draw_settings(void)
 		for (int i = 0; i < SECTIONS; i++)
 			side_row(y + i * 42, section_icons[i], i == SEC_PADS ? "Controles" : section_names[i], NULL, i == section, !in_rows);
 		ui_text(342, 86, UI_HEAD, INK, 0, section_names[section]);
-	} else if (STYLE == STYLE_STEAM) {
+	} else if (STEAMY) {
 		ui_rect(0, 0, 1280, 720, BG);
 		ui_rect(0, 0, 336, 720, PANEL);
 		ui_text(48, 32, UI_HEAD, WHITE, 0, "Configurações");
@@ -519,13 +520,13 @@ static void draw_settings(void)
 		draw_row(&rows[i], y, in_rows && i == row_sel, i == 0, i + 1 == row_count);
 	}
 	ui_noclip();
-	const float y = p->y + total + (STYLE == STYLE_STEAM ? 16 : 12);
+	const float y = p->y + total + (STEAMY ? 16 : 12);
 	if (y + 44 < p->bottom)
 		paragraph(p->x + (STYLE == STYLE_PS5 ? 26 : STYLE == STYLE_TAHOE ? 6 : 0), y, UI_SMALL, message[0] ? TEXT : DIM, p->w - 60, 22, section_help(), false);
 	else if (message[0])
 		paragraph(p->x, p->bottom - 24, UI_SMALL, TEXT, p->w, 22, message, false);
 
-	const bool up = STYLE == STYLE_STEAM;
+	const bool up = STEAMY;
 	const Hint go = { "A", in_rows ? (up ? "MUDAR" : "Mudar") : (up ? "ENTRAR" : "Entrar") }, back = { "B", up ? "VOLTAR" : "Voltar" };
 	if (STYLE == STYLE_SWITCH)
 		hints((const Hint[]){ back, go }, 2, NULL);
@@ -548,10 +549,10 @@ enum { MENU_ITEMS = 10, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)
 {
-	const bool side = STYLE == STYLE_STEAM || STYLE == STYLE_PS5;
+	const bool side = STEAMY || STYLE == STYLE_PS5;
 	const float step = 56, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
 	const float open = 1 - menu_slide;
-	const float x = STYLE == STYLE_STEAM ? -menu_slide * w : STYLE == STYLE_PS5 ? 1280 - w * open : (1280 - w) / 2;
+	const float x = STEAMY ? -menu_slide * w : STYLE == STYLE_PS5 ? 1280 - w * open : (1280 - w) / 2;
 	const float y = side ? 0 : (720 - h) / 2 - 10 + menu_slide * 24;
 	const float a = side ? 1 : open;
 	ui_rect(0, 0, 1280, 720, fade(STYLE == STYLE_TAHOE ? 0x50042548 : 0xA0000000, open));
@@ -571,7 +572,7 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 		if (lit && STYLE == STYLE_TAHOE) {
 			ui_round(x + 14, ry, w - 28, 52, 14, ACCENT, ACCENT);
 			colour = ink = WHITE;
-		} else if (lit && STYLE == STYLE_STEAM) {
+		} else if (lit && STEAMY) {
 			ui_rect(x, ry, w, 52, WHITE);
 			colour = ink = BG;
 		} else if (lit && STYLE == STYLE_PS5) {
@@ -590,7 +591,7 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 	}
 	if (confirm >= 0) {
 		const char *note = "Aperte A de novo para confirmar";
-		const float nw = ui_width(UI_BOLD, note) + 48, nx = STYLE == STYLE_STEAM ? w + 40 : STYLE == STYLE_PS5 ? 1280 - w - nw - 40 : 640 - nw / 2;
+		const float nw = ui_width(UI_BOLD, note) + 48, nx = STEAMY ? w + 40 : STYLE == STYLE_PS5 ? 1280 - w - nw - 40 : 640 - nw / 2;
 		const float ny = side ? 600 : y + h + 16;
 		ui_round(nx, ny, nw, 48, 24, YELLOW, YELLOW);
 		centered(nx + nw / 2, ny + 13, UI_BOLD, 0xFF201800, 0, note);
@@ -645,8 +646,8 @@ static void draw_files(void)
 		const bool lit = i == file_sel;
 		uint32_t colour = TEXT, dim = DIM;
 		if (lit) {
-			const uint32_t back = STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? WHITE : ACCENT;
-			ui_round(a.x, y, a.w, step - 2, STYLE == STYLE_STEAM ? 4 : 10, back, back);
+			const uint32_t back = STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
+			ui_round(a.x, y, a.w, step - 2, STEAMY ? 4 : 10, back, back);
 			colour = back == WHITE ? 0xFF0E141B : WHITE;
 			dim = fade(colour, 0.75f);
 		}
@@ -669,8 +670,8 @@ static void draw_files(void)
 	if (!file_count)
 		ui_text(a.x + 14, a.y + 8, UI_BODY, DIM, 0, pick ? "Nenhuma imagem JPG ou PNG aqui." : "Pasta vazia ou sem acesso.");
 	if (pick)
-		hints((const Hint[]){ { "A", STYLE == STYLE_STEAM ? "ESCOLHER" : "Escolher" }, { "B", STYLE == STYLE_STEAM ? "VOLTAR" : "Voltar" } }, 2, NULL);
-	else if (STYLE == STYLE_STEAM)
+		hints((const Hint[]){ { "A", STEAMY ? "ESCOLHER" : "Escolher" }, { "B", STEAMY ? "VOLTAR" : "Voltar" } }, 2, NULL);
+	else if (STEAMY)
 		hints((const Hint[]){ { "A", "ABRIR" }, { "X", "USAR COMO PASTA DE JOGOS" }, { "B", "VOLTAR" } }, 3, NULL);
 	else
 		hints((const Hint[]){ { "A", "Abrir" }, { "X", STYLE == STYLE_TAHOE ? "Pasta de jogos" : "Usar como pasta de jogos" }, { "B", "Voltar" } }, 3, NULL);
@@ -699,7 +700,7 @@ static void draw_disc(void)
 		}
 		centered(mid, y + 256, UI_BOLD, TEXT, 0, line);
 	}
-	const bool up = STYLE == STYLE_STEAM;
+	const bool up = STEAMY;
 	hints((const Hint[]){ busy ? (Hint){ "X", up ? "PARAR" : "Parar" } : (Hint){ "A", up ? "COPIAR" : "Copiar" },
 		{ "B", busy ? (up ? "VOLTAR E CONTINUAR COPIANDO" : "Voltar (continua)") : (up ? "VOLTAR" : "Voltar") } }, 2, NULL);
 }
@@ -729,7 +730,7 @@ static void draw_stats(void)
 	for (int i = 0; i < 3; i++)
 		w += ui_width(UI_TINY, labels[i]) + ui_width(UI_SMALLB, values[i]) + (i < 2 ? 30 : 8);
 	// ao lado do que o estilo já mostra no canto de baixo
-	const float left = STYLE == STYLE_STEAM ? 200 : STYLE == STYLE_SWITCH ? 110 : 8, top = STYLE == STYLE_STEAM ? 682 : STYLE == STYLE_SWITCH ? 676 : 688;
+	const float left = STEAMY ? 200 : STYLE == STYLE_SWITCH ? 110 : 8, top = STEAMY ? 682 : STYLE == STYLE_SWITCH ? 676 : 688;
 	ui_round(left, top, w, 26, 8, 0xD0000000, 0xD0000000);
 	float x = left + 12;
 	for (int i = 0; i < 3; i++) {
@@ -804,11 +805,11 @@ static void draw_setup(int step, bool covers, bool boot)
 	if (step == SETUP_STYLE) {
 		for (int i = 0; i < THEMES; i++) {
 			const Row r = { .arg = i };
-			const float w = 176, x = 640 + (i - 2) * 190 - w / 2, y = 360;
-			theme_thumb(&r, x, y, w, 99, 12);
+			const float w = 146, x = 640 + (i - (THEMES - 1) / 2.0f) * 158 - w / 2, y = 366;
+			theme_thumb(&r, x, y, w, 82, 12);
 			if (i == theme)
-				ui_ring(x, y, w, 99, 12, 3, 4, STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? WHITE : ACCENT);
-			centered(x + w / 2, y + 114, i == theme ? UI_BOLD : UI_BODY, i == theme ? ink : dim, 0, themes[i].name);
+				ui_ring(x, y, w, 82, 12, 3, 4, STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? WHITE : ACCENT);
+			centered(x + w / 2, y + 98, i == theme ? UI_BOLD : UI_BODY, i == theme ? ink : dim, 0, themes[i].name);
 		}
 	} else if (step == SETUP_COVERS || step == SETUP_BOOT) {
 		const bool on = step == SETUP_COVERS ? covers : boot;
@@ -837,5 +838,5 @@ static void draw_setup(int step, bool covers, bool boot)
 	centered(640 - w / 2 + 31, 566, UI_SMALLB, light ? ACCENT : WHITE, 0, "A");
 	ui_text(640 - w / 2 + 56, 564, UI_BOLD, light ? WHITE : 0xFF101010, 0, go);
 	if (step > SETUP_WELCOME)
-		hints((const Hint[]){ { "B", STYLE == STYLE_STEAM ? "PASSO ANTERIOR" : "Passo anterior" } }, 1, NULL);
+		hints((const Hint[]){ { "B", STEAMY ? "PASSO ANTERIOR" : "Passo anterior" } }, 1, NULL);
 }

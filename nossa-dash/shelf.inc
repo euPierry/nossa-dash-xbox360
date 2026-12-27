@@ -15,12 +15,6 @@ static uint32_t box_colour(int n)
 	return c && c->vivid ? c->vivid : art_top[n % 6];
 }
 
-// a mesma cor mais escura
-static uint32_t shade(uint32_t c, float by)
-{
-	return 0xFF000000 | (uint32_t)((c >> 16 & 255) * by) << 16 | (uint32_t)((c >> 8 & 255) * by) << 8 | (uint32_t)((c & 255) * by);
-}
-
 // a cor da parede, indo aos poucos para a do escolhido
 static uint32_t wall_now(uint32_t want)
 {

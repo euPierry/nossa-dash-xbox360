@@ -21,7 +21,10 @@ static const char *const page_names[PAGES] = { "início", "social", "jogos", "pr
 static Block blocks[PAGES][MAX_BLOCKS];
 static int block_count[PAGES], block_sel[PAGES] = { 3, 3, 3, 3, 0 }, block_page;
 
-#define LEAF 0xFF1FA32A, 0xFF0C7A17
+// o verde dos blocos, ou a cor de destaque de um tema da comunidade
+#define LEAF_TOP (skin[0] ? ACCENT : 0xFF1FA32A)
+#define LEAF_LOW (skin[0] ? shade(ACCENT, 0.62f) : 0xFF0C7A17)
+#define LEAF LEAF_TOP, LEAF_LOW
 #define SLATE 0xFF39424A, 0xFF20262B
 
 static void add_block(int p, Block b)
@@ -232,6 +235,14 @@ static int short_lines(float x, float cy, UiFont font, float size, uint32_t argb
 static void blocks_floor(uint32_t alpha)
 {
 	const uint32_t a = alpha << 24;
+	if (skin[0]) {
+		const Cover *own = paper[0] ? banner_get(paper) : NULL;
+		if (own)
+			fill_image(&own->texture, (float)own->width / own->height, false, 0, 0, 1280, 720, 0, a | 0xFFFFFF);
+		else
+			ui_gradient(0, 0, 1280, 720, a | (shade(BG, 0.7f) & 0xFFFFFF), a | (BG & 0xFFFFFF));
+		return;
+	}
 	ui_gradient(0, 0, 1280, 288, a | 0x101315, a | 0x1F2427);
 	ui_gradient(0, 288, 1280, 288, a | 0x1F2427, a | 0x3B4347);
 	ui_gradient(0, 576, 1280, 44, a | 0x3B4347, a | 0x4D565B);
@@ -381,7 +392,7 @@ static void home_blocks(void)
 		if (p == PAGE_GAMES) {
 			ui_shadow(left + 836, BLOCK_Y + 4, 204, PAGE_H, 8, 12, 0x58000000);
 			ui_round(left + 836, BLOCK_Y, 204, PAGE_H, 8, 0xFFF3F5F5, 0xFFE3E7E7);
-			ui_text(left + 852, BLOCK_Y + 14, UI_BOLD, 0xFF0C7A17, 0, "Mais abertos");
+			ui_text(left + 852, BLOCK_Y + 14, UI_BOLD, LEAF_LOW, 0, "Mais abertos");
 			if (!top_count)
 				paragraph(left + 852, BLOCK_Y + 52, UI_SMALL, 0xFF4A5257, 176, 21, "Os jogos que você mais abrir aparecem aqui.", false);
 		}
@@ -432,7 +443,7 @@ static void library_blocks(void)
 		snprintf(line, sizeof line, "%s %d", names[k], tab_count(catalog_tabs[k].tab));
 		const float w = ui_text(x, 92, on ? UI_BOLD : UI_BODY, on ? WHITE : 0xBFFFFFFF, 0, line);
 		if (on)
-			ui_rect(x, 120, w, 4, 0xFF35C241);
+			ui_rect(x, 120, w, 4, skin[0] ? ACCENT : 0xFF35C241);
 		x += w + 28;
 	}
 	// a coluna escolhida e a vizinha de cada lado ficam na tela
@@ -483,10 +494,10 @@ static void details_blocks(int n)
 	ui_text_sized(120, 68, UI_HUGE, 0.82f, WHITE, 1040, items[n].name);
 	const bool star = find(favs, fav_count, items[n].path) >= 0;
 	const Block all[DETAIL_ITEMS] = {
-		{ .kind = B_LINK, .item = -1, .w = 196, .h = 148, .top = 0xFF1FA32A, .low = 0xFF0C7A17, .icon = ICON_PLAY, .name = items[n].game ? "Jogar" : "Abrir" },
-		{ .kind = B_LINK, .item = -1, .y = 156, .w = 196, .h = 148, .top = 0xFF1FA32A, .low = 0xFF0C7A17, .icon = star ? ICON_STAR_FULL : ICON_STAR,
+		{ .kind = B_LINK, .item = -1, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = ICON_PLAY, .name = items[n].game ? "Jogar" : "Abrir" },
+		{ .kind = B_LINK, .item = -1, .y = 156, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = star ? ICON_STAR_FULL : ICON_STAR,
 			.name = star ? "Tirar dos favoritos" : "Favoritar" },
-		{ .kind = B_LINK, .item = -1, .y = 312, .w = 196, .h = 148, .top = 0xFF1FA32A, .low = 0xFF0C7A17, .icon = ICON_PENCIL, .name = "Mudar o nome" },
+		{ .kind = B_LINK, .item = -1, .y = 312, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = ICON_PENCIL, .name = "Mudar o nome" },
 		{ .kind = B_LINK, .item = -1, .x = 204, .y = 312, .w = 202, .h = 148, .top = 0xFF39424A, .low = 0xFF20262B, .icon = ICON_PHOTO, .name = "Trocar a capa" },
 		{ .kind = B_LINK, .item = -1, .x = 414, .y = 312, .w = 203, .h = 148, .top = 0xFF39424A, .low = 0xFF20262B, .icon = ICON_DESKTOP, .name = "Trocar o fundo" },
 		{ .kind = B_LINK, .item = -1, .x = 625, .y = 312, .w = 203, .h = 148, .top = 0xFF39424A, .low = 0xFF20262B, .icon = ICON_DOTS, .name = "Mais opções" },

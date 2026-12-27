@@ -42,9 +42,10 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 - Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
   mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
-- Loja de ports (menu > Loja de ports): baixa, instala e remove ports e emuladores de código aberto, direto da página
-  oficial de cada projeto. A dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o que
-  copiar e para onde. A lista fica em [loja/ports.txt](loja/ports.txt)
+- Loja (menu > Loja), com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
+  página oficial de cada projeto; a dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o
+  que copiar e para onde. Os temas são os nove estilos da dash e os da comunidade, e dá para experimentar antes. As
+  listas ficam em [loja/ports.txt](loja/ports.txt) e [temas/](temas/LEIA-ME.md)
 
 ## Instalar
 
@@ -126,7 +127,8 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
 | `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone, o fone do controle e a TV |
-| `ports.c`, `ports.inc` | Lista e tela da Loja de ports |
+| `shop.inc`, `ports.c` | A Loja: a tela, e a lista de ports e emuladores |
+| `themes.inc`, `styles.inc`, `looks.c` | Os temas da Loja: os estilos da dash e os da comunidade |
 | `package.c` | Baixa um zip ou xex para o HD, confere, instala e remove |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.3` e

@@ -366,7 +366,7 @@ static bool shrink_and_pack(Entry *e, uint32_t *pixels, int w, int h)
 		free(pixels);
 		return false;
 	}
-	if (e->data) {
+	if (e->kind == ART_OWN) {
 		// arte da própria dash, com degradês: fica sem compressão
 		e->levels[0] = pixels;
 		c->levels = 1;
@@ -857,7 +857,7 @@ static uint32_t vivid(const uint16_t *blocks, int n)
 static bool finish(Entry *e)
 {
 	Cover *c = &e->cover;
-	const bool raw = e->data != NULL;
+	const bool raw = e->kind == ART_OWN;
 	NTSTATUS status = xsdk_texture_create(&c->texture, raw ? XSDK_FORMAT_A8R8G8B8 : XSDK_FORMAT_DXT1, (uint32_t)c->width,
 		(uint32_t)c->height, (uint32_t)c->levels, true);
 	if (NT_SUCCESS(status)) {
@@ -982,6 +982,21 @@ bool cover_set(const char *xex, int kind, const char *picture)
 	return true;
 }
 
+void cover_forget(const char *xex)
+{
+	const uint32_t hash = fnv(xex, strlen(xex));
+	for (int i = 0; i < used; i++)
+		if (!entries[i].gone && entries[i].hash == hash && !strcmp(entries[i].xex, xex)) {
+			entries[i].asked = clock_now;
+			entries[i].gone = true;
+		}
+	const char *slash = strrchr(xex, '\\');
+	char path[300], pack[64];
+	snprintf(path, sizeof path, "%.*s\\banner.jpg", slash ? (int)(slash - xex) : 0, xex);
+	pack_path(pack, sizeof pack, path);
+	remove(pack);
+}
+
 int cover_set_result(void)
 {
 	const int r = importing ? 0 : import_result;
@@ -1066,4 +1081,81 @@ const Cover *art_get(Art which)
 		{ "@estante", look_shelf, sizeof look_shelf },
 	};
 	return get(all[which].name, ART_OWN, all[which].data, all[which].size);
+}
+
+// a arte dos estilos na loja de temas, deitada e em pé
+static const uint8_t loja_tahoe[] = {
+#embed "arte/loja_tahoe.jpg"
+};
+static const uint8_t capa_tahoe[] = {
+#embed "arte/capa_tahoe.jpg"
+};
+static const uint8_t loja_steamos[] = {
+#embed "arte/loja_steamos.jpg"
+};
+static const uint8_t capa_steamos[] = {
+#embed "arte/capa_steamos.jpg"
+};
+static const uint8_t loja_ps5[] = {
+#embed "arte/loja_ps5.jpg"
+};
+static const uint8_t capa_ps5[] = {
+#embed "arte/capa_ps5.jpg"
+};
+static const uint8_t loja_xbox[] = {
+#embed "arte/loja_xbox.jpg"
+};
+static const uint8_t capa_xbox[] = {
+#embed "arte/capa_xbox.jpg"
+};
+static const uint8_t loja_switch2[] = {
+#embed "arte/loja_switch2.jpg"
+};
+static const uint8_t capa_switch2[] = {
+#embed "arte/capa_switch2.jpg"
+};
+static const uint8_t loja_catalogo[] = {
+#embed "arte/loja_catalogo.jpg"
+};
+static const uint8_t capa_catalogo[] = {
+#embed "arte/capa_catalogo.jpg"
+};
+static const uint8_t loja_xbox360[] = {
+#embed "arte/loja_xbox360.jpg"
+};
+static const uint8_t capa_xbox360[] = {
+#embed "arte/capa_xbox360.jpg"
+};
+static const uint8_t loja_paineis[] = {
+#embed "arte/loja_paineis.jpg"
+};
+static const uint8_t capa_paineis[] = {
+#embed "arte/capa_paineis.jpg"
+};
+static const uint8_t loja_estante[] = {
+#embed "arte/loja_estante.jpg"
+};
+static const uint8_t capa_estante[] = {
+#embed "arte/capa_estante.jpg"
+};
+
+const Cover *look_get(int style, bool tall)
+{
+	static const struct {
+		const char *name;
+		const uint8_t *data;
+		size_t size;
+	} all[][2] = {
+		{ { "@loja_tahoe", loja_tahoe, sizeof loja_tahoe }, { "@capa_tahoe", capa_tahoe, sizeof capa_tahoe } },
+		{ { "@loja_steamos", loja_steamos, sizeof loja_steamos }, { "@capa_steamos", capa_steamos, sizeof capa_steamos } },
+		{ { "@loja_ps5", loja_ps5, sizeof loja_ps5 }, { "@capa_ps5", capa_ps5, sizeof capa_ps5 } },
+		{ { "@loja_xbox", loja_xbox, sizeof loja_xbox }, { "@capa_xbox", capa_xbox, sizeof capa_xbox } },
+		{ { "@loja_switch2", loja_switch2, sizeof loja_switch2 }, { "@capa_switch2", capa_switch2, sizeof capa_switch2 } },
+		{ { "@loja_catalogo", loja_catalogo, sizeof loja_catalogo }, { "@capa_catalogo", capa_catalogo, sizeof capa_catalogo } },
+		{ { "@loja_xbox360", loja_xbox360, sizeof loja_xbox360 }, { "@capa_xbox360", capa_xbox360, sizeof capa_xbox360 } },
+		{ { "@loja_paineis", loja_paineis, sizeof loja_paineis }, { "@capa_paineis", capa_paineis, sizeof capa_paineis } },
+		{ { "@loja_estante", loja_estante, sizeof loja_estante }, { "@capa_estante", capa_estante, sizeof capa_estante } },
+	};
+	// como um fundo de jogo: comprimida, com a versão desfocada e as cores
+	return get(all[style][tall].name, ART_BANNER, all[style][tall].data, all[style][tall].size);
 }

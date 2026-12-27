@@ -75,7 +75,7 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
   - Dúvida que só o console responde: o DualSense é USB 2.0 rápido e cai no controlador EHCI. O AmpJack só conferiu som pelo
     OHCI. O AnyLink pede o som desse controle com intervalo 1, e o descritor dele diz 4 (1 ms); pode ser a causa das quedas
     (#44 dele), mas é suposição. O plugin usa 4.
-  - Teste em duas etapas. Sem `NossaDash\voz-ps5\ligar.txt` ele só copia o trecho do kernel que cuida do USB para `usb.bin` e
+  - Teste em duas etapas. Sem `NossaDash\voz-ps5-ligar.txt` ele só copia o trecho do kernel que cuida do USB para `voz-ps5-usb.bin` e
     sai, para conferir a dúvida acima antes. Com o arquivo, atende o controle e anota tudo em `voz-ps5.log`.
   - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar. Nada é gravado na flash.
 

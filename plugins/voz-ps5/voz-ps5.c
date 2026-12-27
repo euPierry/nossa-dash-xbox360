@@ -10,8 +10,8 @@
 //
 // NÃO TESTADO NUM CONSOLE. O DualSense é USB 2.0 rápido e cai no controlador EHCI; o AmpJack só conferiu o som pelo OHCI,
 // dos aparelhos mais lentos. Por isso ele tem dois modos:
-//   sem NossaDash\voz-ps5\ligar.txt: só copia para NossaDash\voz-ps5\usb.bin o trecho do kernel que cuida disso, e sai;
-//   com o arquivo: passa a atender o controle, e anota cada passo em NossaDash\voz-ps5\voz-ps5.log.
+//   sem NossaDash\voz-ps5-ligar.txt: só copia para NossaDash\voz-ps5-usb.bin o trecho do kernel que cuida disso, e sai;
+//   com o arquivo: passa a atender o controle, e anota cada passo em NossaDash\voz-ps5.log.
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -37,7 +37,7 @@ void *memcpy(void *restrict to, const void *restrict from, size_t bytes)
 	return to;
 }
 
-#define FOLDER "\\Device\\Harddisk0\\Partition1\\NossaDash\\voz-ps5\\"
+#define FOLDER "\\Device\\Harddisk0\\Partition1\\NossaDash\\" // arquivos soltos: o FTP da dash não cria pastas aqui
 
 enum {
 	KERNEL = 17559,
@@ -610,7 +610,7 @@ static bool exists(const char *path)
 
 static void save_code(void)
 {
-	static const char path[] = FOLDER "usb.bin";
+	static const char path[] = FOLDER "voz-ps5-usb.bin";
 	const ANSI_STRING name = { sizeof path - 1, sizeof path, path };
 	const OBJECT_ATTRIBUTES attributes = { .name = &name };
 	IO_STATUS_BLOCK io;
@@ -630,7 +630,7 @@ static void save_code(void)
 		}
 		(void)NtClose(file);
 	}
-	xsdk_plugin_log("trecho do kernel em usb.bin: 0x%08X", (unsigned)status);
+	xsdk_plugin_log("trecho do kernel em voz-ps5-usb.bin: 0x%08X", (unsigned)status);
 }
 
 static bool find(HANDLE kernel, uint32_t ordinal, void *into)
@@ -652,7 +652,7 @@ void plugin_main(HANDLE module)
 		xsdk_plugin_log("kernel %u: so conheco o %u", (unsigned)XboxKrnlVersion->build, (unsigned)KERNEL);
 		return;
 	}
-	if (!exists(FOLDER "ligar.txt")) {
+	if (!exists(FOLDER "voz-ps5-ligar.txt")) {
 		save_code();
 		return;
 	}

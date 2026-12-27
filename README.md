@@ -33,7 +33,11 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 
 Nunca instalou nada no Xbox? Comece por ele: vai do download até a dash aberta e ensina o que fazer se der problema.
 
-**Resumo para quem já conhece.** Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
+**Funciona com desbloqueio por exploit**, sem abrir o console (Bad Update, ABadAvatar). A dash foi feita e testada em um
+Xbox 360 desbloqueado por software. Também é para consoles com RGH ou JTAG.
+[O que muda para quem usa exploit](docs/TUTORIAL.md#meu-desbloqueio-é-por-exploit).
+
+**Resumo para quem já conhece.** Com o Xbox 360 já desbloqueado:
 
 1. Baixe o **NossaDash.zip** em [Releases](https://github.com/euPierry/nossa-dash-xbox360/releases/latest).
 2. Copie a pasta `NossaDash` para a raiz do HD do Xbox.

@@ -1,4 +1,4 @@
-NOSSA DASH 0.2 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+NOSSA DASH 0.2 - como instalar (Xbox 360 desbloqueado: exploit, RGH ou JTAG)
 
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.
@@ -14,6 +14,11 @@ NOSSA DASH 0.2 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
 6. O FTP é opcional e vem DESLIGADO. Para ligar, crie NossaDash\ftp.cfg com uma linha:
    usuario senha
    Use uma senha só para isso. Sem rede confiável, deixe desligado. A porta é a 2121.
+
+DESBLOQUEIO POR EXPLOIT (Bad Update, ABadAvatar)
+A dash funciona. O desbloqueio some quando o Xbox desliga ou reinicia: rode o exploit de novo e depois
+abra a dash. Se o launch.ini fica no pendrive, a opção "Abrir ao ligar" não mexe nele. Nesse caso, ponha
+na parte [Paths] do launch.ini do pendrive: Default = Hdd:\NossaDash\dash.xex
 
 PLUGINS
 O arquivo NossaDash\plugins.txt diz quais plugins abrem junto com a dash.

@@ -8,7 +8,11 @@ Siga na ordem, uma parte de cada vez. Se algo der errado, vá para [Deu problema
 
 Você precisa de:
 
-- [ ] Um **Xbox 360 desbloqueado** (RGH ou JTAG) e **com HD**. Se ele abre o **Aurora** ou o **XeXMenu**, está desbloqueado.
+- [ ] Um **Xbox 360 desbloqueado** e **com HD**. Se ele abre o **Aurora** ou o **XeXMenu**, está desbloqueado. Vale qualquer
+      um destes desbloqueios:
+  - **Por exploit**, sem abrir o console, como o Bad Update e o ABadAvatar. **Funciona!** Leia também
+    [o que muda para você](#meu-desbloqueio-é-por-exploit).
+  - **RGH ou JTAG**, feito dentro do console.
 - [ ] Um **computador** com internet.
 - [ ] Um **pendrive** no formato **FAT32**. Quase todo pendrive de até 32 GB já vem assim.
 
@@ -42,7 +46,7 @@ Você precisa de:
 
 ## Parte 3: copiar para o Xbox
 
-Ligue o Xbox e coloque o pendrive nele. Agora siga **só um** dos dois jeitos: o do programa que você tem.
+Ligue o Xbox e coloque o pendrive nele. Se o seu desbloqueio é por exploit, rode o exploit primeiro. Agora siga **só um** dos dois jeitos: o do programa que você tem.
 
 ### Se você usa o Aurora
 
@@ -86,6 +90,54 @@ Ligue o Xbox e coloque o pendrive nele. Agora siga **só um** dos dois jeitos: o
 
 🎉 **Pronto, está instalada!** Tudo o que você escolheu pode ser mudado depois em **Configurações**.
 
+## Meu desbloqueio é por exploit
+
+A Nossa Dash foi feita e testada em um Xbox desbloqueado assim, por software. Você instala igual a todo mundo, com as
+partes 1 a 4. Só tem uma diferença: **o desbloqueio some quando o Xbox desliga ou reinicia.** A dash continua no HD, mas só
+abre com o Xbox desbloqueado.
+
+**Toda vez que ligar o Xbox:**
+
+1. Rode o exploit, do jeito que você já faz. O ABadAvatar começa sozinho ao ligar.
+2. Espere o desbloqueio terminar.
+3. Abra `Hdd1:\NossaDash\dash.xex` pelo Aurora ou pelo XeXMenu.
+
+Reiniciar também apaga o desbloqueio. Por isso, se usar **Reiniciar o console** nas Configurações da dash, vai precisar
+rodar o exploit de novo.
+
+<details>
+<summary><b>Dá para a dash abrir sozinha depois do exploit?</b></summary>
+
+Dá, se o seu exploit usa o **XeUnshackle**, que já traz o DashLaunch. Quem manda é um arquivo chamado `launch.ini`:
+
+- **Ele está no HD (Hdd1)?** Siga [Abrir sozinha quando ligar o Xbox](#abrir-sozinha-quando-ligar-o-xbox).
+- **Ele está no pendrive do exploit?** A opção da dash não mexe nele. Faça assim:
+  1. Coloque o pendrive no computador e guarde uma cópia do `launch.ini`.
+  2. Abra o `launch.ini` no Bloco de Notas e ache a parte `[Paths]`.
+  3. Deixe a linha `Default` assim e salve:
+
+     ```ini
+     Default = Hdd:\NossaDash\dash.xex
+     ```
+
+  4. Coloque o pendrive no Xbox, ligue e rode o exploit.
+
+Com o **FreeMyXe**, que não traz o DashLaunch, abra a dash à mão.
+
+</details>
+
+<details>
+<summary><b>Ainda não desbloqueei. Onde aprendo?</b></summary>
+
+Este tutorial só ensina a instalar a dash. O desbloqueio é um projeto de outras pessoas, e o arquivo não vem junto. Leia
+tudo nas páginas oficiais antes de começar e, se você é criança, peça ajuda a um adulto:
+
+- [Bad Update](https://github.com/grimdoomer/Xbox360BadUpdate)
+- [ABadAvatar](https://github.com/shutterbug2000/ABadAvatar)
+- [XeUnshackle](https://github.com/Byrom90/XeUnshackle)
+
+</details>
+
 ## Onde colocar os jogos
 
 Coloque cada jogo na pasta dele, dentro de `Hdd1:\Games`. Por exemplo: `Hdd1:\Games\Meu Jogo\default.xex`.
@@ -97,14 +149,15 @@ A dash também procura jogos no pendrive e os que já estão instalados no HD. S
 ## Abrir sozinha quando ligar o Xbox
 
 Faça isto só depois de ver que a dash funciona bem no seu Xbox. Precisa do **DashLaunch**, que muitos consoles
-desbloqueados já têm, e da pasta em `Hdd1:\NossaDash`.
+desbloqueados já têm, e da pasta em `Hdd1:\NossaDash`. Se o seu desbloqueio é por exploit, veja antes
+[esta parte](#meu-desbloqueio-é-por-exploit).
 
 1. Na dash, aperte **BACK** para abrir o menu e entre em **Configurações > Inicialização**.
 2. Pare em **Abrir ao ligar** e aperte **A**. Ela pede para confirmar: aperte **A** de novo.
 3. Leia o aviso que aparece. **"Ligado"** quer dizer que deu certo.
 
 > 🛟 **Saída de emergência:** se um dia a dash não abrir, desligue o Xbox e ligue de novo **segurando o RB**. Ele abre a
-> tela da Microsoft.
+> tela da Microsoft. Se o seu exploit começa sozinho por um pendrive, você também pode ligar sem o pendrive.
 
 <details>
 <summary>Antes o meu Xbox abria direto no Aurora. O que acontece?</summary>
@@ -123,6 +176,14 @@ Se a sua é mais antiga, faça as partes 1 a 3 de novo e deixe substituir os arq
 mudou o arquivo `plugins.txt`, guarde uma cópia do seu antes.
 
 ## Deu problema?
+
+<details>
+<summary><b>Ontem a dash abria e hoje não abre mais</b></summary>
+
+Se o seu desbloqueio é por exploit, ele sumiu quando o Xbox desligou. Rode o exploit de novo e abra a dash.
+[Veja como](#meu-desbloqueio-é-por-exploit).
+
+</details>
 
 <details>
 <summary><b>Estou preso na primeira tela e o controle não faz nada</b></summary>
@@ -193,7 +254,7 @@ desenho da [parte 2](#parte-2-passar-para-o-pendrive).
 | O aviso diz | O que quer dizer |
 |---|---|
 | dash.xex não está em Hdd1\NossaDash | A pasta está em outro lugar. Refaça a parte 3 |
-| Não consegui ler o launch.ini | Falta o DashLaunch, ou a configuração dele não está no HD |
+| Não consegui ler o launch.ini | Falta o DashLaunch, ou a configuração dele não está no HD. Com exploit, [ela pode estar no pendrive](#meu-desbloqueio-é-por-exploit) |
 | launch.ini diferente do esperado: nada mudou | Abra o DashLaunch e escolha `Hdd1:\NossaDash\dash.xex` na opção **Default** |
 
 </details>
@@ -224,6 +285,7 @@ GitHub). Copie as perguntas e responda:
 Em qual parte do tutorial parou:
 O que aparece na TV (se der, mande uma foto):
 Versão da dash:
+Desbloqueio (qual exploit, RGH ou JTAG):
 Modelo do Xbox (Fat, Slim ou Super Slim) e se tem HD:
 Cabo da TV (HDMI ou outro):
 Abriu pelo Aurora, pelo XeXMenu ou por outro:
@@ -241,7 +303,8 @@ Seus jogos não são apagados, porque ficam em outra pasta.
 | Palavra | O que é |
 |---|---|
 | **Dash** | A tela principal do Xbox, onde você escolhe os jogos |
-| **RGH / JTAG** | Tipos de desbloqueio do Xbox 360 |
+| **Exploit** | Desbloqueio por programa, sem abrir o console. Some ao desligar. Exemplos: Bad Update e ABadAvatar |
+| **RGH / JTAG** | Desbloqueios feitos dentro do console. Continuam depois de desligar |
 | **Aurora, XeXMenu** | Programas do Xbox desbloqueado que abrem jogos e mexem em arquivos |
 | **DashLaunch** | Programa que decide o que o Xbox abre ao ligar |
 | **Hdd1** | O HD do Xbox |

@@ -36,10 +36,7 @@
 enum { MAX_COVERS = 1200, MAX_FILE = 2 * 1024 * 1024, MAX_SIDE = 1920, MAX_LEVELS = 5 };
 // limites da imagem que a pessoa escolhe: foto de celular passa, o que não cabe na memória não
 enum { MAX_PICTURE_FILE = 12 * 1024 * 1024, MAX_PICTURE_PIXELS = 12600000 };
-enum { WAITING, WORKING, DECODED, READY, NONE, AWAY }; // AWAY: saiu da memória e volta quando uma tela pedir
-// Fundos e prints que saíram da tela: quanto pode ficar guardado para voltar na hora, e por quantos quadros ninguém
-// mexe neles. As capas são pequenas e ficam todas.
-enum { KEEP_BYTES = 12 * 1024 * 1024, KEEP_FRAMES = 120 };
+enum { WAITING, WORKING, DECODED, READY, NONE };
 
 typedef struct {
 	char xex[256];
@@ -722,7 +719,6 @@ static void *work(void *core)
 				import_result = ok ? 1 : -1;
 				__sync_synchronize();
 				importing = false;
-				best->import = false; // se ela sair da memória e voltar, vem do arquivo já guardado
 			}
 #ifdef NOSSA_DEBUG
 			struct timespec a, b;
@@ -903,56 +899,6 @@ bool covers_working(void)
 	return false;
 }
 
-// Só para imagem READY ou DECODED: nas outras o ajudante ainda pode estar mexendo.
-static void release(Entry *e)
-{
-	__sync_synchronize();
-	if (e->state == READY) {
-		xsdk_texture_free(&e->cover.texture);
-		if (e->cover.has_blur)
-			xsdk_texture_free(&e->cover.blur);
-	}
-	for (int l = 0; l < MAX_LEVELS; l++) {
-		free(e->levels[l]);
-		e->levels[l] = NULL;
-	}
-	free(e->blur);
-	e->blur = NULL;
-	e->cover = (Cover){ 0 };
-}
-
-static size_t held_bytes(const Entry *e)
-{
-	const Cover *c = &e->cover;
-	if (e->state == READY)
-		return c->texture.size_bytes + (c->has_blur ? c->blur.size_bytes : 0);
-	size_t n = e->blur ? (size_t)e->blur_w * e->blur_h * 4 : 0;
-	for (int l = 0; l < c->levels; l++)
-		n += level_bytes(c->width, c->height, l);
-	return n;
-}
-
-// Passou do limite: sai o fundo ou print que está há mais tempo sem aparecer, um por quadro.
-static void make_room(void)
-{
-	size_t held = 0;
-	Entry *oldest = NULL;
-	for (int i = 0; i < used; i++) {
-		Entry *e = &entries[i];
-		if (e->gone || (e->kind != ART_BANNER && e->kind < ART_SHOT) || (e->state != READY && e->state != DECODED))
-			continue;
-		__sync_synchronize();
-		held += held_bytes(e);
-		// a espera também garante que a placa de vídeo já terminou os quadros que usavam a imagem
-		if (clock_now - e->asked >= KEEP_FRAMES && (!oldest || e->asked < oldest->asked))
-			oldest = e;
-	}
-	if (held <= KEEP_BYTES || !oldest)
-		return;
-	release(oldest);
-	oldest->state = AWAY;
-}
-
 void covers_frame(void)
 {
 	clock_now++;
@@ -961,10 +907,19 @@ void covers_frame(void)
 		// asked guarda aqui o quadro da troca; a placa de vídeo já terminou os quadros que usavam a imagem
 		if (!e->gone || (e->state != READY && e->state != DECODED) || clock_now - e->asked < 30)
 			continue;
-		release(e);
+		if (e->state == READY) {
+			xsdk_texture_free(&e->cover.texture);
+			if (e->cover.has_blur)
+				xsdk_texture_free(&e->cover.blur);
+		}
+		for (int l = 0; l < MAX_LEVELS; l++) {
+			free(e->levels[l]);
+			e->levels[l] = NULL;
+		}
+		free(e->blur);
+		e->blur = NULL;
 		e->state = NONE;
 	}
-	make_room();
 }
 
 static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t size)
@@ -975,8 +930,6 @@ static const Cover *get(const char *xex, int kind, const uint8_t *data, size_t s
 		if (e->gone || e->hash != hash || e->kind != kind || strcmp(e->xex, xex))
 			continue;
 		e->asked = clock_now;
-		if (e->state == AWAY)
-			e->state = WAITING;
 		if (e->state == DECODED && finished_at != clock_now) {
 			finished_at = clock_now;
 			__sync_synchronize();

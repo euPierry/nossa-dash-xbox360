@@ -148,7 +148,7 @@ static void load_data(void)
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '8' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '9' ? line[2] - '0' : 0;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -870,7 +870,7 @@ static int wanted_list(void)
 	const int top = view >= MENU ? under : view, at = top == DETAILS ? detail_from : top;
 	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
 	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : STYLE == STYLE_BLOCKS && on_programs() ? HOME_PROGRAMS
-		: STYLE == STYLE_PANELS ? home_panel_list() : APART ? HOME_GAMES : EVERYTHING;
+		: STYLE == STYLE_PANELS || STYLE == STYLE_SHELF ? home_panel_list() : APART ? HOME_GAMES : EVERYTHING;
 }
 
 // Refaz a lista da tela com a seleção no caminho pedido, ou no primeiro.
@@ -1053,6 +1053,7 @@ static void open_panel(int which)
 #include "community.inc"
 #include "blocks.inc"
 #include "panels.inc"
+#include "shelf.inc"
 
 static void edit_choice(int item)
 {
@@ -1577,7 +1578,7 @@ static int next_tab(int by)
 	return catalog_tabs[k].tab;
 }
 
-// Nos Painéis, LB e RB passam pelo início, pelas listas da biblioteca e pelos programas, nessa ordem.
+// Nos Painéis e na Estante, LB e RB passam pelo início, pelas listas da biblioteca e pelos programas, nessa ordem.
 static void turn_panels(int by)
 {
 	static const int order[] = { -1, 4, 3, 2, ON_DISK, ON_STICK, 1 };
@@ -1599,9 +1600,10 @@ static void turn_panels(int by)
 
 static void input_library(uint16_t pressed, int dx, int dy)
 {
-	const int columns = STYLE == STYLE_PANELS && tab == 1 ? MAX_ITEMS : grids[theme].columns;
+	const bool in_line = STYLE == STYLE_PANELS || STYLE == STYLE_SHELF;
+	const int columns = in_line && tab == 1 ? MAX_ITEMS : grids[theme].columns;
 	const int side = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
-	if (side && STYLE == STYLE_PANELS) {
+	if (side && in_line) {
 		turn_panels(side);
 		return;
 	}
@@ -1717,7 +1719,7 @@ static void input_blocks(uint16_t pressed, int dx, int dy)
 	}
 }
 
-// ---- estilo Painéis ----
+// ---- estilos Painéis e Estante ----
 
 static void input_panels(uint16_t pressed, int dx, int dy)
 {
@@ -1736,8 +1738,11 @@ static void input_panels(uint16_t pressed, int dx, int dy)
 		panel_list = 0;
 		relist(false);
 	}
-	if (dx && selected + dx >= 0 && selected + dx < shown_count)
-		selected += dx;
+	const bool wraps = STYLE == STYLE_SHELF && shelf_wraps();
+	if (dx && (wraps || (selected + dx >= 0 && selected + dx < shown_count))) {
+		selected = (selected + dx + shown_count) % shown_count;
+		slide = dx;
+	}
 	if (selected >= shown_count) {
 		if (pressed & INPUT_GAMEPAD_Y)
 			refresh_all();
@@ -1761,7 +1766,7 @@ static void input_home(uint16_t pressed, int dx, int dy)
 		input_blocks(pressed, dx, dy);
 		return;
 	}
-	if (STYLE == STYLE_PANELS) {
+	if (STYLE == STYLE_PANELS || STYLE == STYLE_SHELF) {
 		input_panels(pressed, dx, dy);
 		return;
 	}

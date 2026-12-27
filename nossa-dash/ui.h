@@ -26,6 +26,7 @@ typedef enum {
 	UI_RANK,         // 200, só números
 	UI_RANK_LINE,    // o contorno de UI_RANK
 	UI_BIG,          // 66 forte e apertada: nomes do estilo Painéis
+	UI_WIDE,         // 96, letras largas (Archivo) dos títulos da Estante, só maiúsculas; y é o topo das letras
 } UiFont;
 
 bool ui_init(void);

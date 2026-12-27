@@ -1,6 +1,6 @@
 // Aparência: cores dos estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
 
-enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, STYLE_CATALOG, STYLE_BLOCKS, STYLE_PANELS, THEMES };
+enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, STYLE_CATALOG, STYLE_BLOCKS, STYLE_PANELS, STYLE_SHELF, THEMES };
 
 typedef struct {
 	const char *name;
@@ -16,6 +16,7 @@ static const Theme themes[THEMES] = {
 	{ "Catálogo", 0xFF0E141B, 0xFFFFFFFF, 0xFFB8BCBF, 0xFF23262E, 0x14FFFFFF, 0xFF1A9FFF, 0xFF171D25 },
 	{ "Xbox 360", 0xFF1C2124, 0xFFFFFFFF, 0xFFC3C9CC, 0xFF30383C, 0x1AFFFFFF, 0xFF1FA32A, 0xFF242A2E },
 	{ "Painéis", 0xFF101216, 0xFFFFFFFF, 0xFFC2C5CB, 0xFF22252B, 0x1AFFFFFF, 0xFF3D8BFF, 0xFF181B20 },
+	{ "Estante", 0xFF23292E, 0xFFFFFFFF, 0xFFC9CED2, 0xFF3A4248, 0x1FFFFFFF, 0xFFC3126F, 0xFF2D343A },
 };
 
 #define STYLE theme
@@ -782,17 +783,21 @@ static const Grid grids[THEMES] = {
 	{ 7, 0, 88, 183, 222, 183, 222, 0, 88, 670 },
 	{ .columns = 2 }, // corre para o lado, em duas fileiras
 	{ .columns = 8 },
+	{ .columns = 8 },
 };
 
 #include "catalog.inc"
 
-// de blocks.inc e panels.inc, que vêm depois da comunidade
+// de blocks.inc, panels.inc e shelf.inc, que vêm depois da comunidade
 static void home_blocks(void);
 static void library_blocks(void);
 static void details_blocks(int n);
 static void home_panels(void);
 static void library_panels(void);
 static void details_panels(int n, bool from_library);
+static void home_shelf(void);
+static void library_shelf(void);
+static void details_shelf(int n, bool from_library);
 
 static void draw_details(bool from_library)
 {
@@ -804,6 +809,8 @@ static void draw_details(bool from_library)
 		details_blocks(n);
 	else if (STYLE == STYLE_PANELS)
 		details_panels(n, from_library);
+	else if (STYLE == STYLE_SHELF)
+		details_shelf(n, from_library);
 	else
 		details_catalog(n, from_library);
 }
@@ -825,6 +832,8 @@ static void draw_home(void)
 		home_blocks();
 	else if (STYLE == STYLE_PANELS)
 		home_panels();
+	else if (STYLE == STYLE_SHELF)
+		home_shelf();
 	else
 		home_switch();
 }
@@ -884,6 +893,10 @@ static void draw_library(void)
 	}
 	if (STYLE == STYLE_PANELS) {
 		library_panels();
+		return;
+	}
+	if (STYLE == STYLE_SHELF) {
+		library_shelf();
 		return;
 	}
 	static float scroll;

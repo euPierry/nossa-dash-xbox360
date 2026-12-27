@@ -1,9 +1,9 @@
-# Gera atlas.h e arte/atlas.bin: fontes Inter 4.1 e Anton (OFL) e ícones Tabler 3.35 (MIT), um byte de opacidade por pixel.
-# uso: gen_atlas.py <pasta com os .ttf da Inter e a Anton-Regular.ttf> <tabler-icons.ttf> <tabler-icons.css>
+# Gera atlas.h e arte/atlas.bin: fontes Inter 4.1, Anton e Archivo (OFL) e ícones Tabler 3.35 (MIT), um byte de opacidade por pixel.
+# uso: gen_atlas.py <pasta com os .ttf da Inter e a Anton-Regular.ttf e a Archivo.ttf, variável em peso e largura> <tabler-icons.ttf> <tabler-icons.css>
 import re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 inter, tabler, css = sys.argv[1:4]
-W, H, S = 2048, 2048, 4
+W, H, S = 2048, 2432, 4
 atlas = Image.new('L', (W, H), 0)
 x = y = 1
 shelf = 0
@@ -21,20 +21,23 @@ def place(img):
     return pos
 
 chars = [chr(c) for c in range(32, 127)] + [chr(c) for c in range(160, 256)] + ['…', '—', '•']
-# nome, arquivo, tamanho, espaço extra entre letras, só números? (nas da Anton: 0 maiúsculas, 1 números, 2 contorno dos números)
+# nome, arquivo, tamanho, espaço extra entre letras, só números? (nas da Anton e da Archivo: 0 maiúsculas, 1 números, 2 contorno dos números)
 fonts = [('TINY', 'Inter-Medium', 14, .5, 0), ('SMALL', 'Inter-Medium', 15, 0, 0), ('SMALLB', 'Inter-SemiBold', 15, 0, 0),
          ('BODY', 'Inter-Medium', 18, 0, 0), ('BOLD', 'Inter-SemiBold', 18, 0, 0), ('NAME', 'Inter-Medium', 22, -.1, 0),
          ('HEAD', 'Inter-Bold', 25, -.4, 0), ('TITLE', 'InterDisplay-Bold', 34, 0, 0), ('LIGHT', 'InterDisplay-Light', 36, 0, 0),
          ('HUGE', 'InterDisplay-Light', 60, -.6, 0), ('CLOCK', 'InterDisplay-SemiBold', 64, -.8, 1),
          ('POSTER', 'Anton-Regular', 84, 0, 0), ('POSTERS', 'Anton-Regular', 40, 0, 0), ('RANK', 'Anton-Regular', 200, 0, 1),
-         ('RANKLINE', 'Anton-Regular', 200, 0, 2), ('BIG', 'InterDisplay-Bold', 66, -2, 0)]
+         ('RANKLINE', 'Anton-Regular', 200, 0, 2), ('BIG', 'InterDisplay-Bold', 66, -2, 0),
+         ('WIDE', 'Archivo', 96, -1.9, 0)]
 out = ['// gerado por gen_atlas.py', '#include <stdint.h>',
        'typedef struct { uint16_t x, y, w, h; int16_t ox, oy, advance; } Glyph; // advance em 1/64 de pixel',
        'typedef struct { uint16_t x, y, w, h; } Sprite;']
 tables = []
 for tag, name, size, track, digits in fonts:
     font = ImageFont.truetype('%s/%s.ttf' % (inter, name), size * S, layout_engine=ImageFont.Layout.BASIC)
-    poster = name.startswith('Anton')
+    if name == 'Archivo':
+        font.set_variation_by_axes([900 if a['name'] == b'Weight' else 112 for a in font.get_variation_axes()])
+    poster = name.startswith(('Anton', 'Archivo'))
     # nas letras de pôster o y é o topo das maiúsculas
     top = font.getbbox('H')[1] // S if poster else 0
     rows = []

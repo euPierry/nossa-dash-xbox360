@@ -5,6 +5,7 @@ A Nossa Dash é MIT (arquivo LICENSE). Ela usa:
 - xsdk (xenosworks), MIT, com partes de libxenon e Xenia (BSD)
 - fonte Inter, SIL Open Font License 1.1
 - fonte Anton (títulos do estilo Catálogo), SIL Open Font License 1.1
+- fonte Archivo (títulos do estilo Estante), SIL Open Font License 1.1
 - ícones Tabler, MIT
 - stb_image.h e stb_dxt.h, domínio público ou MIT (texto no fim de cada arquivo)
 - newlib, licenças permissivas próprias
@@ -17,6 +18,13 @@ A Nossa Dash é MIT (arquivo LICENSE). Ela usa:
 ==================== ANTON ====================
 
 Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+O texto da licença é o mesmo da fonte Inter, logo abaixo.
+
+==================== ARCHIVO ====================
+
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 O texto da licença é o mesmo da fonte Inter, logo abaixo.

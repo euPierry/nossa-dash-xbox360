@@ -1,0 +1,22 @@
+# Confere a lista de ports da loja: baixa cada arquivo do endereço oficial e compara com loja/ports.txt.
+name: loja
+
+on:
+  push:
+    paths: ['loja/**', 'tools/loja.py', '.github/workflows/loja.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Últimas versões publicadas
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/loja.py novidades

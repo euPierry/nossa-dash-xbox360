@@ -1,0 +1,23 @@
+[balatro]
+projeto = dougieprishpreed/balatro360
+
+[deusex]
+projeto = JuggyMcNutty/port-ex-machina
+
+[openarena]
+projeto = Mayo1970/ioQuake360
+
+[harissa]
+projeto = kernel64/Harissa64
+
+[anarch]
+projeto = Fhoughton/Anarch360
+
+[swanstation]
+projeto = xenosworks/swanstation-xenon
+
+[sweeper]
+projeto = XenonWojtan/360sweeper
+
+[harissads]
+projeto = kernel64/HarissaDS

@@ -1,23 +1,171 @@
+# Lista da loja de ports da Nossa Dash. A dash baixa este arquivo; tools/loja.py confere cada item.
+# Suba o número da lista a cada mudança: a dash só troca a que tem por uma de número maior.
+# Entram só projetos de código aberto ou de distribuição livre, baixados da página oficial. Jogos comerciais, não:
+# quando o port precisa dos arquivos do jogo, a pessoa copia os dela.
+#
+# tipo       port ou emulador
+# precisa    o que é da pessoa, completa a frase "Usa ..."; falta: o mesmo, mais curto, completa "Falta ..."
+# arquivo    como saber que já está no lugar: nomes separados por |; pasta\* aceita qualquer arquivo na pasta
+# pasta      onde instalar no HD; programa: o que abrir, dentro dela
+# gravar     nome do arquivo quando o endereço não é um zip; criar: pastas a mais, separadas por |
+# tamanho    do arquivo baixado; aberto: depois de instalado, em bytes; arte: suba quando trocar as imagens em artes/
+lista = 1
+
 [balatro]
+nome = Balatro
+tipo = port
+frase = O pôquer roguelike a 30 quadros por segundo, com os seus saves do PC.
+precisa = o seu Balatro.exe, da Steam
+falta = o Balatro.exe
+dica = Na Steam do PC, clique com o botão direito em Balatro, depois em Gerenciar e Explorar arquivos locais.
+arquivo = Balatro.exe|Balatro.love
 projeto = dougieprishpreed/balatro360
+autor = dougieprishpreed
+licenca = MIT
+versao = 1.0.4
+pasta = Games\Balatro360
+programa = default.xex
+endereco = https://github.com/dougieprishpreed/balatro360/releases/download/v1.0.4/Balatro360-Xbox360-1.0.4.0.zip
+tamanho = 2407350
+aberto = 5973606
+sha256 = 4da50e5a22e50f7e53ece2cb1696666e0e9c639c3b57c8580c4dc3c0eb21bd89
+arte = 1
 
 [deusex]
+nome = Deus Ex
+tipo = port
+frase = O clássico de 2000 inteiro, com motor novo e controle completo.
+precisa = o seu Deus Ex, da GOG ou da Steam
+falta = os arquivos do jogo
+dica = Copie as pastas do jogo para dentro de Game. O instalador da GOG também serve, com o nome setup_deus_ex_goty.exe.
+arquivo = Game\*
 projeto = JuggyMcNutty/port-ex-machina
+autor = JuggyMcNutty
+licenca = zlib
+versao = 26/12/2026
+pasta = Games\DXLauncher
+programa = DXLauncher.xex
+criar = Game
+endereco = https://github.com/JuggyMcNutty/port-ex-machina/releases/download/2026.12.26-153541e0/DX-xbox360.zip
+tamanho = 13693793
+aberto = 48894290
+sha256 = ab41e4ca619a6167f75f53a5a3343438490ad2107aaa1c15dfa9dd0f801f4dad
+arte = 1
 
 [openarena]
+nome = Open Arena
+tipo = port
+frase = Tiro de arena com bots, rede local e servidores na internet.
+precisa = os arquivos grátis do Open Arena
+falta = os arquivos do Open Arena
+dica = O jogo é grátis: baixe em openarena.ws e copie os arquivos .pk3 da pasta baseoa.
+arquivo = baseoa\*
 projeto = Mayo1970/ioQuake360
+autor = Mayo1970
+licenca = GPL 2.0
+versao = 1.0
+pasta = Games\OpenArena
+programa = default.xex
+gravar = default.xex
+criar = baseoa
+endereco = https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360_oa.xex
+tamanho = 5763072
+aberto = 5763072
+sha256 = 7b49e805d8f3b720d800cb60c6187331bcb6dba47c21871f4c3be8b7ef63f044
+arte = 1
 
-[harissa]
+[harissa64]
+nome = Harissa64
+tipo = emulador
+frase = Nintendo 64 com até quatro controles e menus em português.
+precisa = os seus jogos de Nintendo 64
+falta = os seus jogos de N64
+dica = Use as cópias dos seus próprios cartuchos.
+arquivo = roms\*
 projeto = kernel64/Harissa64
+autor = kernel64
+licenca = GPL 2.0
+versao = 2.2.2
+pasta = Games\Harissa64
+programa = default.xex
+criar = roms
+endereco = https://github.com/kernel64/Harissa64/releases/download/v2.2.2/Harissa64-2.2.2.zip
+tamanho = 40064417
+aberto = 41297502
+sha256 = acc1108af8f73835f4b0712c7574b20b47582246b1bb657f3eceed5ae6f869ef
+arte = 1
 
 [anarch]
+nome = Anarch
+tipo = port
+frase = Tiro em primeira pessoa contra robôs, no estilo dos anos 90.
 projeto = Fhoughton/Anarch360
+autor = Fhoughton
+licenca = CC0, domínio público
+versao = 1.0.0
+pasta = Games\Anarch360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/Fhoughton/Anarch360/releases/download/v1.0.0/anarch360.xex
+tamanho = 3252224
+aberto = 3252224
+sha256 = 0652e4aaac97cbecf57ae8bbb1b87d812a80fd0595396d655b73f5c8fc01e23e
+arte = 1
 
 [swanstation]
+nome = SwanStation
+tipo = emulador
+frase = PlayStation 1 com os seus próprios discos.
+precisa = os seus discos de PlayStation 1
+falta = os seus discos de PS1
+dica = Use as cópias dos seus próprios discos. A BIOS é opcional e fica ao lado do emulador.
+arquivo = games\*
 projeto = xenosworks/swanstation-xenon
+autor = xenosworks
+licenca = GPL 3.0
+versao = 0.1.2
+pasta = Games\SwanStation
+programa = swanstation.xex
+criar = games
+endereco = https://github.com/xenosworks/swanstation-xenon/releases/download/xenon-0.1.2.0/swanstation-0.1.2.0.zip
+tamanho = 2202752
+aberto = 5032381
+sha256 = 9eae76effddb10a1c1b4c7e5f852b64018842b01eea7c00a3c31c993a51a0d25
+arte = 1
 
-[sweeper]
+[360sweeper]
+nome = 360Sweeper
+tipo = port
+frase = Campo minado com estatísticas, tutorial e controles à sua escolha.
 projeto = XenonWojtan/360sweeper
+autor = XenonWojtan
+licenca = MIT
+versao = 1.0.1
+pasta = Content\0000000000000000\65656565
+programa = 00080000\360sweeper
+endereco = https://github.com/XenonWojtan/360sweeper/releases/download/v1_0_1/360sweeperv1.0.1.zip
+tamanho = 4269370
+aberto = 4471955
+sha256 = 264dff423b5f33104db7909a54fe168f4d5de7d845d1705ee70bf2f50580c61c
+arte = 1
 
 [harissads]
+nome = HarissaDS
+tipo = emulador
+frase = Nintendo DS, com as duas telas na TV.
+precisa = os seus jogos de Nintendo DS
+falta = os seus jogos de DS
+dica = Use as cópias dos seus próprios jogos. Com a BIOS do seu DS na pasta bios, mais jogos abrem.
+arquivo = roms\*
 projeto = kernel64/HarissaDS
+autor = kernel64
+licenca = GPL 2.0
+versao = 0.2.0
+pasta = Games\HarissaDS
+programa = default.xex
+criar = roms
+endereco = https://github.com/kernel64/HarissaDS/releases/download/v0.2.0/HarissaDS-0.2.0.zip
+tamanho = 32577318
+aberto = 32604481
+sha256 = 27b1cc6ec1d4205ffc50438607db6f8dc9c2badfbf74a21b5f54810b168460e2
+arte = 1

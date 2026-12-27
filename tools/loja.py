@@ -17,6 +17,8 @@ def ler(caminho=LISTA):
             continue
         if linha[0] == '[' and linha[-1] == ']':
             itens.append({'id': linha[1:-1]})
+        elif not itens and linha.startswith('lista ='):
+            int(linha.split('=')[1])
         elif '=' in linha and itens:
             nome, valor = linha.split('=', 1)
             itens[-1][nome.strip()] = valor.strip()
@@ -68,9 +70,81 @@ def novidades(itens):
                     print('    não abri:', e)
 
 
+PRECISOS = 'nome tipo frase projeto autor licenca versao pasta programa endereco tamanho aberto sha256 arte'.split()
+CONHECIDOS = PRECISOS + 'id precisa falta dica arquivo criar gravar'.split()
+CABE = {'id': 15, 'nome': 31, 'frase': 127, 'precisa': 63, 'falta': 47, 'dica': 159, 'arquivo': 95, 'autor': 31, 'licenca': 31,
+        'versao': 23, 'pasta': 95, 'programa': 63, 'criar': 63, 'gravar': 42, 'endereco': 255}
+
+
+def nome_bom(nome):
+    """As mesmas regras de good_name em package.c."""
+    return 0 < len(nome.encode()) < 200 and all(0 < len(p.encode()) <= 42 and p[-1] not in '. ' and not re.search(r'[/:*?"<>|\x00-\x1f]', p)
+                                       for p in nome.split('\\'))
+
+
+def problemas(i, dados):
+    erros = ['falta ' + c for c in PRECISOS if not i.get(c)] + ['não conheço ' + c for c in i if c not in CONHECIDOS]
+    erros += ['%s passa de %d letras' % (c, n) for c, n in CABE.items() if len(i.get(c, '').encode()) > n]
+    if erros:
+        return erros
+    if i['tipo'] not in ('port', 'emulador'):
+        erros.append('tipo desconhecido')
+    if bool(i.get('precisa')) != bool(i.get('arquivo')) or bool(i.get('precisa')) != bool(i.get('falta')) or bool(i.get('precisa')) != bool(i.get('dica')):
+        erros.append('precisa, falta, dica e arquivo andam juntos')
+    if not re.fullmatch(r'(Games|Apps|Content\\0{16})\\[^\\]+', i['pasta']) or not nome_bom(i['pasta']):
+        erros.append('pasta fora do lugar')
+    if not i['endereco'].startswith('https://github.com/%s/releases/download/' % i['projeto']):
+        erros.append('o endereço não é da página oficial do projeto')
+    if len(dados) != int(i['tamanho']):
+        erros.append('tamanho = %d' % len(dados))
+    if hashlib.sha256(dados).hexdigest() != i['sha256']:
+        erros.append('sha256 = %s' % hashlib.sha256(dados).hexdigest())
+    if i['endereco'].lower().endswith('.zip'):
+        with zipfile.ZipFile(io.BytesIO(dados)) as z:
+            lista = [(e.filename.replace('/', '\\'), e) for e in z.infolist()]
+            for nome, e in lista:
+                if not nome_bom(nome.rstrip('\\')) or e.flag_bits & 1 or e.compress_type not in (0, 8):
+                    erros.append('a dash não abre %s' % nome)
+            if z.testzip():
+                erros.append('zip com defeito')
+        raizes = {n.split('\\')[0] for n, _ in lista}
+        if len(raizes) == 1 and all('\\' in n for n, _ in lista):
+            lista = [(n.split('\\', 1)[1], e) for n, e in lista]
+        nomes, aberto = [n for n, _ in lista if n], sum(e.file_size for _, e in lista)
+    else:
+        nomes, aberto = [i.get('gravar', '')], len(dados)
+    if aberto != int(i['aberto']):
+        erros.append('aberto = %d' % aberto)
+    if i['programa'].lower() not in [n.lower() for n in nomes]:
+        erros.append('não achei o programa entre %s' % nomes[:8])
+    if any(len(('hdd:\\%s\\%s' % (i['pasta'], n)).encode()) > 250 for n in nomes):
+        erros.append('caminho longo demais')
+    for fim in ('', '_capa'):
+        arte = os.path.join(os.path.dirname(LISTA), 'artes', i['id'] + fim + '.jpg')
+        if not os.path.exists(arte) or os.path.getsize(arte) > 400 * 1024:
+            erros.append('arte ausente ou com mais de 400 KB: ' + os.path.basename(arte))
+    return erros
+
+
+def conferir(itens):
+    ruins = 0
+    if len({i['id'] for i in itens}) != len(itens) or len({i.get('pasta', '').lower() for i in itens}) != len(itens):
+        sys.exit('id ou pasta repetidos')
+    for i in itens:
+        try:
+            erros = problemas(i, baixar(i['endereco']))
+        except Exception as e:
+            erros = ['%s: %s' % (type(e).__name__, e)]
+        print('%-12s %s' % (i['id'], 'certo' if not erros else 'ERRO\n    ' + '\n    '.join(erros)))
+        ruins += bool(erros)
+    sys.exit(1 if ruins else 0)
+
+
 if __name__ == '__main__':
     modo = sys.argv[1] if len(sys.argv) > 1 else ''
-    if modo == 'novidades':
+    if modo == 'conferir':
+        conferir(ler())
+    elif modo == 'novidades':
         novidades(ler())
     else:
         sys.exit(__doc__)

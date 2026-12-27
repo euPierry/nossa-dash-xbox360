@@ -21,4 +21,10 @@ const char *update_program(void); // o arquivo desta dash, para abrir de novo qu
 // Devolve quantos bytes vieram, ou -1.
 int update_get(const char *address, uint8_t *to, size_t room);
 
+// O mesmo para um arquivo grande, em pedaços: put recebe cada um e devolve false para parar. O arquivo tem de ter
+// exatamente size bytes; *stop interrompe. Devolve quantos vieram ou um número negativo, que update_why explica.
+typedef bool (*UpdateSink)(void *context, const uint8_t *from, size_t size);
+int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop);
+const char *update_why(int result);
+
 #endif

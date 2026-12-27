@@ -11,7 +11,7 @@ A novidade é a Comunidade: servidores, salas e chat direto no Xbox. Fica no men
 - **Party:** uma sala fechada com senha, que não aparece na lista. Você convida e a pessoa entra com Y.
 - **Mensagem privada, amigos e bloqueio:** aperte para a direita no Chat, escolha a pessoa e aperte A.
 - **[pendente]** O botão B sai da Comunidade mesmo depois de usar o teclado ou o menu de alguém.
-- **[pendente]** Se a internet cair por pouco tempo, o chat volta sozinho às salas e à party, que continua com senha.
+- **[pendente]** Se a internet cair por até uns 10 minutos, o chat volta sozinho às salas e à party, que continua com senha.
 - **[pendente]** A lista de amigos funciona com mais de 30 pessoas.
 
 **Bom saber:**

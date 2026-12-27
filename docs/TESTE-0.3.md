@@ -51,16 +51,15 @@ Só faça depois que os pull requests [#1](https://github.com/euPierry/nossa-das
 [#4](https://github.com/euPierry/nossa-dash-xbox360/pull/4) (reconexão e fila de envio) entrarem na branch `comunidade`.
 Sem eles, estes passos falham.
 
-Nos passos 20 e 21, o chat pode levar 4 minutos para perceber que a rede caiu. **Ponha o cabo de volta assim que aparecer
-"Chat fora do ar"**: depois disso a dash só tenta mais duas vezes, em cerca de 30 segundos, e desiste. Se ela desistir,
-aperte A para entrar de novo; nesse caso a party se perde, e o passo precisa ser repetido.
+Nos passos 20 e 21, deixe a rede fora por uns 5 minutos. O chat pode levar até 4 minutos para mostrar "Chat fora do ar".
+A partir daí ele tenta voltar a cada 15 segundos, por 10 minutos; depois disso desiste e a party se perde.
 
 | # | Correção | Faça | Deve acontecer |
 |---|---|---|---|
 | 18 | Botão B **[pendente]** | No Chat, abra e feche o teclado, depois aperte B | Sai da Comunidade para a tela anterior |
 | 19 | Botão B **[pendente]** | Abra o menu de alguém, Cancelar, depois B até sair | Igual ao passo 18 |
-| 20 | Volta à party **[pendente]** | A e B numa party. A tira o cabo de rede, espera "Chat fora do ar" e põe de volta | A volta sozinho ao Geral e à party, sem convite novo, e os dois conversam nela |
-| 21 | Senha da party **[pendente]** | A e B numa party. Os dois tiram o cabo juntos e põem de volta quando aparecer "Chat fora do ar". Depois façam a conferência abaixo | Os dois voltam à party, e ela continua pedindo senha |
+| 20 | Volta à party **[pendente]** | A e B numa party. A tira o cabo de rede, espera uns 5 minutos e põe de volta | Em até um minuto, A volta sozinho ao Geral e à party, sem convite novo, e os dois conversam nela |
+| 21 | Senha da party **[pendente]** | A e B numa party. Os dois tiram o cabo juntos, esperam uns 5 minutos e põem de volta. Depois façam a conferência abaixo | Os dois voltam à party, e ela continua pedindo senha |
 | 22 | Muitos amigos **[pendente]** | Guarde uma cópia do `NossaDash\amigos.txt`. Com a dash fechada, ponha 40 nomes nele, um por linha, com B por último. Entre no chat | Em poucos segundos, B aparece Online na aba Amigos e a aba Salas mostra a lista. No fim, volte o arquivo antigo |
 
 **Conferir a senha no passo 21:** precisa de um PC com um programa de IRC que mostre as mensagens cruas, como o HexChat

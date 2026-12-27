@@ -47,14 +47,28 @@ Se algo falhar, anote o número do passo, o que apareceu na tela e tire uma foto
 
 ## 4. Correções pendentes
 
-Só faça depois que as duas correções entrarem na branch `comunidade`. Sem elas, estes passos falham.
+Só faça depois que os pull requests [#1](https://github.com/euPierry/nossa-dash-xbox360/pull/1) (botão B) e
+[#4](https://github.com/euPierry/nossa-dash-xbox360/pull/4) (reconexão e fila de envio) entrarem na branch `comunidade`.
+Sem eles, estes passos falham.
+
+Nos passos 20 e 21, o chat pode levar 4 minutos para perceber que a rede caiu. **Ponha o cabo de volta assim que aparecer
+"Chat fora do ar"**: depois disso a dash só tenta mais duas vezes, em cerca de 30 segundos, e desiste. Se ela desistir,
+aperte A para entrar de novo; nesse caso a party se perde, e o passo precisa ser repetido.
 
 | # | Correção | Faça | Deve acontecer |
 |---|---|---|---|
 | 18 | Botão B **[pendente]** | No Chat, abra e feche o teclado, depois aperte B | Sai da Comunidade para a tela anterior |
 | 19 | Botão B **[pendente]** | Abra o menu de alguém, Cancelar, depois B até sair | Igual ao passo 18 |
-| 20 | Reconexão **[pendente]** | Com uma sala aberta além do Geral, tire o cabo de rede. Espere o chat aparecer fora do ar (pode levar 4 minutos), espere mais 2 minutos e ponha o cabo | O chat volta sozinho, com o Geral e a sala abertos |
-| 21 | Fila de envio **[pendente]** | Com a dash fechada, ponha 40 nomes em `NossaDash\amigos.txt`, um por linha, com B por último. Entre no chat e espere 1 minuto | B aparece Online e a aba Salas mostra a lista |
+| 20 | Volta à party **[pendente]** | A e B numa party. A tira o cabo de rede, espera "Chat fora do ar" e põe de volta | A volta sozinho ao Geral e à party, sem convite novo, e os dois conversam nela |
+| 21 | Senha da party **[pendente]** | A e B numa party. Os dois tiram o cabo juntos e põem de volta quando aparecer "Chat fora do ar". Depois façam a conferência abaixo | Os dois voltam à party, e ela continua pedindo senha |
+| 22 | Muitos amigos **[pendente]** | Guarde uma cópia do `NossaDash\amigos.txt`. Com a dash fechada, ponha 40 nomes nele, um por linha, com B por último. Entre no chat | Em poucos segundos, B aparece Online na aba Amigos e a aba Salas mostra a lista. No fim, volte o arquivo antigo |
+
+**Conferir a senha no passo 21:** precisa de um PC com um programa de IRC que mostre as mensagens cruas, como o HexChat
+(Window > Raw Log), conectado a `irc.libera.chat` e no canal `#nossadash`.
+
+1. Antes da queda, A convida o apelido do PC para a party. No Raw Log aparece `NDPARTY #nossadash-party-... senha`. Anote o
+   nome da sala e não entre nela.
+2. Depois que A e B voltarem, digite no PC `/join` e o nome da sala, sem a senha. O servidor deve recusar.
 
 ## 5. O que faltou testar na 0.2
 
@@ -62,24 +76,24 @@ Basta um console.
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 22 | Ligue dois pendrives, cada um com um jogo diferente em `Games` | Em uns 10 segundos os dois jogos estão na Biblioteca. Configurações > Armazenamento mostra os dois pendrives |
-| 23 | Abra um jogo de cada pendrive | Os dois abrem |
-| 24 | Marque como favorito um jogo de pendrive, desligue, troque os pendrives de porta e ligue | O jogo continua favorito e abre |
-| 25 | Tire um pendrive com a dash aberta | Só os jogos dele somem, sem travar |
-| 26 | Com dois perfis no console: ligue Inicialização > Abrir ao ligar e Perfis > Perguntar ao ligar. Desligue e ligue o Xbox | Aparece "Quem está jogando?" |
-| 27 | Escolha o perfil que não estava em uso | Entra nele: em Configurações > Perfis aparece o nome certo |
-| 28 | Abra um jogo e volte para a dash | A pergunta **não** aparece de novo |
+| 23 | Ligue dois pendrives, cada um com um jogo diferente em `Games` | Em uns 10 segundos os dois jogos estão na Biblioteca. Configurações > Armazenamento mostra os dois pendrives |
+| 24 | Abra um jogo de cada pendrive | Os dois abrem |
+| 25 | Marque como favorito um jogo de pendrive, desligue, troque os pendrives de porta e ligue | O jogo continua favorito e abre |
+| 26 | Tire um pendrive com a dash aberta | Só os jogos dele somem, sem travar |
+| 27 | Com dois perfis no console: ligue Inicialização > Abrir ao ligar e Perfis > Perguntar ao ligar. Desligue e ligue o Xbox | Aparece "Quem está jogando?" |
+| 28 | Escolha o perfil que não estava em uso | Entra nele: em Configurações > Perfis aparece o nome certo |
+| 29 | Abra um jogo e volte para a dash | A pergunta **não** aparece de novo |
 
 ## 6. Fechar
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 29 | Conectado ao chat, abra um jogo | O jogo abre sem travar, e a outra pessoa vê você sair da sala |
-| 30 | Volte à dash e abra a Comunidade | Conecta sozinho |
+| 30 | Conectado ao chat, abra um jogo | O jogo abre sem travar, e a outra pessoa vê você sair da sala |
+| 31 | Volte à dash e abra a Comunidade | Conecta sozinho |
 
 ## Depois do merge e da publicação
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 31 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
-| 32 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |
+| 32 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
+| 33 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |

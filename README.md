@@ -29,13 +29,17 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 
 ## Instalar
 
-Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
+### 👉 [Tutorial passo a passo, com desenhos](docs/TUTORIAL.md)
+
+Nunca instalou nada no Xbox? Comece por ele: vai do download até a dash aberta e ensina o que fazer se der problema.
+
+**Resumo para quem já conhece.** Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
 
 1. Baixe o **NossaDash.zip** em [Releases](https://github.com/euPierry/nossa-dash-xbox360/releases/latest).
 2. Copie a pasta `NossaDash` para a raiz do HD do Xbox.
 3. Abra `Hdd1:\NossaDash\dash.xex` pelo gerenciador que você já usa.
 
-O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
+Os detalhes de FTP e plugins estão em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 

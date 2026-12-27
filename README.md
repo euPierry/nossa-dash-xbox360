@@ -25,9 +25,9 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
-- Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
+- Controles Bluetooth, se você tiver o plugin AnyLink 360 (até a 5.3) e um adaptador USB
 - Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
-  mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
+  mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
 
 ## Instalar
@@ -65,11 +65,13 @@ A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e a seguinte 
 Precisa do toolchain do xsdk (GCC 15 ou mais novo para o PowerPC do Xbox 360, por causa do `#embed`) e CMake 3.25 ou
 mais novo.
 
-A atualização pela internet usa o [mbedtls-xenon](https://github.com/xenosworks/mbedtls-xenon). Baixe ao lado da pasta
-`nossa-dash` (ou aponte outro lugar com `-DMBEDTLS_XENON=<caminho>`):
+A atualização pela internet usa o [mbedtls-xenon](https://github.com/xenosworks/mbedtls-xenon), e a voz pelo controle de PS5,
+o [Opus](https://github.com/xiph/opus) (licença BSD). Baixe os dois ao lado da pasta `nossa-dash` (ou aponte outro lugar com
+`-DMBEDTLS_XENON=<caminho>` e `-DOPUS_ROOT=<caminho>`):
 
 ```bash
 git clone --recurse-submodules https://github.com/xenosworks/mbedtls-xenon
+git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus
 cd nossa-dash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<caminho-do-xsdk>/cmake/xsdk.cmake
 cmake --build build
@@ -94,6 +96,7 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
+| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone, o fone do controle e a TV |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
@@ -109,6 +112,8 @@ A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 |---|---|---|
 | `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
 | `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
+| `voz-ps5.xex` | Microfone e fone do controle de PS5 **por cabo USB** na voz da Comunidade. Ainda não testado num console: não está no zip nem no `plugins.txt`. Licença GPL-3.0 ([plugins/voz-ps5](plugins/voz-ps5)) | Não |
+| `voz-bt.xex` | O mesmo, com o controle de PS5 **por Bluetooth**; precisa do AnyLink 360. Também não testado, fora do zip e do `plugins.txt`. Licença GPL-3.0 ([plugins/voz-bt](plugins/voz-bt)) | Não |
 
 Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
 no começo da linha. Para usar outro, acrescente o caminho dele.
@@ -134,6 +139,8 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.
+- Na voz os consoles se ligam direto: quem está na sala pode ver o endereço de internet de quem entra na voz. O som vai
+  cifrado e nada liga até você entrar. Um aviso fica na tela enquanto a voz está ligada.
 
 ## Aviso legal
 

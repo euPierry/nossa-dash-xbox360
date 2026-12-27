@@ -84,6 +84,9 @@ jobs:
       - name: mbedtls-xenon
         run: git clone --depth 1 --recurse-submodules https://github.com/xenosworks/mbedtls-xenon repo/mbedtls-xenon
 
+      - name: opus
+        run: git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus repo/opus
+
       - name: Dash
         run: |
           cd repo/nossa-dash

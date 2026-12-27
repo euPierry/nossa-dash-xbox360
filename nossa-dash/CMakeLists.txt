@@ -5,10 +5,16 @@ set(MBEDTLS_XENON ${CMAKE_CURRENT_SOURCE_DIR}/../mbedtls-xenon CACHE PATH "Pasta
 set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
 set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(${MBEDTLS_XENON} mbedtls EXCLUDE_FROM_ALL)
-add_executable(dash main.c ftp.c system.c ui.c covers.c transfer.c pipe.c update.c work.c tls.c chat.c community.c voice.c headset.c sound.c)
+# https://github.com/xiph/opus v1.5.2: o som do controle de PS5 por Bluetooth
+set(OPUS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../opus CACHE PATH "Pasta do opus")
+set(OPUS_DISABLE_INTRINSICS ON CACHE BOOL "" FORCE)
+set(OPUS_STACK_PROTECTOR OFF CACHE BOOL "" FORCE)
+set(OPUS_FORTIFY_SOURCE OFF CACHE BOOL "" FORCE)
+add_subdirectory(${OPUS_ROOT} opus EXCLUDE_FROM_ALL)
+add_executable(dash main.c ftp.c system.c ui.c covers.c transfer.c pipe.c update.c work.c tls.c chat.c community.c voice.c headset.c pad_voice.c pad_codec.c sound.c)
 set_target_properties(dash PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_options(dash PRIVATE -Wall -Wextra)
-target_link_libraries(dash PRIVATE mbedtls)
+target_link_libraries(dash PRIVATE mbedtls opus)
 xsdk_add_shaders(dash ui.vert ui.frag)
 xsdk_add_xex(dash)
 

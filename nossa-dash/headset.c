@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "../plugins/voz-ps5/canal.h"
+#include "pad_voice.h"
 #include "xsdk/audio.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -234,9 +235,12 @@ static void look(void)
 			}
 		ear_on = anylink;
 		canal_on = false; // o headset de verdade vale mais
+		pad_voice_close();
 		return;
 	}
 	look_canal();
+	if (!canal_on)
+		pad_voice_look();
 }
 
 void headset_open(void) { looked_ms = -LOOK_MS; }
@@ -244,8 +248,9 @@ void headset_close(void)
 {
 	drop();
 	canal_on = false; // sem os pedidos, o plugin solta o controle em um segundo
+	pad_voice_close();
 }
-bool headset_present(void) { return voice != NULL || canal_on; }
+bool headset_present(void) { return voice != NULL || canal_on || pad_voice_on(); }
 
 // Lê um pacote. Devolve se havia um; *ready diz se completou um quadro.
 static bool read_packet(int16_t pcm[SOUND_FRAME], bool *ready)
@@ -309,7 +314,7 @@ bool headset_read(int16_t pcm[SOUND_FRAME])
 	bool ready = false;
 	while (!ready && read_packet(pcm, &ready))
 		;
-	return ready || (!voice && read_canal(pcm));
+	return ready || (!voice && (read_canal(pcm) || (!canal_on && pad_voice_read(pcm))));
 }
 
 // ---- som na TV, ou no fone do controle ----
@@ -330,7 +335,7 @@ static bool to_ear(const int16_t *pcm, int n)
 		return true;
 	}
 	if (!ear_on)
-		return false;
+		return pad_voice_play(pcm, n);
 	uint32_t to = ear_to;
 	for (int i = 0; i + 1 < n && to - ear_from < EAR_RING; i += 2)
 		ear_ring[to++ % EAR_RING] = (int16_t)((pcm[i] + pcm[i + 1]) / 2);
@@ -381,7 +386,7 @@ bool speaker_open(void (*fill)(int16_t *, int))
 	speaking = true;
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
-	pthread_attr_setstacksize(&attr, 64 * 1024);
+	pthread_attr_setstacksize(&attr, 256 * 1024); // o Opus usa a pilha
 	speaking = pthread_create(&speaker, &attr, feed, NULL) == 0;
 	pthread_attr_destroy(&attr);
 	if (!speaking)

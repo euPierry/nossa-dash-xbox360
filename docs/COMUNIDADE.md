@@ -79,6 +79,20 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
   - Teste em duas etapas. Sem `NossaDash\voz-ps5-ligar.txt` ele só copia o trecho do kernel que cuida do USB para `voz-ps5-usb.bin` e
     sai, para conferir a dúvida acima antes. Com o arquivo, atende o controle e anota tudo em `voz-ps5.log`.
   - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar. Nada é gravado na flash.
+- **Controle de PS5 por Bluetooth** (`plugins/voz-bt`, **não testado num console**). Plugin nosso, GPL-3.0. O AnyLink continua
+  dono do adaptador e dos botões; o nosso troca, na memória dele, o endereço da chamada `UsbdQueueAsyncTransfer` do kernel por
+  uma função que olha o que passa. Nada muda nos arquivos do AnyLink, e reiniciar desfaz.
+  - Acha o controle pelo primeiro relatório 0x31 que o AnyLink manda a ele. Para provocar um, a dash pede uma vibração de força
+    zero por segundo até achar. Um controle por vez.
+  - Os pacotes do microfone são tirados do caminho antes de o AnyLink os ler como botões. O som vai no relatório 0x36, em dois
+    pedaços de até 304 bytes, e no máximo dois ou três pacotes nossos ficam com o adaptador. As confirmações dos nossos pacotes
+    saem da conta que o AnyLink recebe.
+  - Quem abre e fecha o Opus é a dash (`pad_codec.c`, libopus 1.5.2): plugin não pode usar ponto flutuante. O controle gasta um
+    quadro de 10 ms a cada 10,67 ms, então o som vai a 45 mil amostras por segundo.
+  - Com fone na entrada de 3,5 mm, sai nele; sem fone, no alto-falante do controle. Fechada a voz, desliga em um segundo.
+  - O AnyLink 3.1.4 do console de teste é fechado; o desenho segue o código da 3.0 e da 4.0. O plugin só entra se achar as três
+    chamadas do kernel lado a lado na memória dele, e anota em `voz-bt.log`.
+  - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar.
 
 ## Andamento
 

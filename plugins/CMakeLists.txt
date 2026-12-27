@@ -13,3 +13,7 @@ xsdk_add_plugin(menu-xbox BASE 0x914D0000)
 # 0x91D00000 a 0x91E18000 é do AnyLink 5.x, e 0x91F00000 é do DashLaunch
 add_library(voz-ps5 OBJECT voz-ps5/voz-ps5.c)
 xsdk_add_plugin(voz-ps5 BASE 0x91E80000)
+
+# GPL-3.0 (plugins/voz-bt/LICENSE)
+add_library(voz-bt OBJECT voz-bt/voz-bt.c)
+xsdk_add_plugin(voz-bt BASE 0x91EA0000)

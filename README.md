@@ -65,11 +65,13 @@ A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e a seguinte 
 Precisa do toolchain do xsdk (GCC 15 ou mais novo para o PowerPC do Xbox 360, por causa do `#embed`) e CMake 3.25 ou
 mais novo.
 
-A atualização pela internet usa o [mbedtls-xenon](https://github.com/xenosworks/mbedtls-xenon). Baixe ao lado da pasta
-`nossa-dash` (ou aponte outro lugar com `-DMBEDTLS_XENON=<caminho>`):
+A atualização pela internet usa o [mbedtls-xenon](https://github.com/xenosworks/mbedtls-xenon), e a voz pelo controle de PS5,
+o [Opus](https://github.com/xiph/opus) (licença BSD). Baixe os dois ao lado da pasta `nossa-dash` (ou aponte outro lugar com
+`-DMBEDTLS_XENON=<caminho>` e `-DOPUS_ROOT=<caminho>`):
 
 ```bash
 git clone --recurse-submodules https://github.com/xenosworks/mbedtls-xenon
+git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus
 cd nossa-dash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<caminho-do-xsdk>/cmake/xsdk.cmake
 cmake --build build
@@ -111,6 +113,7 @@ A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 | `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
 | `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
 | `voz-ps5.xex` | Microfone e fone do controle de PS5 **por cabo USB** na voz da Comunidade. Ainda não testado num console: não está no zip nem no `plugins.txt`. Licença GPL-3.0 ([plugins/voz-ps5](plugins/voz-ps5)) | Não |
+| `voz-bt.xex` | O mesmo, com o controle de PS5 **por Bluetooth**; precisa do AnyLink 360. Também não testado, fora do zip e do `plugins.txt`. Licença GPL-3.0 ([plugins/voz-bt](plugins/voz-bt)) | Não |
 
 Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
 no começo da linha. Para usar outro, acrescente o caminho dele.

@@ -342,22 +342,30 @@ float ui_width(UiFont font, const char *s)
 	return w / 64.0f;
 }
 
-float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
+float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s)
 {
-	const bool cut = max > 0 && ui_width(font, s) > max;
-	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f : 0;
+	const bool cut = max > 0 && ui_width(font, s) * size > max;
+	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f * size : 0;
 	float pen = 0;
 	while (*s) {
 		const Glyph *g = glyph(font, next(&s));
-		const float advance = g->advance / 64.0f;
+		const float advance = g->advance / 64.0f * size;
 		const bool stop = cut && pen + advance > limit;
 		if (stop)
 			g = glyph(font, 0x2026);
-		if (g->w)
+		// no tamanho original cada letra cai num pixel inteiro e fica nítida
+		if (g->w && size == 1)
 			sprite((float)(int)(x + pen + 0.5f) + g->ox, (float)(int)(y + 0.5f) + g->oy, g->w, g->h, g->x, g->y, g->w, g->h, argb);
-		pen += stop ? g->advance / 64.0f : advance;
+		else if (g->w)
+			sprite(x + pen + g->ox * size, y + g->oy * size, g->w * size, g->h * size, g->x, g->y, g->w, g->h, argb);
+		pen += stop ? g->advance / 64.0f * size : advance;
 		if (stop)
 			break;
 	}
 	return pen;
+}
+
+float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
+{
+	return ui_text_sized(x, y, font, 1, argb, max, s);
 }

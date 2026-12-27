@@ -20,6 +20,11 @@ typedef enum {
 	UI_LIGHT,  // 36 fina
 	UI_HUGE,   // 60 fina
 	UI_CLOCK,  // 64, só números
+	// letras de pôster (Anton), só maiúsculas: aqui o y é o topo das letras
+	UI_POSTER,       // 84
+	UI_POSTER_SMALL, // 40
+	UI_RANK,         // 200, só números
+	UI_RANK_LINE,    // o contorno de UI_RANK
 } UiFont;
 
 bool ui_init(void);
@@ -54,5 +59,7 @@ void ui_icon(UiIcon icon, float x, float y, float size, uint32_t argb);
 float ui_width(UiFont font, const char *s);
 // y é o topo da linha; corta com "…" se passar de max (0 = sem limite). Devolve a largura.
 float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s);
+// o mesmo com a letra em outro tamanho: 0.5 é a metade
+float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s);
 
 #endif

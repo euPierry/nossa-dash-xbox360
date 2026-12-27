@@ -12,6 +12,7 @@ typedef struct {
 	bool has_blur;
 	bool boxart;      // capa do servidor, com a faixa "XBOX 360" em cima
 	int width, height, levels;
+	uint32_t mood;    // a cor da imagem, bem escura, para o fundo do estilo Catálogo; 0 se não há
 } Cover;
 
 enum { ART_COVER, ART_BANNER, ART_OWN, ART_SHOT, SHOTS = 5 };

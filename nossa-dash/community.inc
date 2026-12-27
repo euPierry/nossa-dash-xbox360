@@ -197,15 +197,15 @@ static void lit_row(const Area *a, float x, float y, float w, float h, bool lit,
 	*dim = DIM;
 	if (!lit)
 		return;
-	const uint32_t back = STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? WHITE : ACCENT;
-	ui_round(x, y, w, h, STYLE == STYLE_STEAM ? 4 : 10, back, back);
+	const uint32_t back = STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
+	ui_round(x, y, w, h, STEAMY ? 4 : 10, back, back);
 	*ink = back == WHITE ? 0xFF0E141B : WHITE;
 	*dim = fade(*ink, 0.75f);
 }
 
 static void soft_card(float x, float y, float w, float h)
 {
-	ui_round(x, y, w, h, STYLE == STYLE_STEAM ? 6 : 16, fade(TEXT, 0.06f), fade(TEXT, 0.06f));
+	ui_round(x, y, w, h, STEAMY ? 6 : 16, fade(TEXT, 0.06f), fade(TEXT, 0.06f));
 }
 
 static float community_tabs(const Area *a)
@@ -215,7 +215,7 @@ static float community_tabs(const Area *a)
 		const bool on = i == ctab;
 		const float w = ui_width(UI_BOLD, community_tab_names[i]) + 36;
 		if (on) {
-			const uint32_t back = STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? WHITE : ACCENT;
+			const uint32_t back = STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
 			ui_round(x, a->y, w, 36, 18, back, back);
 			centered(x + w / 2, a->y + 8, UI_BOLD, back == WHITE ? 0xFF0E141B : WHITE, 0, community_tab_names[i]);
 		} else {
@@ -449,7 +449,7 @@ static void draw_community(void)
 	else
 		draw_friends(&a, y);
 
-	const bool steam = STYLE == STYLE_STEAM;
+	const bool steam = STEAMY;
 	if (ctab != CT_SERVERS && !chat_ready() && ctab != CT_FRIENDS)
 		hints((const Hint[]){ { "LB RB", steam ? "ABAS" : "Abas" }, { "A", steam ? "ENTRAR NO CHAT" : "Entrar no chat" }, { "B", steam ? "VOLTAR" : "Voltar" } }, 3, NULL);
 	else if (ctab == CT_SERVERS)

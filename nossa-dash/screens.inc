@@ -1,6 +1,6 @@
-// Aparência: cores dos cinco estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
+// Aparência: cores dos seis estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
 
-enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, THEMES };
+enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, STYLE_CATALOG, THEMES };
 
 typedef struct {
 	const char *name;
@@ -13,9 +13,12 @@ static const Theme themes[THEMES] = {
 	{ "PS5", 0xFF070A12, 0xFFFFFFFF, 0xB0FFFFFF, 0x24FFFFFF, 0x26FFFFFF, 0xFF2F7BFF, 0xFF141A28 },
 	{ "Xbox Series", 0xFF101010, 0xFFFFFFFF, 0xB0FFFFFF, 0xFF2B2B2B, 0x1FFFFFFF, 0xFF107C10, 0xFF1A1A1A },
 	{ "Switch 2", 0xFFECECEE, 0xFF2D2D30, 0xFF6D7075, 0xFFFFFFFF, 0x402D2D30, 0xFF00A5C8, 0xFFF7F7F8 },
+	{ "Catálogo", 0xFF0E141B, 0xFFFFFFFF, 0xFFB8BCBF, 0xFF23262E, 0x14FFFFFF, 0xFF1A9FFF, 0xFF171D25 },
 };
 
 #define STYLE theme
+// o Catálogo usa as mesmas configurações, menus e rodapé do SteamOS
+#define STEAMY (STYLE == STYLE_STEAM || STYLE == STYLE_CATALOG)
 #define BG (themes[theme].bg)
 #define TEXT (themes[theme].text)
 #define DIM (themes[theme].dim)
@@ -136,18 +139,18 @@ static float hint_width(const Hint *h)
 {
 	float b = ui_width(UI_SMALLB, h->button) + 16;
 	b = b < 26 ? 26 : b;
-	return b + 10 + ui_width(STYLE == STYLE_STEAM ? UI_TINY : STYLE == STYLE_SWITCH ? UI_BODY : UI_SMALL, h->text);
+	return b + 10 + ui_width(STEAMY ? UI_TINY : STYLE == STYLE_SWITCH ? UI_BODY : UI_SMALL, h->text);
 }
 
 static float hint(float x, float cy, const Hint *h)
 {
 	const bool dark = STYLE == STYLE_SWITCH;
-	const UiFont font = STYLE == STYLE_STEAM ? UI_TINY : dark ? UI_BODY : UI_SMALL;
+	const UiFont font = STEAMY ? UI_TINY : dark ? UI_BODY : UI_SMALL;
 	float b = ui_width(UI_SMALLB, h->button) + 16;
 	b = b < 26 ? 26 : b;
 	ui_round(x, cy - 13, b, 26, 13, dark ? 0xFF2D2D30 : WHITE, dark ? 0xFF2D2D30 : WHITE);
 	centered(x + b / 2, cy - 9, UI_SMALLB, dark ? WHITE : 0xFF000000, 0, h->button);
-	const uint32_t colour = dark ? TEXT : STYLE == STYLE_STEAM ? WHITE : STYLE == STYLE_TAHOE ? WHITE : 0xC0FFFFFF;
+	const uint32_t colour = dark ? TEXT : STEAMY ? WHITE : STYLE == STYLE_TAHOE ? WHITE : 0xC0FFFFFF;
 	soft_text(x + b + 10, cy - (font == UI_TINY ? 8.5f : font == UI_SMALL ? 9 : 11), font, colour, h->text);
 	return x + hint_width(h);
 }
@@ -165,7 +168,7 @@ static void hints(const Hint *list, int n, const char *menu)
 		return;
 	}
 	float cy = 681, right = 1224;
-	if (STYLE == STYLE_STEAM) {
+	if (STEAMY) {
 		ui_rect(0, 670, 1280, 50, 0xFF000000);
 		cy = 695;
 		right = 1232;
@@ -181,7 +184,7 @@ static void hints(const Hint *list, int n, const char *menu)
 	float x = right - w;
 	for (int i = 0; i < n; i++)
 		x = hint(x, cy, &list[i]) + gap;
-	if (menu && STYLE == STYLE_STEAM)
+	if (menu && STEAMY)
 		hint(48, cy, &(Hint){ "START", menu });
 	else if (menu && STYLE == STYLE_SWITCH)
 		hint(110, cy, &(Hint){ "START", menu });
@@ -277,18 +280,25 @@ static void scenery(int n, float alpha, bool blurred)
 // quadros desde a última troca de jogo, e o jogo de antes: a arte nova entra por cima da velha
 static int still, scene_now = -1, scene_before = -1;
 
-static void scenery_blend(int n, bool blurred)
+// Quanto da arte nova já entrou, de 0 a 1.
+static float scene_change(int n)
 {
 	if (n != scene_now) {
 		scene_before = scene_now;
 		scene_now = n;
 		still = 0;
 	}
-	if (still < 16 && scene_before >= 0 && scene_before < count)
-		scenery(scene_before, 1, blurred);
-	else
+	if (still >= 16 || scene_before >= count)
 		scene_before = -1;
-	scenery(n, still < 16 && scene_before >= 0 ? still / 16.0f : 1, blurred);
+	return scene_before >= 0 ? still / 16.0f : 1;
+}
+
+static void scenery_blend(int n, bool blurred)
+{
+	const float in = scene_change(n);
+	if (scene_before >= 0)
+		scenery(scene_before, 1, blurred);
+	scenery(n, in, blurred);
 }
 
 // Prints do jogo escolhido. Só pede ao parar num jogo, para não baixar tudo ao passar; sem print, não sobra nada na tela.
@@ -326,15 +336,15 @@ static int tab_count(int t)
 {
 	int n = 0;
 	for (int i = 0; i < count; i++)
-		n += t == 3 ? find(recents, recent_count, items[i].path) >= 0 : t == 4 ? 1
-			: t == 2 ? find(favs, fav_count, items[i].path) >= 0 : (t == 0) == items[i].game;
+		n += in_tab(t, i);
 	return n;
 }
 
 // ---- estado da tela inicial ----
 
-// Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5
-enum { Z_GAMES, Z_KEYS, Z_PLAY };
+// Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5 e no Catálogo; Z_TOP e Z_PILES, as
+// fileiras de baixo do Catálogo
+enum { Z_GAMES, Z_KEYS, Z_PLAY, Z_TOP, Z_PILES };
 enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES, GO_WHO, GO_COMMUNITY };
 static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar disco", "Arquivos", "Rede", "Controles",
 	"Configurações", "Energia" };
@@ -347,7 +357,7 @@ static const uint8_t keys_switch[] = { GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FIL
 
 static const uint8_t *keys(int *n)
 {
-	*n = STYLE == STYLE_STEAM ? 0 : STYLE == STYLE_PS5 ? 3 : STYLE == STYLE_XBOX ? 7 : 8;
+	*n = STEAMY ? 0 : STYLE == STYLE_PS5 ? 3 : STYLE == STYLE_XBOX ? 7 : 8;
 	return STYLE == STYLE_TAHOE ? keys_tahoe : STYLE == STYLE_PS5 ? keys_ps5 : STYLE == STYLE_XBOX ? keys_xbox : keys_switch;
 }
 
@@ -515,13 +525,19 @@ static void home_tahoe(void)
 
 // ---- SteamOS ----
 
-static void steam_head(const char *title)
+// relógio, rede e foto no canto de cima
+static void steam_corner(void)
 {
-	ui_text(48, 26, UI_HEAD, WHITE, 0, title);
 	avatar(1194, 22, 38, 4);
 	const float w = ui_width(UI_NAME, clock_text());
 	ui_text(1176 - w, 28, UI_NAME, WHITE, 0, clock_text());
 	ui_icon(ICON_WIFI, 1176 - w - 43, 28, 25, online(NULL) ? WHITE : 0x60FFFFFF);
+}
+
+static void steam_head(const char *title)
+{
+	ui_text(48, 26, UI_HEAD, WHITE, 0, title);
+	steam_corner();
 }
 
 static void home_steam(void)
@@ -745,22 +761,7 @@ static void home_switch(void)
 	hints((const Hint[]){ { "START", "Opções" }, { "X", "Favorito" }, { "A", "Iniciar" } }, 3, NULL);
 }
 
-static void draw_home(void)
-{
-	still++;
-	if (STYLE == STYLE_TAHOE)
-		home_tahoe();
-	else if (STYLE == STYLE_STEAM)
-		home_steam();
-	else if (STYLE == STYLE_PS5)
-		home_ps5();
-	else if (STYLE == STYLE_XBOX)
-		home_xbox();
-	else
-		home_switch();
-}
-
-// ---- biblioteca ----
+// ---- grade da biblioteca de cada estilo ----
 
 typedef struct {
 	int columns;
@@ -774,7 +775,29 @@ static const Grid grids[THEMES] = {
 	{ 5, 64, 160, 236, 250, 204, 204, 18, 146, 654 },
 	{ 4, 340, 96, 222, 286, 200, 200, 9, 84, 660 },
 	{ 5, 76, 138, 232, 270, 200, 200, 24, 112, 656 },
+	{ 7, 0, 88, 183, 222, 183, 222, 0, 88, 670 },
 };
+
+#include "catalog.inc"
+
+static void draw_home(void)
+{
+	still++;
+	if (STYLE == STYLE_TAHOE)
+		home_tahoe();
+	else if (STYLE == STYLE_STEAM)
+		home_steam();
+	else if (STYLE == STYLE_PS5)
+		home_ps5();
+	else if (STYLE == STYLE_XBOX)
+		home_xbox();
+	else if (STYLE == STYLE_CATALOG)
+		home_catalog();
+	else
+		home_switch();
+}
+
+// ---- biblioteca ----
 
 static const UiIcon tab_icons[TABS] = { ICON_PAD_OLD, ICON_APPS, ICON_STAR, ICON_CLOCK, ICON_GRID };
 
@@ -819,6 +842,10 @@ static void side_row(float y, UiIcon icon, const char *name, const char *number,
 
 static void draw_library(void)
 {
+	if (STYLE == STYLE_CATALOG) {
+		library_catalog();
+		return;
+	}
 	static float scroll;
 	const Grid *g = &grids[theme];
 	char number[TABS][8];

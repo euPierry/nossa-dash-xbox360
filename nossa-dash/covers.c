@@ -762,6 +762,31 @@ void covers_retry(void)
 			entries[i].state = WAITING;
 }
 
+// A cor que mais aparece, dando mais peso às vivas, escurecida para servir de fundo.
+static uint32_t mood(const uint32_t *p, int n)
+{
+	float sum[3] = { 0 }, all = 0;
+	for (int i = 0; i < n; i++) {
+		const float c[3] = { p[i] >> 16 & 255, p[i] >> 8 & 255, p[i] & 255 };
+		const float w = fmaxf(c[0], fmaxf(c[1], c[2])) - fminf(c[0], fminf(c[1], c[2])) + 4;
+		for (int k = 0; k < 3; k++)
+			sum[k] += c[k] * w;
+		all += w * 255;
+	}
+	for (int k = 0; k < 3; k++)
+		sum[k] /= all;
+	const float high = fmaxf(sum[0], fmaxf(sum[1], sum[2])), low = fminf(sum[0], fminf(sum[1], sum[2])), span = high - low;
+	const float both = high + low, strong = span / fmaxf(both > 1 ? 2 - both : both, 0.01f);
+	if (strong < 0.036f)
+		return 0xFF141A1F; // arte sem cor: um cinza azulado
+	const float s = fminf(0.62f, strong * 1.87f);
+	uint32_t c = 0xFF;
+	// mesma cor, com brilho de 10%
+	for (int k = 0; k < 3; k++)
+		c = c << 8 | (uint32_t)(255 * (0.1f * (1 - s) + 0.2f * s * (sum[k] - low) / span) + 0.5f);
+	return c;
+}
+
 // A textura é criada na thread que desenha. No máximo uma por quadro, para não engasgar.
 static bool finish(Entry *e)
 {
@@ -776,6 +801,8 @@ static bool finish(Entry *e)
 		}
 		xsdk_gpu_invalidate(c->texture.address, c->texture.size_bytes);
 	}
+	if (e->blur)
+		c->mood = mood(e->blur, e->blur_w * e->blur_h);
 	if (NT_SUCCESS(status) && e->blur &&
 		NT_SUCCESS(xsdk_texture_create(&c->blur, XSDK_FORMAT_A8R8G8B8, (uint32_t)e->blur_w, (uint32_t)e->blur_h, 1, true))) {
 		xsdk_texture_upload(&c->blur, 0, e->blur, (uint32_t)e->blur_w * 4);
@@ -934,6 +961,10 @@ static const uint8_t look_switch2[] = {
 #embed "arte/tema_switch2.jpg"
 };
 
+static const uint8_t look_catalog[] = {
+#embed "arte/tema_catalogo.jpg"
+};
+
 const Cover *art_get(Art which)
 {
 	static const struct {
@@ -948,6 +979,7 @@ const Cover *art_get(Art which)
 		{ "@ps5", look_ps5, sizeof look_ps5 },
 		{ "@xbox", look_xbox, sizeof look_xbox },
 		{ "@switch2", look_switch2, sizeof look_switch2 },
+		{ "@catalogo", look_catalog, sizeof look_catalog },
 	};
 	return get(all[which].name, ART_OWN, all[which].data, all[which].size);
 }

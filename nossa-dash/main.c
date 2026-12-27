@@ -1,4 +1,4 @@
-// Nossa Dash: dashboard própria para Xbox 360, em cinco estilos. Start abre o menu.
+// Nossa Dash: dashboard própria para Xbox 360, em seis estilos. Start abre o menu.
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -35,7 +35,7 @@
 
 #define VERSION "0.3"
 
-enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
+enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16, MAX_TOP = 10 };
 
 typedef struct {
 	char name[64];
@@ -61,6 +61,12 @@ static char favs[MAX_ITEMS][256];
 static int fav_count;
 static char recents[MAX_RECENT][256];
 static int recent_count;
+// quantas vezes cada um foi aberto, para os mais abertos do estilo Catálogo
+static struct {
+	char path[256];
+	int times;
+} opens[MAX_ITEMS];
+static int open_count;
 static bool reverse_order;
 static int theme;
 static bool download_covers = true;
@@ -104,6 +110,8 @@ static void save_data(void)
 		fprintf(f, "F %s\n", favs[i]);
 	for (int i = 0; i < recent_count; i++)
 		fprintf(f, "R %s\n", recents[i]);
+	for (int i = 0; i < open_count; i++)
+		fprintf(f, "A %d %s\n", opens[i].times, opens[i].path);
 	for (int i = 0; i < folder_count; i++)
 		fprintf(f, "P %s\n", folders[i]);
 	for (int i = 0; i < hidden_count; i++)
@@ -140,7 +148,7 @@ static void load_data(void)
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '5' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '6' ? line[2] - '0' : 0;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -148,7 +156,14 @@ static void load_data(void)
 			snprintf(favs[fav_count++], 256, "%.255s", line + 2);
 		else if (line[0] == 'R' && recent_count < MAX_RECENT)
 			snprintf(recents[recent_count++], 256, "%.255s", line + 2);
-		else if (line[0] == 'P' && folder_count < MAX_FOLDERS)
+		else if (line[0] == 'A' && open_count < MAX_ITEMS) {
+			char *path;
+			const long times = strtol(line + 2, &path, 10);
+			if (times > 0 && *path == ' ' && path[1]) {
+				opens[open_count].times = (int)times;
+				snprintf(opens[open_count++].path, 256, "%.255s", path + 1);
+			}
+		} else if (line[0] == 'P' && folder_count < MAX_FOLDERS)
 			snprintf(folders[folder_count++], 256, "%.255s", line + 2);
 		else if (line[0] == 'H' && hidden_count < MAX_ITEMS)
 			snprintf(hidden[hidden_count++], 256, "%.255s", line + 2);
@@ -213,6 +228,35 @@ static void launch_package(const char *path)
 	XamContentClose("\\??\\godpkg", NULL);
 }
 
+static int times_opened(const char *path)
+{
+	for (int i = 0; i < open_count; i++)
+		if (same_path(opens[i].path, path))
+			return opens[i].times;
+	return 0;
+}
+
+static void count_open(const char *path)
+{
+	// todo disco tem o mesmo caminho: contar juntaria jogos diferentes
+	if (!strncmp(path, "dvd:", 4))
+		return;
+	int at = 0;
+	while (at < open_count && !same_path(opens[at].path, path))
+		at++;
+	if (at == open_count && open_count < MAX_ITEMS) {
+		opens[open_count++].times = 0;
+	} else if (at == open_count) {
+		// lista cheia: sai o menos aberto
+		at = 0;
+		for (int i = 1; i < open_count; i++)
+			at = opens[i].times < opens[at].times ? i : at;
+		opens[at].times = 0;
+	}
+	snprintf(opens[at].path, sizeof opens[at].path, "%s", path);
+	opens[at].times++;
+}
+
 // Anota nos recentes e abre; só volta se não conseguir.
 static void launch(const char *path)
 {
@@ -223,6 +267,7 @@ static void launch(const char *path)
 		i = recent_count < MAX_RECENT ? recent_count++ : MAX_RECENT - 1;
 	memmove(recents[1], recents[0], (size_t)i * 256);
 	memcpy(recents[0], copy, 256);
+	count_open(copy);
 	save_data();
 	if (is_package(copy)) {
 		launch_package(copy);
@@ -608,11 +653,47 @@ static const char *const tab_names[TABS] = { "Jogos", "Programas", "Favoritos", 
 
 // Listas da tela inicial, com o que foi aberto por último na frente. No Tahoe e no PS5 as abas Jogos e Programas têm
 // cada uma a sua; nos outros estilos não há abas e aparece tudo.
-enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS };
+// ON_DISK e ON_STICK são abas a mais, só da biblioteca do Catálogo.
+enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS, ON_DISK, ON_STICK };
+
+static bool in_tab(int t, int i)
+{
+	const char *path = items[i].path;
+	return t == 4 || (t == 3 ? find(recents, recent_count, path) >= 0 : t == 2 ? find(favs, fav_count, path) >= 0
+		: t == ON_DISK ? drive_of(path) == 0 : t == ON_STICK ? on_stick(path) : (t == 0) == items[i].game);
+}
+
+// Os mais abertos, do primeiro ao décimo. Quem está nos recentes foi aberto ao menos uma vez, mesmo antes de haver contagem;
+// no empate, vem antes o aberto por último.
+static int rank_items(int out[MAX_TOP])
+{
+	int n = 0, times[MAX_TOP], age[MAX_TOP];
+	for (int i = 0; i < count; i++) {
+		if (!strncmp(items[i].path, "dvd:", 4))
+			continue;
+		const int r = find(recents, recent_count, items[i].path), a = r < 0 ? MAX_RECENT : r;
+		int t = times_opened(items[i].path);
+		t = !t && r >= 0 ? 1 : t;
+		int at = n;
+		while (at > 0 && (t > times[at - 1] || (t == times[at - 1] && a < age[at - 1])))
+			at--;
+		if (!t || at == MAX_TOP)
+			continue;
+		for (int k = n < MAX_TOP ? n++ : MAX_TOP - 1; k > at; k--) {
+			out[k] = out[k - 1];
+			times[k] = times[k - 1];
+			age[k] = age[k - 1];
+		}
+		out[at] = i;
+		times[at] = t;
+		age[at] = a;
+	}
+	return n;
+}
 
 static void filter(int list)
 {
-	const bool home = list >= EVERYTHING;
+	const bool home = list >= EVERYTHING && list <= HOME_PROGRAMS;
 	shown_count = 0;
 	if (list == 3 || home)
 		for (int r = 0; r < recent_count; r++)
@@ -626,7 +707,7 @@ static void filter(int list)
 			if (items[i].game == kind && list != (kind ? HOME_PROGRAMS : HOME_GAMES) && find(recents, recent_count, items[i].path) < 0)
 				shown[shown_count++] = i;
 	for (int i = 0; i < count && !home; i++)
-		if (list == 4 || (list == 2 ? find(favs, fav_count, items[i].path) >= 0 : (list == 0) == items[i].game))
+		if (in_tab(list, i))
 			shown[shown_count++] = i;
 }
 
@@ -770,7 +851,7 @@ static bool exists(const char *path)
 
 static int wanted_list(void)
 {
-	const int at = view >= MENU ? under : view;
+	const int top = view >= MENU ? under : view, at = top == DETAILS ? detail_from : top;
 	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
 	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : EVERYTHING;
 }
@@ -780,6 +861,7 @@ static void relist_at(const char *path)
 {
 	listed = wanted_list();
 	filter(listed);
+	arrange_catalog();
 	selected = 0;
 	for (int i = 0; path[0] && i < shown_count; i++)
 		if (!strcmp(items[shown[i]].path, path))
@@ -850,6 +932,8 @@ static void go(int target)
 		view = LIBRARY;
 		break;
 	case GO_LIBRARY:
+		if (STYLE == STYLE_CATALOG && tab == 0)
+			tab = 4;
 		view = LIBRARY;
 		break;
 	case GO_DISC:
@@ -895,11 +979,21 @@ static void open_options(void)
 	confirm = -1;
 }
 
+static void set_theme(int to)
+{
+	theme = to;
+	// as abas do Catálogo não são as mesmas dos outros estilos
+	if (STYLE == STYLE_CATALOG ? tab == 0 : tab >= TABS)
+		tab = STYLE == STYLE_CATALOG ? 4 : 0;
+	zone = Z_GAMES;
+	card = 0;
+}
+
 static void input_setup(uint16_t pressed, int dx)
 {
 	const bool ok = pressed & INPUT_GAMEPAD_A;
 	if (setup_step == SETUP_STYLE && dx)
-		theme = (theme + dx + THEMES) % THEMES;
+		set_theme((theme + dx + THEMES) % THEMES);
 	if (setup_step == SETUP_COVERS && dx)
 		setup_covers = !setup_covers;
 	if (setup_step == SETUP_BOOT && dx)
@@ -1121,7 +1215,7 @@ static void act(const Row *r)
 	message = "";
 	switch (r->action) {
 	case DO_THEME:
-		theme = r->arg;
+		set_theme(r->arg);
 		save_data();
 		listed = -1;
 		break;
@@ -1318,25 +1412,139 @@ static void input_files(uint16_t pressed, int dx, int dy)
 	}
 }
 
-static void change_tab(int to)
-{
-	tab = to;
-	relist(false);
-}
-
 static void refresh_all(void)
 {
 	scan_wanted = true;
 	covers_retry();
 }
 
+// ---- estilo Catálogo ----
+
+static char detail_path[256]; // o jogo que está aberto nos detalhes
+
+static void open_details(void)
+{
+	snprintf(detail_path, sizeof detail_path, "%s", items[shown[selected]].path);
+	detail_from = view;
+	detail_sel = 0;
+	view = under = DETAILS;
+}
+
+static void close_details(void)
+{
+	view = under = detail_from;
+}
+
+// A lista pode mudar por baixo dos detalhes (escondido, fora da aba, pendrive tirado): acha o jogo de novo ou volta.
+static void check_details(void)
+{
+	if (view != DETAILS || (selected < shown_count && !strcmp(items[shown[selected]].path, detail_path)))
+		return;
+	relist_at(detail_path);
+	if (selected >= shown_count || strcmp(items[shown[selected]].path, detail_path))
+		close_details();
+}
+
+static void input_details(uint16_t pressed, int dy)
+{
+	if (selected >= shown_count)
+		return;
+	const int item = shown[selected];
+	detail_sel = (detail_sel + dy + DETAIL_ITEMS) % DETAIL_ITEMS;
+	if (pressed & INPUT_GAMEPAD_B) {
+		close_details();
+		return;
+	}
+	if ((pressed & INPUT_GAMEPAD_X) || ((pressed & INPUT_GAMEPAD_A) && detail_sel == DETAIL_STAR)) {
+		toggle_favorite(items[item].path);
+		relist(true);
+	} else if (!(pressed & INPUT_GAMEPAD_A)) {
+		return;
+	} else if (detail_sel == DETAIL_PLAY) {
+		launch(items[item].path);
+	} else if (detail_sel == DETAIL_MORE) {
+		open_panel(OPTIONS);
+		confirm = -1;
+	} else if (!strncmp(items[item].path, "dvd:", 4)) {
+		toast("Copie o jogo para o HD para poder editar");
+	} else {
+		// as três primeiras opções de Editar são o nome, a capa e o fundo
+		menu_sel = detail_sel - DETAIL_NAME;
+		edit_choice(item);
+	}
+}
+
+static void input_catalog(uint16_t pressed, int dx, int dy)
+{
+	static const uint8_t order[] = { Z_PLAY, Z_GAMES, Z_TOP, Z_PILES };
+	if (!shown_count || (zone == Z_TOP && !top_count) || (zone == Z_PILES && !pile_count))
+		zone = Z_GAMES;
+	int at = 0;
+	while (order[at] != zone && at < 3)
+		at++;
+	for (int next = at + dy; dy && shown_count && next >= 0 && next < 4; next += dy)
+		if ((order[next] != Z_TOP || top_count) && (order[next] != Z_PILES || pile_count)) {
+			zone = order[next];
+			card = 0;
+			break;
+		}
+	if (pressed & INPUT_GAMEPAD_B)
+		zone = Z_GAMES;
+	if (zone == Z_GAMES && dx && selected + dx >= 0 && selected + dx < shown_count) {
+		selected += dx;
+		slide = dx;
+	} else if (zone == Z_PLAY && dx) {
+		card = dx > 0;
+	} else if (zone == Z_TOP && dx && top_sel + dx >= 0 && top_sel + dx < top_count) {
+		top_sel += dx;
+	} else if (zone == Z_PILES && dx && pile_sel + dx >= 0 && pile_sel + dx < pile_count) {
+		pile_sel += dx;
+	}
+	if (pressed & INPUT_GAMEPAD_Y)
+		refresh_all();
+	const int item = catalog_item();
+	if (item < 0)
+		return;
+	if ((pressed & INPUT_GAMEPAD_X) && zone != Z_PILES) {
+		toggle_favorite(items[item].path);
+		relist(true);
+	} else if ((pressed & INPUT_GAMEPAD_A) && zone == Z_PILES) {
+		tab = piles[pile_sel].tab;
+		view = under = LIBRARY;
+	} else if ((pressed & INPUT_GAMEPAD_A) && zone == Z_PLAY && card) {
+		open_details();
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		launch(items[item].path);
+	}
+}
+
+static void change_tab(int to)
+{
+	tab = to;
+	relist(false);
+}
+
+// a aba do lado: no Catálogo a ordem é outra e as vazias não aparecem
+static int next_tab(int by)
+{
+	if (STYLE != STYLE_CATALOG)
+		return (tab + by + TABS) % TABS;
+	int k = 0;
+	while (k < CATALOG_TABS - 1 && catalog_tabs[k].tab != tab)
+		k++;
+	do
+		k = (k + by + CATALOG_TABS) % CATALOG_TABS;
+	while (!catalog_tab_shown(k));
+	return catalog_tabs[k].tab;
+}
+
 static void input_library(uint16_t pressed, int dx, int dy)
 {
 	const int columns = grids[theme].columns;
 	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
-		change_tab((tab + TABS - 1) % TABS);
+		change_tab(next_tab(-1));
 	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
-		change_tab((tab + 1) % TABS);
+		change_tab(next_tab(1));
 	if (dx && selected + dx >= 0 && selected + dx < shown_count && selected / columns == (selected + dx) / columns)
 		selected += dx;
 	if (dy < 0 && selected >= columns)
@@ -1359,6 +1567,10 @@ static void input_library(uint16_t pressed, int dx, int dy)
 
 static void input_home(uint16_t pressed, int dx, int dy)
 {
+	if (STYLE == STYLE_CATALOG) {
+		input_catalog(pressed, dx, dy);
+		return;
+	}
 	int total;
 	const uint8_t *k = keys(&total);
 	// a ordem das fileiras de cima para baixo muda com o estilo
@@ -1451,10 +1663,13 @@ static void input(uint16_t pressed)
 		}
 	}
 	const bool panel = view >= MENU;
-	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS, onde é o caminho do menu; BACK é sempre o menu
+	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS e do Catálogo, onde é o caminho do menu; BACK é sempre o menu
 	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
-		(view == LIBRARY || (view == HOME && zone != Z_KEYS && STYLE != STYLE_STEAM))) {
-		open_options();
+		(view == LIBRARY || (view == HOME && zone != Z_KEYS && !STEAMY))) {
+		if (STYLE == STYLE_CATALOG)
+			open_details();
+		else
+			open_options();
 		return;
 	}
 	if (!panel && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
@@ -1477,6 +1692,8 @@ static void input(uint16_t pressed)
 		input_settings(pressed, dx, dy);
 	else if (view == FILES)
 		input_files(pressed, dx, dy);
+	else if (view == DETAILS)
+		input_details(pressed, dy);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;
@@ -1508,6 +1725,8 @@ static void draw(void)
 		draw_disc();
 	else if (back == SETTINGS)
 		draw_settings();
+	else if (back == DETAILS)
+		draw_details(detail_from == LIBRARY);
 	else if (back == LIBRARY)
 		draw_library();
 	else
@@ -1676,6 +1895,7 @@ int main(void)
 			input(pressed);
 		if (wanted_list() != listed)
 			relist(false);
+		check_details();
 
 		const char *run = ftp_run_wanted();
 		if (run) {

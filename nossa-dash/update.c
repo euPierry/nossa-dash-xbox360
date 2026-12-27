@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
@@ -24,11 +25,16 @@
 #define SHEET "atualizar.txt"
 #define FRESH "game:\\dash-nova.xex"
 #define OLD "game:\\dash-anterior.xex"
+#define PROGRAM "game:\\dash.xex"
+// Ensaio do aviso sem publicar versão: uma linha com outro endereço do GitHub, terminado em /. Some depois de instalar.
+#define TRIAL "game:\\teste-url.txt"
 
-enum { MAX_PROGRAM = 32 * 1024 * 1024, HEAD_BYTES = 16 * 1024, URL_BYTES = 2048, HOPS = 6, WAIT_MS = 15000, STACK_BYTES = 256 * 1024 };
+enum { MAX_PROGRAM = 32 * 1024 * 1024, HEAD_BYTES = 16 * 1024, URL_BYTES = 2048, HOPS = 6, WAIT_MS = 15000, QUIET_WAIT_MS = 6000, STACK_BYTES = 256 * 1024 };
 
 static volatile int state = UPDATE_IDLE;
 static volatile uint32_t got_bytes, all_bytes;
+static volatile bool quiet;	// a procura foi da dash, não da pessoa: se falhar, ninguém precisa saber
+static volatile bool cancelled; // a pessoa desistiu do download
 static char error_text[96];
 static char mine[16], version[16], file_name[48], file_hash[65];
 static uint32_t file_size;
@@ -134,6 +140,8 @@ static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host
 	size_t have = 0;
 	char *body = NULL;
 	while (!body && have < HEAD_BYTES - 1) {
+		if (work_closing() || cancelled)
+			goto end;
 		code = receive(&ssl, (uint8_t *)head + have, HEAD_BYTES - 1 - have);
 		if (code <= 0)
 			goto end;
@@ -166,7 +174,7 @@ static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host
 	memcpy(to, body, ready);
 	while (ready < total) {
 		got_bytes = (uint32_t)ready;
-		if (work_closing())
+		if (work_closing() || cancelled)
 			goto end;
 		code = receive(&ssl, to + ready, total - ready);
 		if (code <= 0)
@@ -186,8 +194,16 @@ static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_hos
 
 static int fetch(const char *name, uint8_t *to, size_t room)
 {
-	char address[256];
-	snprintf(address, sizeof address, PLACE "%s", name);
+	char address[256], place[200] = PLACE;
+	FILE *f = fopen(TRIAL, "rb");
+	if (f) {
+		if (fgets(place, sizeof place, f)) {
+			place[strcspn(place, "\r\n")] = 0;
+			xsdk_log_write("atualizar: ensaio, lendo de %s", place);
+		}
+		fclose(f);
+	}
+	snprintf(address, sizeof address, "%s%s", place, name);
 	return fetch_url(address, to, room, false);
 }
 
@@ -202,7 +218,7 @@ static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_hos
 	TlsBase *safe = calloc(1, sizeof *safe);
 	char *url = malloc(URL_BYTES);
 	int result = GOT_FAILED;
-	if (safe && url && tls_base_open(safe, WAIT_MS)) {
+	if (safe && url && tls_base_open(safe, quiet ? QUIET_WAIT_MS : WAIT_MS)) {
 		snprintf(url, URL_BYTES, "%s", address);
 #ifdef NOSSA_DEBUG
 		char place[200] = "";
@@ -282,6 +298,8 @@ static bool save(const char *path, const uint8_t *data, size_t size)
 		ok = fwrite(data + at, 1, part, f) == part;
 		at += part;
 	}
+	// no HD de verdade antes de seguir: a troca só pode acontecer com o arquivo novo inteiro lá
+	ok = fflush(f) == 0 && fsync(fileno(f)) == 0 && ok;
 	return fclose(f) == 0 && ok;
 }
 
@@ -313,6 +331,10 @@ static int install(void)
 	char hash[65] = "";
 	if (n == (int)file_size)
 		hash_text(data, file_size, hash);
+	if (cancelled) {
+		free(data);
+		return UPDATE_FOUND;
+	}
 	if (n < 0 || strcasecmp(hash, file_hash) || memcmp(data, "XEX2", 4)) {
 		free(data);
 		return fail(n < 0 ? why(n) : "O arquivo chegou com defeito. Nada foi trocado, tente de novo.");
@@ -339,6 +361,7 @@ static int install(void)
 		remove(FRESH);
 		return fail("Não consegui trocar o arquivo da dash. A versão de agora continua.");
 	}
+	remove(TRIAL);
 	xsdk_log_write("atualizar: %s no lugar", version);
 	return UPDATE_READY;
 }
@@ -348,7 +371,11 @@ static int install(void)
 static void *work(void *job)
 {
 	WORK_SCOPE(ok);
-	const int result = !ok ? UPDATE_IDLE : job ? install() : look();
+	int result = !ok ? UPDATE_IDLE : job ? install() : look();
+	if (result == UPDATE_FAILED && quiet)
+		result = UPDATE_IDLE;
+	// valem só para este pedido: a lista da Comunidade usa o mesmo caminho
+	quiet = cancelled = false;
 	__sync_synchronize();
 	state = result;
 	return NULL;
@@ -357,6 +384,7 @@ static void *work(void *job)
 static void start(bool installing)
 {
 	got_bytes = 0;
+	cancelled = false;
 	all_bytes = installing ? file_size : 0;
 	state = installing ? UPDATE_LOADING : UPDATE_CHECKING;
 	pthread_attr_t attr;
@@ -370,18 +398,54 @@ static void start(bool installing)
 	pthread_attr_destroy(&attr);
 }
 
-void update_check(const char *running)
+static void check(const char *running, bool silent)
 {
+	quiet = silent;
 	if (state == UPDATE_CHECKING || state == UPDATE_LOADING || state == UPDATE_READY)
 		return;
 	snprintf(mine, sizeof mine, "%s", running);
 	start(false);
 }
 
+void update_check(const char *running) { check(running, false); }
+
+void update_watch(const char *running)
+{
+	if (state != UPDATE_FOUND)
+		check(running, true);
+}
+
 void update_install(void)
 {
-	if (state == UPDATE_FOUND)
-		start(true);
+	if (state != UPDATE_FOUND)
+		return;
+	quiet = false;
+	start(true);
+}
+
+void update_cancel(void)
+{
+	if (state == UPDATE_LOADING)
+		cancelled = true;
+}
+
+bool update_cancelling(void) { return cancelled && state == UPDATE_LOADING; }
+
+void update_repair(void)
+{
+	if (strcasecmp(update_program(), OLD))
+		return;
+	FILE *f = fopen(PROGRAM, "rb");
+	if (f) {
+		fclose(f);
+		return;
+	}
+	size_t size = 0;
+	uint8_t *data = load(OLD, &size);
+	// pelo mesmo caminho da troca: a dash.xex só passa a existir inteira
+	const bool ok = data && save(FRESH, data, size) && rename(FRESH, PROGRAM) == 0;
+	free(data);
+	xsdk_log_write("atualizar: a dash.xex faltava, %s", ok ? "copiada da anterior" : "e nao deu para copiar");
 }
 
 int update_state(void) { return state; }

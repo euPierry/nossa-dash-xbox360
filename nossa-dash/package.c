@@ -112,7 +112,7 @@ static bool out_close(Out *o)
 
 // ---- caderno: o que foi instalado ----
 
-// "versao X", "pronto" quando terminou, e uma linha "arquivo nome" ou "pasta nome" para cada coisa posta.
+// "versao X", "pronto" quando terminou, "nome X", e uma linha "arquivo nome" ou "pasta nome" para cada coisa posta.
 static char *read_note(const char *folder)
 {
 	char path[256];
@@ -182,6 +182,23 @@ int package_look(const char *folder, char *version, size_t size)
 	}
 	fclose(f);
 	return ready ? PACKAGE_HERE : PACKAGE_BROKEN;
+}
+
+bool package_title(const char *folder, char *out, size_t size)
+{
+	char path[256], line[256];
+	FILE *f = join(path, folder, NOTE) ? fopen(path, "rb") : NULL;
+	bool found = false;
+	for (int i = 0; f && i < 3 && !found && fgets(line, sizeof line, f); i++) {
+		line[strcspn(line, "\r\n")] = 0;
+		const char *title = after(line, "nome");
+		found = title && title[0];
+		if (found)
+			snprintf(out, size, "%s", title);
+	}
+	if (f)
+		fclose(f);
+	return found;
 }
 
 bool package_owns(const char *folder, const char *name)
@@ -552,7 +569,7 @@ static bool write_note(const Zip *z, bool ready, const bool extras[2])
 	FILE *f = join(path, job.folder, NOTE) ? fopen(path, "wb") : NULL;
 	if (!f)
 		return false;
-	fprintf(f, "versao %s\n%s\n", job.version, ready ? "pronto" : "instalando");
+	fprintf(f, "versao %s\n%s\nnome %s\n", job.version, ready ? "pronto" : "instalando", job.title);
 	if (!z)
 		fprintf(f, "arquivo %s\n", job.file);
 	for (int i = 0; z && i < z->count; i++)

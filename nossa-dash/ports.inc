@@ -1,0 +1,761 @@
+// Loja de ports: o que já está no Xbox à esquerda, o destaque com a arte e a fila de capas. Veste as cores, as letras e
+// os cantos do estilo em uso. A lista e a instalação ficam em ports.c e package.c. Incluído por main.c.
+
+enum { SHOP, SHOP_DETAILS, SHOP_LACKS, SHOP_REMOVE };
+static int shop, shop_from; // shop_from: a tela por baixo da pergunta de remover
+static int port_tab, port_sel;  // port_sel: posição na lista inteira
+static bool on_mine;            // o foco está no painel da esquerda
+static int port_button;         // na tela de detalhes
+static int port_waits, port_asked;
+
+static const char *const port_tabs[] = { "Tudo", "Ports", "Emuladores" };
+enum { PORT_TABS = 3 };
+
+// ---- medidas de cada estilo ----
+
+typedef struct {
+	float x, w, side, gap, y, hero, row, tall, wide, between; // painel, destaque e fila
+	float r_hero, r_side, r_cover, r_small;                   // cantos
+	UiFont title;
+	float size, high; // tamanho do título e a altura que ele ocupa
+	uint32_t top, low; // painel da esquerda
+} ShopLook;
+
+static const ShopLook *shop_look(void)
+{
+	static const ShopLook looks[THEMES] = {
+		[STYLE_TAHOE] = { 32, 1216, 244, 12, 102, 330, 444, 202, 151, 12, 26, 26, 18, 10, UI_BIG, 0.94f, 70, 0, 0 },
+		[STYLE_STEAM] = { 48, 1184, 232, 20, 88, 322, 460, 192, 144, 12, 5, 5, 4, 3, UI_BIG, 0.94f, 70, 0x14FFFFFF, 0x14FFFFFF },
+		[STYLE_PS5] = { 48, 1184, 240, 16, 92, 326, 434, 208, 156, 14, 16, 16, 10, 7, UI_BIG, 0.90f, 68, 0x1CFFFFFF, 0x1CFFFFFF },
+		[STYLE_XBOX] = { 48, 1184, 232, 12, 92, 326, 434, 208, 156, 12, 10, 10, 8, 5, UI_BIG, 0.90f, 68, 0xFF262626, 0xFF202020 },
+		[STYLE_SWITCH] = { 48, 1184, 236, 16, 92, 316, 424, 208, 156, 14, 14, 14, 10, 6, UI_BIG, 0.90f, 68, 0xFFFFFFFF, 0xFFFFFFFF },
+		[STYLE_CATALOG] = { 48, 1184, 232, 20, 88, 322, 460, 192, 144, 12, 5, 5, 4, 3, UI_POSTER, 0.9f, 84, 0x14FFFFFF, 0x14FFFFFF },
+		[STYLE_BLOCKS] = { 120, 1040, 204, 8, 146, 290, 444, 184, 131, 8, 8, 8, 8, 5, UI_BIG, 0.72f, 58, 0xFF1B922A, 0xFF0B6A15 },
+		[STYLE_PANELS] = { 32, 1216, 244, 12, 90, 334, 436, 212, 159, 12, 28, 28, 20, 12, UI_BIG, 0.94f, 70, 0x1AFFFFFF, 0x1AFFFFFF },
+		[STYLE_SHELF] = { 48, 1184, 236, 24, 84, 318, 428, 204, 153, 20, 8, 8, 5, 4, UI_WIDE, 0.58f, 62, 0x33000000, 0x33000000 },
+	};
+	return &looks[STYLE];
+}
+
+// ---- a lista ----
+
+static bool port_in_tab(int i) { return !port_tab || (port_tab == 2) == port_at(i)->emulator; }
+
+static int port_row(int out[PORTS_MAX])
+{
+	int n = 0;
+	for (int i = 0; i < ports_count(); i++)
+		if (port_in_tab(i))
+			out[n++] = i;
+	return n;
+}
+
+// O que está no console ou a caminho; o que está baixando vem na frente.
+static int port_mine(int out[PORTS_MAX])
+{
+	const int busy = package_busy() ? port_working() : -1;
+	int n = 0;
+	if (busy >= 0)
+		out[n++] = busy;
+	for (int i = 0; i < ports_count(); i++)
+		if (i != busy && port_state(i) != PORT_NEW)
+			out[n++] = i;
+	return n;
+}
+
+static int place_of(const int *list, int n, int what)
+{
+	for (int i = 0; i < n; i++)
+		if (list[i] == what)
+			return i;
+	return -1;
+}
+
+static void pick_port(int i)
+{
+	if (i != port_sel)
+		still = 0;
+	port_sel = i;
+}
+
+static bool port_busy(int i) { return package_state() != PACKAGE_IDLE && port_working() == i; }
+
+// "Baixando 42%", ou o que estiver acontecendo com o item
+static const char *port_doing(void)
+{
+	static char s[32];
+	const int state = package_state();
+	if (state == PACKAGE_REMOVING || state == PACKAGE_REMOVED)
+		return "Removendo";
+	snprintf(s, sizeof s, "%s %d%%", state == PACKAGE_LOADING ? "Baixando" : "Instalando", (int)(package_progress() * 100));
+	return s;
+}
+
+static const char *port_action(int i)
+{
+	switch (port_busy(i) ? -1 : port_state(i)) {
+	case -1:
+		return port_doing();
+	case PORT_NEW:
+		return "Baixar";
+	case PORT_BROKEN:
+		return "Baixar de novo";
+	case PORT_LACKS:
+		return "Ver o que falta";
+	default:
+		return port_at(i)->emulator ? "Abrir" : "Jogar";
+	}
+}
+
+static const char *port_badge(int i)
+{
+	const Port *p = port_at(i);
+	if (port_busy(i))
+		return package_state() == PACKAGE_LOADING ? "Baixando" : package_state() == PACKAGE_REMOVING ? "Removendo" : "Instalando";
+	switch (port_state(i)) {
+	case PORT_BROKEN:
+		return "Parou no meio";
+	case PORT_LACKS:
+		return "Quase pronto";
+	case PORT_DONE:
+		return port_old(i) ? "Tem versão nova" : "Instalado";
+	default:
+		return p->emulator ? "Emulador" : !p->needs[0] ? "Completo e grátis" : strstr(p->needs, " seu") ? "Precisa do seu jogo" : "Precisa de mais arquivos";
+	}
+}
+
+// true se está tudo no lugar
+static bool port_note(int i, char *out, size_t size)
+{
+	const Port *p = port_at(i);
+	const int state = port_state(i);
+	if (state == PORT_BROKEN)
+		snprintf(out, size, "A instalação não terminou");
+	else if (state == PORT_LACKS)
+		snprintf(out, size, "%s %s", !strncmp(p->lacks, "os ", 3) || !strncmp(p->lacks, "as ", 3) ? "Faltam" : "Falta", p->lacks);
+	else if (state == PORT_DONE)
+		snprintf(out, size, "%s", p->needs[0] ? "Seus arquivos já estão no lugar" : "Pronto para jogar");
+	else if (p->needs[0])
+		snprintf(out, size, "Usa %s", p->needs);
+	else
+		snprintf(out, size, "É só baixar e jogar");
+	return state == PORT_DONE || (state == PORT_NEW && !p->needs[0]);
+}
+
+static void size_text(uint32_t bytes, char *out, size_t size)
+{
+	const float mb = bytes / 1048576.0f;
+	snprintf(out, size, mb < 10 ? "%.1f MB" : "%.0f MB", mb);
+	char *dot = strchr(out, '.');
+	if (dot)
+		*dot = ',';
+}
+
+// ---- peças ----
+
+static const Cover *port_picture(int i, bool banner)
+{
+	char path[96];
+	if (!port_has_art(i))
+		return NULL;
+	port_art(i, path, sizeof path);
+	return banner ? banner_get(path) : cover_get(path);
+}
+
+static uint32_t port_mood(int i)
+{
+	const Cover *c = port_picture(i, true);
+	return c && c->mood ? c->mood : art_low[i % 6];
+}
+
+static void port_tile(int i, float x, float y, float w, float h, float radius)
+{
+	const Cover *c = port_picture(i, false);
+	if (c) {
+		fill_image(&c->texture, (float)c->width / c->height, false, x, y, w, h, radius, WHITE);
+		return;
+	}
+	const float s = w * 0.4f;
+	ui_round(x, y, w, h, radius, art_top[i % 6], art_low[i % 6]);
+	ui_icon(port_at(i)->emulator ? ICON_APPS : ICON_PAD, x + (w - s) / 2, y + (h - s) / 2 - h * 0.06f, s, 0xE0FFFFFF);
+}
+
+// A arte à direita, sumindo na cor dela para a esquerda. part: quanto da largura ela ocupa.
+static void port_scene(int i, uint32_t colour, float x, float y, float w, float h, float radius, float part)
+{
+	const float aw = w * part, ax = x + w - aw, in = still < 12 ? still / 12.0f : 1;
+	ui_round(x, y, w, h, radius, colour, colour);
+	const Cover *c = port_picture(i, true);
+	if (c)
+		fill_image(&c->texture, (float)c->width / c->height, false, ax, y, aw, h, radius, fade(WHITE, in));
+	else
+		ui_icon(port_at(i)->emulator ? ICON_APPS : ICON_PAD, x + w * 0.78f - 72, y + h / 2 - 72, 144, 0x50FFFFFF);
+	// a primeira faixa cobre também os cantos redondos do lado de dentro
+	ui_rect(ax - 1, y, radius + 2, h, colour);
+	ui_hgradient(ax + radius, y, aw * 0.52f, h, colour, colour & 0xFFFFFF);
+}
+
+static uint32_t shop_ink(void) { return STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? TEXT : WHITE; }
+static uint32_t shop_soft(void) { return STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? DIM : 0xFFD3D7DB; }
+
+static void shop_panel(float x, float y, float w, float h)
+{
+	const ShopLook *l = shop_look();
+	if (STYLE == STYLE_TAHOE) {
+		ui_glass(x, y, w, h, l->r_side);
+		return;
+	}
+	if (STYLE == STYLE_SWITCH)
+		ui_shadow(x, y + 3, w, h, l->r_side, 14, 0x30000000);
+	ui_round(x, y, w, h, l->r_side, l->top, l->low);
+}
+
+// o título grande, na letra do estilo; y é o topo da área dele
+static void shop_title(float x, float y, float grow, float max, const char *name)
+{
+	const ShopLook *l = shop_look();
+	if (l->title == UI_POSTER) {
+		poster(x, y + 5 * grow, UI_POSTER, l->size * grow, max, name);
+	} else if (l->title == UI_WIDE) {
+		wide_title(x, y + l->high * grow / 2, l->size * grow, max, WHITE, false, name);
+	} else {
+		const float size = l->size * grow, w = ui_width(l->title, name) * size, fit = w > max ? (max / w < 0.5f ? 0.5f : max / w) : 1;
+		ui_text_sized(x, y - 4 * grow + l->high * grow * (1 - fit) / 2, l->title, size * fit, WHITE, max + 2, name);
+	}
+}
+
+static void shop_badge(float x, float y, const char *text)
+{
+	const bool pill = STYLE == STYLE_PANELS || STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
+	const float w = ui_width(UI_SMALLB, text) + (pill ? 24 : 16);
+	const uint32_t colour = pill ? 0x38FFFFFF : STYLE == STYLE_SHELF ? WHITE : STYLE == STYLE_BLOCKS ? 0xFF12851D : ACCENT;
+	ui_round(x, y, w, 25, pill ? 12.5f : 4, colour, colour);
+	ui_text(x + (pill ? 12 : 8), y + 3, UI_SMALLB, STYLE == STYLE_SHELF ? SHELF_INK : STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM ? 0xFF06121D : WHITE, 0, text);
+}
+
+static float shop_note(int i, float x, float y)
+{
+	char line[96], big[128];
+	const bool fine = port_note(i, line, sizeof line);
+	ui_icon(fine ? ICON_CHECK : ICON_FILE, x, y, 20, fine ? 0xFF6FD152 : 0xFFFFC83D);
+	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM)
+		return ui_text(x + 29, y + 2, UI_TINY, 0xFFE3E5E7, 0, upper(big, sizeof big, line));
+	return ui_text(x + 29, y - 1, UI_BODY, 0xFFECECED, 0, line);
+}
+
+static float shop_button_high(void) { return STYLE == STYLE_PANELS || STYLE == STYLE_TAHOE || STYLE == STYLE_PS5 ? 54 : 48; }
+static float shop_button_round(void) { return STYLE == STYLE_PANELS || STYLE == STYLE_TAHOE || STYLE == STYLE_PS5 ? 27 : STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM ? 4 : 7; }
+
+// done: quanto já encheu, para o botão que está baixando; 0 nos outros
+static float shop_button(float x, float y, UiIcon icon, const char *text, bool strong, bool lit, float full)
+{
+	const float h = shop_button_high(), r = shop_button_round(), w = ui_width(UI_BOLD, text) + (h > 50 ? 82 : 72);
+	const uint32_t back = strong ? WHITE : 0x9E5A5A5A, ink = strong ? 0xFF0A0F14 : WHITE;
+	ui_round(x, y, w, h, r, back, back);
+	if (full > 0) {
+		ui_clip(x, y, w * full, h);
+		ui_round(x, y, w, h, r, fade(0xFF1A9FFF, 0.45f), fade(0xFF1A9FFF, 0.45f));
+		ui_noclip();
+	}
+	ui_icon(icon, x + (h > 50 ? 26 : 21), y + h / 2 - 11, 22, ink);
+	ui_text(x + (h > 50 ? 57 : 52), y + h / 2 - 11, UI_BOLD, ink, 0, text);
+	if (lit)
+		ui_ring(x, y, w, h, r, 3, 3, WHITE);
+	return w;
+}
+
+// o mesmo, com a letra do botão no lugar do ícone
+static float shop_key_button(float x, float y, const char *key, const char *text, bool strong)
+{
+	const float h = shop_button_high(), r = shop_button_round(), w = ui_width(UI_BOLD, text) + 76;
+	const uint32_t back = strong ? WHITE : 0x9E5A5A5A, ink = strong ? 0xFF0A0F14 : WHITE;
+	ui_round(x, y, w, h, r, back, back);
+	ui_circle(x + 33, y + h / 2, 26, ink);
+	centered(x + 33, y + h / 2 - 9, UI_SMALLB, strong ? WHITE : 0xFF0A0F14, 0, key);
+	ui_text(x + 55, y + h / 2 - 11, UI_BOLD, ink, 0, text);
+	return w;
+}
+
+static float port_main_button(int i, float x, float y, bool lit)
+{
+	const bool busy = port_busy(i);
+	const int state = port_state(i);
+	const UiIcon icon = busy || state == PORT_NEW || state == PORT_BROKEN ? ICON_DOWNLOAD : state == PORT_LACKS ? ICON_FILE : ICON_PLAY;
+	return shop_button(x, y, icon, port_action(i), true, lit, busy ? package_progress() : 0);
+}
+
+// Os botões do rodapé. page: tela cheia com a arte, sempre escura.
+static void shop_hints(const Hint *list, int n, const char *left, bool page)
+{
+	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM) {
+		static char text[6][32];
+		Hint big[6];
+		char line[96];
+		for (int i = 0; i < n && i < 6; i++)
+			big[i] = (Hint){ list[i].button, upper(text[i], sizeof text[i], list[i].text) };
+		hints(big, n, NULL);
+		if (left)
+			ui_text(48, 687, UI_TINY, 0xFFC9CED4, 0, upper(line, sizeof line, left));
+	} else if (STYLE == STYLE_BLOCKS) {
+		blocks_hints(list, n);
+		if (left)
+			right_text(1160, 663, UI_BODY, 0xFFD8DADD, left);
+	} else if (STYLE == STYLE_SHELF) {
+		shelf_hints(674, list, n);
+		if (left)
+			ui_text(48, 677, UI_BODY, WHITE, 0, left);
+	} else if (page || STYLE == STYLE_PANELS) {
+		panels_hints(list, n);
+		if (left)
+			ui_text(shop_look()->x, 670, UI_BODY, 0xFFD8DADD, 0, left);
+	} else {
+		// nestes o rodapé já ocupa o lado esquerdo
+		hints(list, n, NULL);
+	}
+}
+
+// ---- a loja ----
+
+static void shop_floor(uint32_t mood)
+{
+	switch (STYLE) {
+	case STYLE_TAHOE:
+		wallpaper();
+		break;
+	case STYLE_PS5:
+		ps5_blue();
+		break;
+	case STYLE_XBOX:
+	case STYLE_SWITCH:
+	case STYLE_STEAM:
+		ui_rect(0, 0, 1280, 720, BG);
+		break;
+	case STYLE_BLOCKS:
+		blocks_floor(255);
+		break;
+	case STYLE_SHELF:
+		ui_rect(0, 0, 1280, 720, mood);
+		ui_gradient(0, 0, 1280, 640, 0x14FFFFFF, 0x3D000000);
+		break;
+	default:
+		ui_rect(0, 0, 1280, 720, mood);
+		ui_gradient(0, 0, 1280, 720, 0x0DFFFFFF, 0x2E000000);
+	}
+}
+
+static void key_cap(float x, float y, const char *name, uint32_t ink)
+{
+	ui_round(x, y, 34, 22, 11, fade(ink, 0.16f), fade(ink, 0.16f));
+	centered(x + 17, y + 3, UI_SMALLB, ink, 0, name);
+}
+
+static void shop_top(void)
+{
+	if (STYLE == STYLE_BLOCKS) {
+		ui_text(120, 35, UI_BOLD, WHITE, 0, "Loja");
+		blocks_corner();
+		float x = 120;
+		for (int i = 0; i < PORT_TABS; i++) {
+			char name[16];
+			snprintf(name, sizeof name, "%s", port_tabs[i]);
+			name[0] = (char)(name[0] + 32);
+			x += ui_text(x, 80, i == port_tab ? UI_TITLE : UI_LIGHT, i == port_tab ? WHITE : 0xFFB4BABD, 0, name) + 32;
+		}
+		return;
+	}
+	if (STYLE == STYLE_PANELS || STYLE == STYLE_TAHOE) {
+		const float y = STYLE == STYLE_TAHOE ? 50 : 20, h = STYLE == STYLE_TAHOE ? 44 : 50;
+		if (STYLE == STYLE_TAHOE) {
+			menu_bar("Loja de ports");
+		} else {
+			avatar(32, 23, 44, 22);
+			ui_text(88, 34, UI_BOLD, WHITE, 0, "Loja");
+			const float cw = ui_width(UI_NAME, clock_text());
+			ui_text(1248 - cw, 32, UI_NAME, WHITE, 0, clock_text());
+			ui_icon(ICON_WIFI, 1248 - cw - 38, 33, 24, online(NULL) ? WHITE : 0x60FFFFFF);
+		}
+		float w = 8;
+		for (int i = 0; i < PORT_TABS; i++)
+			w += ui_width(UI_BOLD, port_tabs[i]) + 40;
+		float x = 640 - w / 2;
+		ui_round(x, y, w, h, h / 2, 0x29FFFFFF, 0x29FFFFFF);
+		for (int side = 0; side < 2; side++)
+			centered(side ? x + w + 26 : x - 26, y + h / 2 - 9, UI_SMALLB, 0xB0FFFFFF, 0, side ? "RB" : "LB");
+		x += 4;
+		for (int i = 0; i < PORT_TABS; i++) {
+			const float tw = ui_width(UI_BOLD, port_tabs[i]) + 40;
+			if (i == port_tab)
+				ui_round(x, y + 4, tw, h - 8, h / 2 - 4, WHITE, WHITE);
+			ui_text(x + 20, y + h / 2 - 11, UI_BOLD, i == port_tab ? PANEL_INK : WHITE, 0, port_tabs[i]);
+			x += tw;
+		}
+		return;
+	}
+	const uint32_t ink = shop_ink();
+	float x = 48;
+	if (STYLE == STYLE_CATALOG) {
+		poster(48, 27, UI_POSTER_SMALL, 1, 300, "Loja");
+		x += ui_width(UI_POSTER_SMALL, "LOJA");
+	} else if (STYLE == STYLE_SHELF) {
+		wide_title(48, 41, 0.42f, 300, WHITE, false, "Loja");
+		x += ui_width(UI_WIDE, "LOJA") * 0.42f;
+	} else {
+		x += ui_text(48, 28, UI_HEAD, ink, 0, "Loja");
+	}
+	x += 34;
+	key_cap(x, 32, "LB", ink);
+	x += 58;
+	for (int i = 0; i < PORT_TABS; i++) {
+		const bool on = i == port_tab, small = STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM;
+		char big[24];
+		const float w = ui_text(x, small ? 35 : 32, small ? UI_TINY : on ? UI_BOLD : UI_BODY, on ? ink : fade(ink, 0.75f), 0,
+			small ? upper(big, sizeof big, port_tabs[i]) : port_tabs[i]);
+		if (on)
+			ui_rect(x, 60, w, 3, STYLE == STYLE_SHELF ? WHITE : ACCENT);
+		x += w + 28;
+	}
+	key_cap(x - 4, 32, "RB", ink);
+	if (STYLE == STYLE_SHELF) {
+		shelf_top(-1, 26);
+	} else if (STYLE == STYLE_SWITCH) {
+		avatar(1194, 22, 38, 19);
+		right_text(1176, 28, UI_NAME, ink, clock_text());
+	} else {
+		steam_corner();
+	}
+}
+
+static void shop_side(float bottom)
+{
+	static float scroll;
+	const ShopLook *l = shop_look();
+	const float box = 82, gap = l->gap < 12 ? l->gap : 10, h = bottom - l->y - box - gap;
+	const uint32_t ink = shop_ink(), soft = STYLE == STYLE_BLOCKS ? WHITE : shop_soft();
+	int mine[PORTS_MAX];
+	const int n = port_mine(mine), at = place_of(mine, n, port_sel);
+	shop_panel(l->x, l->y, l->side, h);
+	ui_text(l->x + 18, l->y + 17, UI_BOLD, ink, 0, "Já no seu Xbox");
+	const float top = l->y + 50, step = 74, room = h - 58, most = n * step > room ? n * step - room : 0;
+	float want = scroll;
+	if (at >= 0) {
+		want = (at + 1) * step - want > room ? (at + 1) * step - room : want;
+		want = at * step < want ? at * step : want;
+	}
+	want = want > most ? most : want < 0 ? 0 : want;
+	scroll += (want - scroll) * 0.3f;
+	if (!n)
+		short_lines(l->x + 18, top + 25, UI_BODY, 1, soft, l->side - 30, 23, 3, ports_looked() ? "O que você baixar aparece aqui." : "Olhando o HD...");
+	ui_clip(l->x, top - 4, l->side, room + 6);
+	for (int k = 0; k < n; k++) {
+		const int i = mine[k];
+		const float x = l->x + 10, y = top + k * step - scroll, w = l->side - 20;
+		if (y > top + room || y + step < top)
+			continue;
+		const bool busy = port_busy(i);
+		if (i == port_sel) {
+			const uint32_t back = STYLE == STYLE_SWITCH ? 0x182D2D30 : 0x2EFFFFFF;
+			ui_round(x, y, w, step, l->r_small + 5, back, back);
+			if (on_mine)
+				ui_border(x, y, w, step, l->r_small + 5, 3, STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? ACCENT : WHITE);
+		}
+		port_tile(i, x + 8, y + 8, 48, 58, l->r_small);
+		ui_text(x + 68, y + (busy ? 10 : 16), UI_BOLD, ink, w - 74, port_at(i)->name);
+		ui_text(x + 68, y + (busy ? 33 : 39), UI_SMALL, soft, w - 74,
+			busy ? port_doing() : port_state(i) == PORT_DONE ? port_old(i) ? "Tem versão nova" : "Pronto" : port_state(i) == PORT_LACKS ? "Falta arquivo" : "Parou no meio");
+		if (busy) {
+			ui_round(x + 68, y + 57, w - 80, 5, 2.5f, fade(ink, 0.25f), fade(ink, 0.25f));
+			ui_round(x + 68, y + 57, (w - 80) * package_progress(), 5, 2.5f, ink, ink);
+		}
+	}
+	ui_noclip();
+
+	const float y = bottom - box;
+	shop_panel(l->x, y, l->side, box);
+	float free_gb, total_gb;
+	const bool known = ports_space(&free_gb, &total_gb);
+	char line[32];
+	snprintf(line, sizeof line, known ? "%.0f GB livres" : "...", free_gb);
+	ui_text(l->x + 18, y + 16, UI_SMALLB, ink, 0, l->side < 220 ? "HD" : "HD do Xbox");
+	right_text(l->x + l->side - 18, y + 16, UI_SMALL, ink, line);
+	const float bar = l->side - 36, used = known ? (total_gb - free_gb) / total_gb : 0;
+	ui_round(l->x + 18, y + 50, bar, 8, 4, fade(ink, 0.28f), fade(ink, 0.28f));
+	if (used > 0.04f)
+		ui_round(l->x + 18, y + 50, bar * (used > 1 ? 1 : used), 8, 4, ink, ink);
+}
+
+static void shop_hero(int i, uint32_t mood)
+{
+	const ShopLook *l = shop_look();
+	const Port *p = port_at(i);
+	const float x = l->x + l->side + l->gap, w = l->w - l->side - l->gap, tx = x + 28, b = shop_button_high();
+	if (STYLE == STYLE_SHELF)
+		ui_shadow(x, l->y + 10, w, l->hero, l->r_hero, 30, 0x70000000);
+	port_scene(i, mood, x, l->y, w, l->hero, l->r_hero, 0.74f);
+	char line[4][128];
+	const int lines = split_lines(line, UI_BODY, 1, 410, 2, p->phrase);
+	// o bloco de texto fica no meio da altura
+	float y = l->y + (l->hero - (25 + 8 + l->high + 8 + lines * 26 + 14 + 20 + 20 + b)) / 2;
+	shop_badge(tx, y, port_badge(i));
+	y += 33;
+	shop_title(tx, y, 1, w * 0.62f, p->name);
+	y += l->high + 8;
+	for (int k = 0; k < lines; k++, y += 26)
+		ui_text(tx, y, UI_BODY, WHITE, 0, line[k]);
+	y += 14;
+	shop_note(i, tx, y);
+	y += 40;
+	const float used = port_main_button(i, tx, y, false);
+	shop_button(tx + used + 12, y, ICON_INFO, "Detalhes", false, false, 0);
+}
+
+static void shop_row(int n, const int *row)
+{
+	static float scroll;
+	const ShopLook *l = shop_look();
+	const float x0 = l->x + l->side + l->gap, step = l->wide + l->between, end = STYLE == STYLE_BLOCKS ? l->x + l->w : 1280;
+	const int at = place_of(row, n, port_sel);
+	const float most = n * step - l->between - (l->x + l->w - x0);
+	float want = (at - 2) * step;
+	want = want > most ? most : want;
+	want = want < 0 ? 0 : want;
+	scroll += (want - scroll) * 0.25f;
+	if (scroll - want < 0.5f && want - scroll < 0.5f)
+		scroll = want;
+	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM)
+		ui_text(x0, 424, UI_BOLD, WHITE, 0, port_tab ? port_tabs[port_tab] : "Ports e emuladores");
+	if (STYLE == STYLE_SHELF) {
+		// a tábua onde as caixas ficam em pé, só do lado delas
+		const float y = l->row + l->tall;
+		ui_rect(x0 - 12, y, 1280 - x0 + 12, 16, 0xFF6B4A2E);
+		ui_gradient(x0 - 12, y, 1280 - x0 + 12, 4, 0x57FFFFFF, 0x1FFFFFFF);
+		ui_gradient(x0 - 12, y + 4, 1280 - x0 + 12, 12, 0x30000000, 0x80000000);
+	}
+	ui_clip(x0 - 10, l->row - 12, end - x0 + (end < 1280 ? 16 : 10), l->tall + (STYLE == STYLE_SHELF ? 12 : 24));
+	for (int k = 0; k < n; k++) {
+		const float x = x0 + k * step - scroll, y = l->row;
+		if (x > end || x + l->wide < x0 - 10)
+			continue;
+		const int i = row[k];
+		if (STYLE == STYLE_SHELF) {
+			ui_shadow(x + 4, y + 8, l->wide, l->tall - 6, 6, 18, 0x80000000);
+			ui_round(x, y, l->wide, l->tall, 5, 0xFF2A2623, 0xFF1B1816);
+			port_tile(i, x + 8, y + 4, l->wide - 12, l->tall - 8, 3);
+			box_edge(x, y, 8, l->tall, 4);
+		} else {
+			if (STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE)
+				ui_shadow(x, y + 5, l->wide, l->tall, l->r_cover, 16, 0x50000000);
+			port_tile(i, x, y, l->wide, l->tall, l->r_cover);
+		}
+		const float dark = 76;
+		ui_round(x, y + l->tall - dark, l->wide, dark, l->r_cover, 0x00000000, 0xF0000000);
+		centered(x + l->wide / 2, y + l->tall - 30, UI_BOLD, WHITE, l->wide - 14, port_at(i)->name);
+		if (port_busy(i)) {
+			ui_round(x + 12, y + l->tall - 42, l->wide - 24, 5, 2.5f, 0x60FFFFFF, 0x60FFFFFF);
+			ui_round(x + 12, y + l->tall - 42, (l->wide - 24) * package_progress(), 5, 2.5f, WHITE, WHITE);
+		} else if (port_state(i) == PORT_DONE) {
+			ui_circle(x + l->wide - 20, y + 20, 26, 0xB0000000);
+			ui_icon(ICON_CHECK, x + l->wide - 28, y + 12, 16, 0xFF7FE063);
+		}
+		if (k == at)
+			ui_ring(x, y, l->wide, l->tall, l->r_cover, 0, on_mine ? 2 : 4, STYLE == STYLE_SWITCH ? ACCENT : on_mine ? 0x80FFFFFF : WHITE);
+	}
+	ui_noclip();
+}
+
+static void draw_shop(int i, uint32_t mood)
+{
+	const ShopLook *l = shop_look();
+	int row[PORTS_MAX];
+	const int n = port_row(row);
+	shop_floor(mood);
+	shop_top();
+	shop_hero(i, STYLE == STYLE_SHELF ? shade(mood, 0.55f) : mood);
+	shop_row(n, row);
+	shop_side(l->row + l->tall);
+	char where[24];
+	snprintf(where, sizeof where, "%d de %d", place_of(row, n, i) + 1, n);
+	const bool busy = port_busy(i);
+	const Hint list[] = { { "A", port_action(i) }, { "Y", "Detalhes" }, { "X", busy ? "Cancelar" : "Remover" } };
+	const bool cancel = busy && package_state() != PACKAGE_REMOVING;
+	if (busy)
+		shop_hints(list + 1, cancel ? 2 : 1, where, false);
+	else
+		shop_hints(list, port_state(i) != PORT_NEW && !port_by_hand(i) ? 3 : 2, where, false);
+}
+
+// ---- telas cheias ----
+
+static void port_page(int i, uint32_t mood, float part)
+{
+	ui_rect(0, 0, 1280, 720, mood);
+	port_scene(i, mood, 0, 0, 1280, 560, 0, part);
+	ui_gradient(0, 252, 1280, 309, mood & 0xFFFFFF, mood);
+	const float x = shop_look()->x;
+	ui_icon(ICON_BACK, x, 35, 22, WHITE);
+	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM)
+		ui_text(x + 32, 38, UI_TINY, WHITE, 0, "LOJA");
+	else
+		ui_text(x + 32, 35, UI_BOLD, WHITE, 0, "Loja");
+}
+
+enum { PB_MAIN, PB_UPDATE, PB_REMOVE };
+
+static int port_buttons(int i, int out[3])
+{
+	int n = 0;
+	out[n++] = PB_MAIN;
+	if (port_state(i) != PORT_NEW && !port_busy(i)) {
+		if (port_old(i))
+			out[n++] = PB_UPDATE;
+		if (!port_by_hand(i))
+			out[n++] = PB_REMOVE;
+	}
+	return n;
+}
+
+static void draw_port_details(int i, uint32_t mood)
+{
+	const ShopLook *l = shop_look();
+	const Port *p = port_at(i);
+	port_page(i, mood, 0.8f);
+	const float grow = l->title == UI_BIG ? 1.35f / (l->size / 0.94f) : l->title == UI_WIDE ? 1.35f : 1.33f;
+	char line[4][128];
+	const int lines = split_lines(line, UI_NAME, 1, 500, 3, p->phrase);
+	float y = 120;
+	shop_badge(l->x, y, port_badge(i));
+	y += 35;
+	shop_title(l->x, y, grow, 760, p->name);
+	y += l->high * grow + 10;
+	for (int k = 0; k < lines; k++, y += 30)
+		ui_text(l->x, y, UI_NAME, WHITE, 0, line[k]);
+	y += 16;
+	shop_note(i, l->x, y);
+	y += 46;
+	int buttons[3];
+	const int n = port_buttons(i, buttons);
+	port_button = port_button >= n ? n - 1 : port_button;
+	float x = l->x;
+	for (int k = 0; k < n; k++) {
+		const bool lit = k == port_button && n > 1;
+		x += 14 + (buttons[k] == PB_MAIN ? port_main_button(i, x, y, lit)
+			: shop_button(x, y, buttons[k] == PB_UPDATE ? ICON_REFRESH : ICON_CLOSE, buttons[k] == PB_UPDATE ? "Atualizar" : "Remover", false, lit, 0));
+	}
+	// ficha
+	char size[24], where[128], needs[72];
+	size_text(p->size, size, sizeof size);
+	snprintf(where, sizeof where, "%s", p->folder);
+	char *slash = strchr(where, '\\');
+	if (slash) {
+		char rest[96];
+		snprintf(rest, sizeof rest, "%s", slash + 1);
+		snprintf(slash, sizeof where - (size_t)(slash - where), ", %s", strrchr(rest, '\\') ? strrchr(rest, '\\') + 1 : rest);
+	}
+	snprintf(needs, sizeof needs, "%s", p->needs[0] ? p->needs : "Nada seu");
+	if (needs[0] >= 'a' && needs[0] <= 'z')
+		needs[0] = (char)(needs[0] - 32);
+	const struct {
+		const char *name, *text;
+	} facts[] = { { "Precisa de", needs }, { "Tamanho", size }, { "Versão", p->version }, { "Vai para", where }, { "Feito por", p->author },
+		{ "Licença", p->licence } };
+	const float step = l->w / 6;
+	for (int k = 0; k < 6; k++) {
+		const float fx = l->x + k * step;
+		ui_text(fx, 548, UI_SMALL, 0xFFCED2D6, step - 20, facts[k].name);
+		char part[4][128];
+		const int m = split_lines(part, UI_BOLD, 1, step - 22, 3, facts[k].text);
+		for (int j = 0; j < m; j++)
+			ui_text(fx, 571 + j * 24, UI_BOLD, WHITE, step - 20, part[j]);
+	}
+	const bool cancel = port_busy(i) && package_state() != PACKAGE_REMOVING;
+	const char *act = port_busy(i) ? "Cancelar" : buttons[port_button] == PB_UPDATE ? "Atualizar" : buttons[port_button] == PB_REMOVE ? "Remover" : port_action(i);
+	const Hint list[] = { { port_busy(i) ? "X" : "A", act }, { "B", "Voltar" } };
+	const bool none = port_busy(i) && !cancel;
+	shop_hints(list + none, 2 - none, "Baixa direto da página oficial do projeto", true);
+}
+
+static void draw_port_lacks(int i, uint32_t mood)
+{
+	const ShopLook *l = shop_look();
+	const Port *p = port_at(i);
+	port_page(i, mood, 0.62f);
+	char title[96], line[4][128], text[3][200], ip[32];
+	port_note(i, title, sizeof title);
+	shop_title(l->x, 92, l->title == UI_WIDE ? 0.9f : l->title == UI_POSTER ? 0.84f : 0.8f, 700, title);
+	const float grow = l->title == UI_WIDE ? 0.9f : 0.84f;
+	float y = 100 + l->high * grow;
+	char about[160];
+	snprintf(about, sizeof about, strstr(p->needs, " seu") ? "O %s já está instalado. O resto é seu: copie do PC."
+		: "O %s já está instalado. Esta parte vem de outro lugar.", p->name);
+	int n = split_lines(line, UI_BODY, 1, 560, 2, about);
+	for (int k = 0; k < n; k++, y += 26)
+		ui_text(l->x, y, UI_BODY, WHITE, 0, line[k]);
+	y += 22;
+	char pick_up[64];
+	snprintf(pick_up, sizeof pick_up, "Pegue %s", p->lacks);
+	snprintf(text[0], sizeof text[0], "%s", p->tip);
+	if (!ftp_on || !ftp_allowed)
+		snprintf(text[1], sizeof text[1], "O FTP está desligado. Ligue em Configurações, Rede, ou use um pendrive.");
+	else if (online(ip))
+		snprintf(text[1], sizeof text[1], "Num programa de FTP, abra %s, porta 2121. Um pendrive também serve.", ip);
+	else
+		snprintf(text[1], sizeof text[1], "Falta ligar o Xbox na rede. Um pendrive também serve.");
+	// "roms\*" quer dizer dentro da pasta roms
+	char sub[96];
+	snprintf(sub, sizeof sub, "%s", p->check);
+	sub[strcspn(sub, "|")] = 0;
+	char *star = strstr(sub, "\\*");
+	if (star)
+		*star = 0;
+	snprintf(text[2], sizeof text[2], "Hdd1\\%s%s%s", p->folder, star ? "\\" : "", star ? sub : "");
+	const char *const steps[] = { pick_up, "Abra o Xbox no PC pelo FTP", "Copie para esta pasta do HD" };
+	for (int k = 0; k < 3; k++) {
+		char number[4];
+		snprintf(number, sizeof number, "%d", k + 1);
+		if (l->title == UI_POSTER)
+			ui_text(l->x, y + 3, UI_POSTER_SMALL, WHITE, 0, number);
+		else
+			ui_text(l->x, y - 4, UI_TITLE, WHITE, 0, number);
+		ui_text(l->x + 52, y, UI_NAME, WHITE, 600, steps[k]);
+		n = split_lines(line, UI_BODY, 1, 540, 3, text[k]);
+		for (int j = 0; j < n; j++)
+			ui_text(l->x + 52, y + 30 + j * 24, UI_BODY, 0xFFE3E5E7, 0, line[j]);
+		y += 30 + n * 24 + 18;
+	}
+	shop_button(l->x, y + 4, ICON_CHECK, port_asked > 0 ? "Procurando..." : "Já copiei", true, false, 0);
+	shop_hints((const Hint[]){ { "A", "Já copiei" }, { "B", "Deixar para depois" } }, 2, NULL, true);
+}
+
+static void draw_port_remove(int i)
+{
+	ui_rect(0, 0, 1280, 720, 0xA8000000);
+	const float w = 540, h = 232, x = 640 - w / 2, y = 360 - h / 2, r = shop_look()->r_hero;
+	ui_round(x, y, w, h, r > 8 ? r : 8, 0xFF1A1D22, 0xFF1A1D22);
+	char line[64];
+	snprintf(line, sizeof line, "Remover %s?", port_at(i)->name);
+	ui_text(x + 32, y + 30, UI_HEAD, WHITE, w - 64, line);
+	ui_text(x + 32, y + 74, UI_BODY, 0xFFE3E5E7, w - 64, "Sai do HD só o que a loja instalou.");
+	ui_text(x + 32, y + 100, UI_BODY, 0xFFE3E5E7, w - 64, "Os arquivos que você copiou continuam lá.");
+	const float b = y + h - 28 - shop_button_high(), used = shop_key_button(x + 32, b, "A", "Remover", true);
+	shop_key_button(x + 44 + used, b, "B", "Cancelar", false);
+}
+
+static void draw_ports(void)
+{
+	if (port_sel >= ports_count())
+		port_sel = 0;
+	if (!ports_count()) {
+		shop_floor(BG);
+		return;
+	}
+	still++;
+	const int i = port_sel, under_it = shop == SHOP_REMOVE ? shop_from : shop;
+	const uint32_t mood = wall_now(port_mood(i));
+	if (under_it == SHOP_DETAILS)
+		draw_port_details(i, mood);
+	else if (under_it == SHOP_LACKS)
+		draw_port_lacks(i, mood);
+	else
+		draw_shop(i, mood);
+	if (shop == SHOP_REMOVE)
+		draw_port_remove(i);
+}

@@ -14,6 +14,7 @@ typedef struct {
 	char sha256[65];
 	uint32_t size;      // do arquivo baixado
 	uint32_t open_size; // depois de aberto, para conferir o espaço antes de baixar; 0 se não sabe
+	char title[32]; // nome para mostrar, no lugar do nome da pasta
 	char version[24];
 	char folder[160];  // onde instalar, "hdd:\\Games\\Balatro360"; se o zip tem uma pasta só na raiz, ela é trocada por esta
 	char file[43];     // nome do arquivo que não é zip
@@ -37,6 +38,8 @@ int package_look(const char *folder, char *version, size_t size);
 // Tira o que foi instalado e as pastas que ficarem vazias, em segundo plano. O que a pessoa copiou fica.
 bool package_remove(const char *folder);
 bool package_left_over(void); // depois de PACKAGE_REMOVED: ficou algo da pessoa na pasta
+// O nome guardado na instalação; false se a pasta não veio da loja.
+bool package_title(const char *folder, char *out, size_t size);
 // O arquivo foi posto pela instalação? name é relativo à pasta.
 bool package_owns(const char *folder, const char *name);
 

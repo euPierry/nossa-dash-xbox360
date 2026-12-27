@@ -41,6 +41,9 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 - Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
   mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
+- Loja de ports (menu > Loja de ports): baixa, instala e remove ports e emuladores de código aberto, direto da página
+  oficial de cada projeto. A dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o que
+  copiar e para onde. A lista fica em [loja/ports.txt](loja/ports.txt)
 
 ## Instalar
 
@@ -110,6 +113,8 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
+| `ports.c`, `ports.inc` | Lista e tela da Loja de ports |
+| `package.c` | Baixa um zip ou xex para o HD, confere, instala e remove |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.

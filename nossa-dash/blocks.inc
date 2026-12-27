@@ -193,10 +193,9 @@ static void enter_page(int to, bool from_left)
 
 // ---- desenho ----
 
-// Texto em poucas linhas, com o meio em cy; o que não couber na última termina em "…". Devolve quantas usou.
-static int short_lines(float x, float cy, UiFont font, float size, uint32_t argb, float w, float step, int max, const char *s)
+// Quebra o texto em até max linhas; o que não couber fica na última, para o "…" de ui_text. Devolve quantas usou.
+static int split_lines(char line[4][128], UiFont font, float size, float w, int max, const char *s)
 {
-	char line[4][128];
 	int n = 0;
 	max = max > 4 ? 4 : max;
 	while (*s && n < max) {
@@ -217,6 +216,14 @@ static int short_lines(float x, float cy, UiFont font, float size, uint32_t argb
 		while (*s == ' ')
 			s++;
 	}
+	return n;
+}
+
+// Texto em poucas linhas, com o meio em cy; o que não couber na última termina em "…". Devolve quantas usou.
+static int short_lines(float x, float cy, UiFont font, float size, uint32_t argb, float w, float step, int max, const char *s)
+{
+	char line[4][128];
+	const int n = split_lines(line, font, size, w, max, s);
 	for (int i = 0; i < n; i++)
 		ui_text_sized(x, cy + (i - n / 2.0f) * step, font, size, argb, w, line[i]);
 	return n;

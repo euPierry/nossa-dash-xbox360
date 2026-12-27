@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, DETAILS, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, DETAILS, PORTS, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };
@@ -541,19 +541,20 @@ static void draw_settings(void)
 
 static int menu_sel;
 static float menu_slide;
-static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Copiar disco", "Arquivos", "Rede e FTP",
+static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Loja de ports", "Copiar disco", "Arquivos", "Rede e FTP",
 	"Controles e Bluetooth", "Trocar de perfil", "Configurações", "Energia" };
-static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
+static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DOWNLOAD, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
 static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_GEAR, ICON_HIDE, ICON_CLOSE };
 static const char *const power_items[] = { "Desligar", "Reiniciar", "Cancelar" };
 static const UiIcon power_icons[] = { ICON_POWER, ICON_REFRESH, ICON_CLOSE };
-enum { MENU_ITEMS = 10, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
+enum { MENU_ITEMS = 11, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)
 {
 	const bool side = STEAMY || STYLE == STYLE_PS5;
-	const float step = 56, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
+	// com mais de dez itens as linhas ficam mais juntas, para caber na altura da tela
+	const float step = n > 10 ? 50 : 56, tall = step - 4, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
 	const float open = 1 - menu_slide;
 	const float x = STEAMY ? -menu_slide * w : STYLE == STYLE_PS5 ? 1280 - w * open : (1280 - w) / 2;
 	const float y = side ? 0 : (720 - h) / 2 - 10 + menu_slide * 24;
@@ -573,24 +574,24 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 		const bool lit = i == menu_sel;
 		uint32_t colour = lit ? TEXT : STYLE == STYLE_TAHOE || STYLE == STYLE_SWITCH ? TEXT : DIM, ink = colour;
 		if (lit && STYLE == STYLE_TAHOE) {
-			ui_round(x + 14, ry, w - 28, 52, 14, ACCENT, ACCENT);
+			ui_round(x + 14, ry, w - 28, tall, 14, ACCENT, ACCENT);
 			colour = ink = WHITE;
 		} else if (lit && STEAMY) {
-			ui_rect(x, ry, w, 52, WHITE);
+			ui_rect(x, ry, w, tall, WHITE);
 			colour = ink = BG;
 		} else if (lit && STYLE == STYLE_PS5) {
-			ui_round(x + 16, ry, w - 32, 52, 14, CARD, CARD);
-			ui_ring(x + 16, ry, w - 32, 52, 14, 0, 3, WHITE);
+			ui_round(x + 16, ry, w - 32, tall, 14, CARD, CARD);
+			ui_ring(x + 16, ry, w - 32, tall, 14, 0, 3, WHITE);
 		} else if (lit && STYLE == STYLE_XBOX) {
-			ui_round(x + 14, ry, w - 28, 52, 8, ACCENT, ACCENT);
+			ui_round(x + 14, ry, w - 28, tall, 8, ACCENT, ACCENT);
 		} else if (lit) {
-			ui_ring(x + 18, ry + 3, w - 36, 46, 10, 0, 4, ACCENT);
+			ui_ring(x + 18, ry + 3, w - 36, tall - 6, 10, 0, 4, ACCENT);
 			colour = ink = ACCENT;
 		} else if (STYLE == STYLE_TAHOE) {
 			ink = 0xFF0A6CF0;
 		}
-		ui_icon(icons[i], x + 34, ry + 13, 26, fade(ink, a));
-		ui_text(x + 76, ry + 15, lit ? UI_BOLD : UI_BODY, fade(colour, a), w - 100, names[i]);
+		ui_icon(icons[i], x + 34, ry + tall / 2 - 13, 26, fade(ink, a));
+		ui_text(x + 76, ry + tall / 2 - 11, lit ? UI_BOLD : UI_BODY, fade(colour, a), w - 100, names[i]);
 	}
 	if (confirm >= 0) {
 		const char *note = "Aperte A de novo para confirmar";

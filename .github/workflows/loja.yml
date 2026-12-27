@@ -24,13 +24,6 @@ jobs:
           nossa-dash/testes/rodar.sh
       - name: Lista
         run: python3 tools/loja.py conferir
-      - name: Olhar o 360Sweeper
-        run: |
-          curl -sSLo /tmp/s.zip https://github.com/XenonWojtan/360sweeper/releases/download/v1_0_1/360sweeperv1.0.1.zip
-          mkdir /tmp/s && cd /tmp/s && unzip -q ../s.zip
-          strings -n 5 65656565/00080000/360sweeper | head -80; echo ======; strings -el -n 4 65656565/00080000/360sweeper | head -20
-          echo ======; strings -n 6 65656565/00080000/360sweeper.xex | grep -iE 'game:|content|xex|hdd|d:' | head -40
-          xxd 65656565/00080000/360sweeper.xex | head -20
       - name: Últimas versões publicadas
         env:
           GITHUB_TOKEN: ${{ github.token }}

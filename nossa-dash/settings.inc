@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, DETAILS, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, DETAILS, STORE, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };
@@ -8,7 +8,8 @@ static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_US
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_FOLDERS, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE, DO_CHAT };
+	DO_RESTART, DO_OFF, DO_XEXMENU, DO_SETUP, DO_FTP, DO_SCAN, DO_DEVICE, DO_FILES, DO_DISC, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE, DO_CHAT, DO_STORE };
+enum { LOOK_ROW = 100 }; // em arg de ROW_THEME: daqui em diante, os temas da comunidade instalados
 
 typedef struct {
 	int kind, action, arg;
@@ -19,7 +20,7 @@ typedef struct {
 	float x, y, w, h;
 } Row;
 
-enum { MAX_ROWS = 28 };
+enum { MAX_ROWS = 48 };
 static Row rows[MAX_ROWS];
 static int row_count;
 static int section, row_sel;
@@ -73,10 +74,20 @@ static void build_rows(void)
 	row_count = 0;
 	if (section == SEC_LOOK) {
 		for (int i = 0; i < THEMES; i++) {
+			if (!owns(i))
+				continue;
 			Row *r = add_row(ROW_THEME, DO_THEME, ICON_PALETTE, themes[i].name, "", "");
 			r->arg = i;
-			r->on = i == theme;
+			r->on = i == theme && !skin[0];
 		}
+		const Look *mine;
+		const int extra = looks_installed(&mine);
+		for (int i = 0; i < extra; i++) {
+			Row *r = add_row(ROW_THEME, DO_THEME, ICON_PALETTE, mine[i].name, "", "");
+			r->arg = LOOK_ROW + i;
+			r->on = !strcmp(mine[i].id, skin);
+		}
+		add_row(ROW_LINK, DO_STORE, ICON_PALETTE, "Loja de temas", "Mais estilos e os temas da comunidade", "");
 		snprintf(line, sizeof line, "%d%%", screen_size);
 		add_row(ROW_SLIDER, DO_SIZE, ICON_TV, "Tamanho da imagem", "Esquerda e direita, se a TV corta as bordas", line);
 		add_switch(DO_STATS, ICON_ACTIVITY, "Desempenho na tela", "Quadros por segundo, memória e espaço", show_stats);
@@ -166,6 +177,16 @@ static void build_rows(void)
 	}
 }
 
+// Em Aparência, a linha do tema em uso.
+static int look_row(void)
+{
+	build_rows();
+	for (int i = 0; i < row_count; i++)
+		if (rows[i].kind == ROW_THEME && rows[i].on)
+			return i;
+	return 0;
+}
+
 // área das opções em cada estilo
 typedef struct {
 	float x, y, w, bottom, gap, row, tall, thumb;
@@ -238,11 +259,16 @@ static int move_rows(int dx, int dy)
 
 static void theme_thumb(const Row *r, float x, float y, float w, float h, float radius)
 {
-	const Cover *c = art_get((Art)(ART_LOOK + r->arg));
+	const Look *mine;
+	const int look = r->arg - LOOK_ROW;
+	const bool own = look >= 0 && look < looks_installed(&mine);
+	const int style = own ? mine[look].base : r->arg < THEMES ? r->arg : STYLE_STEAM;
+	const Cover *c = own && looks_preview(&mine[look])[0] ? banner_get(looks_preview(&mine[look])) : art_get((Art)(ART_LOOK + style));
+	const uint32_t back = own ? mine[look].colours[0] : themes[style].bg;
 	if (c)
-		fill_image(&c->texture, 16 / 9.0f, false, x, y, w, h, radius, WHITE);
+		fill_image(&c->texture, (float)c->width / c->height, false, x, y, w, h, radius, WHITE);
 	else
-		ui_round(x, y, w, h, radius, themes[r->arg].bg, themes[r->arg].bg);
+		ui_round(x, y, w, h, radius, back, back);
 }
 
 static void draw_row(const Row *r, float y, bool lit, bool first, bool last)
@@ -541,19 +567,20 @@ static void draw_settings(void)
 
 static int menu_sel;
 static float menu_slide;
-static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Copiar disco", "Arquivos", "Rede e FTP",
+static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Loja de temas", "Copiar disco", "Arquivos", "Rede e FTP",
 	"Controles e Bluetooth", "Trocar de perfil", "Configurações", "Energia" };
-static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
+static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_PALETTE, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
 static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_GEAR, ICON_HIDE, ICON_CLOSE };
 static const char *const power_items[] = { "Desligar", "Reiniciar", "Cancelar" };
 static const UiIcon power_icons[] = { ICON_POWER, ICON_REFRESH, ICON_CLOSE };
-enum { MENU_ITEMS = 10, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
+enum { MENU_ITEMS = 11, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)
 {
 	const bool side = STEAMY || STYLE == STYLE_PS5;
-	const float step = 56, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
+	// mais de dez opções só cabem na altura da tela um pouco mais juntas
+	const float step = n > 10 ? 50 : 56, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
 	const float open = 1 - menu_slide;
 	const float x = STEAMY ? -menu_slide * w : STYLE == STYLE_PS5 ? 1280 - w * open : (1280 - w) / 2;
 	const float y = side ? 0 : (720 - h) / 2 - 10 + menu_slide * 24;
@@ -783,7 +810,7 @@ static void draw_setup(int step, bool covers, bool boot)
 		"Abrir ao ligar o Xbox?", "Ajuste o tamanho da imagem", "Tudo pronto" };
 	static const char *const texts[SETUP_STEPS] = {
 		"Em poucos passos o seu Xbox 360 fica com a sua cara. Tudo pode ser mudado depois em Configurações.",
-		"A tela inteira muda na hora. Use esquerda e direita para ver cada um.",
+		"A tela muda na hora: use esquerda e direita para ver cada um. Os outros ficam na Loja de temas, no menu.",
 		"Com internet, a dash busca a capa, o fundo e os prints de cada jogo que está no HD.",
 		"Ligado, o console entra direto aqui. Segurando RB ao ligar, ele abre a tela da Microsoft.",
 		"Use esquerda e direita até a moldura aparecer inteira na TV.",

@@ -1,0 +1,5 @@
+nome Switch rosa
+autor Nossa Dash
+descricao O Switch 2 com fundo rosado e destaque cereja.
+base switch-2
+cores FFF9E9EE FF3A2129 FF8A6470 FFFFFFFF 403A2129 FFD62F6B FFFDF4F7

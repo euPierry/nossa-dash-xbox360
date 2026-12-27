@@ -1,0 +1,27 @@
+# Gerado por temas/gerar.py. Não mude aqui: mude a pasta do tema.
+[tema]
+id blocos-laranja
+nome Blocos laranja
+autor Nossa Dash
+descricao Os blocos do Xbox 360 em laranja, sobre um fundo escuro.
+base xbox-360
+cores FF1E1612 FFFFFFFF FFD6C8BE FF3A2A20 1AFFFFFF FFD9660F FF281D17
+papel blocos-laranja/papel.jpg 13016 565851b49ac337457c0632b350b94039dad3e5eb5d5684aceda3bc3494da3b4a
+previa blocos-laranja/previa.jpg 52296 13912658be5d3fc2ea3f0a53ec40f01cfa08a06c7b18bc491310009e7b812e1f
+[tema]
+id menta
+nome Menta
+autor Nossa Dash
+descricao O Tahoe em verde claro, com papel de parede próprio.
+base tahoe
+cores FF4FC49A FF0B2A20 FF2C5747 66FFFFFF 1A0B2A20 FF0E9F6E FFE6F8F0
+papel menta/papel.jpg 46287 ac5b7ea975e52645bd1fc0c50a051f9789969eb1c274be5ff9e4e6e6f05db6df
+previa menta/previa.jpg 61963 78a1641f4155c29d953297b216070c8e5595be1f32434af1a8e11b9c566b5a9c
+[tema]
+id switch-rosa
+nome Switch rosa
+autor Nossa Dash
+descricao O Switch 2 com fundo rosado e destaque cereja.
+base switch-2
+cores FFF9E9EE FF3A2129 FF8A6470 FFFFFFFF 403A2129 FFD62F6B FFFDF4F7
+previa switch-rosa/previa.jpg 44674 2b6ebc480869375bc56c51575b34037466d3a1b94c21c64941633a60f72ccc40

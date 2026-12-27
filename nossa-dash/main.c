@@ -19,6 +19,7 @@
 #include "community.h"
 #include "covers.h"
 #include "ftp.h"
+#include "looks.h"
 #include "system.h"
 #include "transfer.h"
 #include "update.h"
@@ -68,7 +69,6 @@ static struct {
 } opens[MAX_ITEMS];
 static int open_count;
 static bool reverse_order;
-static int theme;
 static bool download_covers = true;
 static bool ftp_allowed = true;
 static bool show_stats;
@@ -80,6 +80,7 @@ static int folder_count;
 static char hidden[MAX_ITEMS][256];
 static int hidden_count;
 
+#include "styles.inc"
 #include "drives.inc"
 #include "profiles.inc"
 
@@ -98,6 +99,9 @@ static void save_data(void)
 		return;
 	fprintf(f, "O %d\n", reverse_order);
 	fprintf(f, "E %d\n", theme);
+	fprintf(f, "I %X\n", (unsigned)owned);
+	if (skin[0])
+		fprintf(f, "S %s\n", skin);
 	fprintf(f, "C %d\n", download_covers);
 	fprintf(f, "N %d\n", ftp_allowed);
 	fprintf(f, "D %d\n", show_stats);
@@ -124,6 +128,7 @@ static void load_data(void)
 	FILE *f = fopen("game:\\dados.txt", "rb");
 	if (!f)
 		return;
+	bool had_store = false, first_version = true;
 	char line[300];
 	while (fgets(line, sizeof line, f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -143,12 +148,18 @@ static void load_data(void)
 			hidden_profiles[hidden_profile_count++] = strtoull(line + 2, NULL, 16);
 		else if (line[0] == 'D')
 			show_stats = line[2] == '1';
-		else if (line[0] == 'K')
+		else if (line[0] == 'K') {
 			chat_auto = line[2] == '1';
+			first_version = false; // a 0.2 ainda não guardava esta linha
+		} else if (line[0] == 'I') {
+			owned = (uint32_t)strtoul(line + 2, NULL, 16);
+			had_store = true;
+		} else if (line[0] == 'S')
+			snprintf(skin, sizeof skin, "%.31s", line + 2);
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '9' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '0' + THEMES ? line[2] - '0' : STYLE_STEAM;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -169,6 +180,7 @@ static void load_data(void)
 			snprintf(hidden[hidden_count++], 256, "%.255s", line + 2);
 	}
 	fclose(f);
+	open_styles(had_store, first_version);
 }
 
 static void toggle_favorite(const char *path)
@@ -935,6 +947,8 @@ static void open_who(void)
 }
 
 static void open_community(void);
+static void open_store(void);
+static void input_home(uint16_t pressed, int dx, int dy);
 
 static void go(int target)
 {
@@ -973,6 +987,9 @@ static void go(int target)
 	case GO_COMMUNITY:
 		open_community();
 		break;
+	case GO_STORE:
+		open_store();
+		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
 		break;
@@ -997,9 +1014,10 @@ static void open_options(void)
 	confirm = -1;
 }
 
-static void set_theme(int to)
+// look: um tema da comunidade feito sobre esse estilo, ou NULL. Quem chama guarda os ajustes, se for para ficar.
+static void set_look(int style, const Look *look)
 {
-	theme = to;
+	wear(style, look);
 	// do Catálogo em diante as abas não são as mesmas dos outros estilos
 	if (APART ? tab == 0 : tab >= TABS)
 		tab = APART ? 4 : 0;
@@ -1007,6 +1025,8 @@ static void set_theme(int to)
 	card = 0;
 	listed = -1; // a mesma aba pode ter outros itens no estilo novo
 }
+
+static void set_theme(int to) { set_look(to, NULL); }
 
 static void input_setup(uint16_t pressed, int dx)
 {
@@ -1029,6 +1049,8 @@ static void input_setup(uint16_t pressed, int dx)
 		covers_retry();
 		if (setup_boot != system_autoboot())
 			message = system_set_autoboot(setup_boot);
+		if (!skin[0])
+			owned |= BIT(theme); // o escolhido já fica instalado
 		save_data();
 		// só marca como feito aqui, no último passo
 		FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
@@ -1054,6 +1076,7 @@ static void open_panel(int which)
 #include "blocks.inc"
 #include "panels.inc"
 #include "shelf.inc"
+#include "store.inc"
 
 static void edit_choice(int item)
 {
@@ -1180,7 +1203,7 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_STORE, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
 		view = under;
@@ -1236,10 +1259,18 @@ static void act(const Row *r)
 	confirm = -1;
 	message = "";
 	switch (r->action) {
-	case DO_THEME:
-		set_theme(r->arg);
+	case DO_THEME: {
+		const Look *mine;
+		const int look = r->arg - LOOK_ROW;
+		if (look < 0)
+			set_theme(r->arg);
+		else if (look < looks_installed(&mine))
+			set_look(mine[look].base, &mine[look]);
 		save_data();
-		listed = -1;
+		break;
+	}
+	case DO_STORE:
+		open_store();
 		break;
 	case DO_STATS:
 		show_stats = !show_stats;
@@ -1371,7 +1402,7 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 		}
 		if ((pressed & INPUT_GAMEPAD_A) || dx > 0) {
 			in_rows = true;
-			row_sel = section == SEC_LOOK ? theme : 0;
+			row_sel = section == SEC_LOOK ? look_row() : 0;
 		} else if (pressed & INPUT_GAMEPAD_B) {
 			if (section == SEC_PADS)
 				link_leave();
@@ -1679,7 +1710,7 @@ static void open_block(const Block *b)
 		ctab = b->arg;
 	} else if (b->act == TO_SECTION) {
 		open_settings(b->arg, true);
-		row_sel = b->arg == SEC_LOOK ? theme : 0;
+		row_sel = b->arg == SEC_LOOK ? look_row() : 0;
 	} else if (b->act == TO_RESCAN) {
 		refresh_all();
 	} else {
@@ -1849,6 +1880,10 @@ static void input(uint16_t pressed)
 		input_setup(pressed, dx);
 		return;
 	}
+	if (trying) {
+		input_trial(pressed, dx, dy);
+		return;
+	}
 	if (view == KEYS) {
 		input_keys(pressed, dx, dy);
 		return;
@@ -1896,6 +1931,8 @@ static void input(uint16_t pressed)
 		input_files(pressed, dx, dy);
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
+	else if (view == STORE)
+		input_store(pressed, dx);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;
@@ -1917,7 +1954,9 @@ static void draw(void)
 		draw_setup(setup_step, setup_covers, setup_boot);
 		return;
 	}
-	if (back == WHO)
+	if (back == STORE)
+		draw_store();
+	else if (back == WHO)
 		draw_who();
 	else if (back == COMMUNITY)
 		draw_community();
@@ -1956,6 +1995,8 @@ static void draw(void)
 		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
 		draw_panel(person, names, icons, PERSON_ITEMS);
 	}
+	if (trying)
+		draw_trial_bar();
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -2033,7 +2074,15 @@ int main(void)
 	}
 	link_system_drives();
 	drives_here = probe_drives(1); // dá nome às unidades antes de a lista guardada procurar as capas
+	looks_open(style_keys, THEMES);
 	load_data();
+	{
+		// um tema da comunidade que sumiu do HD deixa só o estilo de base dele
+		const Look *look = looks_find(skin);
+		wear(look ? look->base : theme, look);
+		if (!look)
+			owned |= BIT(theme);
+	}
 	load_edits();
 	load_list();
 	apply_edits(items, count);
@@ -2084,6 +2133,7 @@ int main(void)
 		if (view == WHO)
 			who_frame();
 		community_frame();
+		store_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

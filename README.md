@@ -25,7 +25,7 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
-- Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
+- Controles Bluetooth, se você tiver o plugin AnyLink 360 (até a 5.3) e um adaptador USB
 - Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
   mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
@@ -94,7 +94,7 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
-| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone e a TV |
+| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone, o fone do controle e a TV |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.

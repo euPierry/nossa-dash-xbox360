@@ -56,9 +56,15 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
   algumas operadoras e no 4G/5G), a ligação com aquela pessoa pode não fechar: ela fica com o fone amarelo na lista. Resolver
   todos os casos exigiria um servidor repassando o som.
 - **Som.** 16 kHz, um canal, IMA ADPCM em quadros de 20 ms (`sound.c`), uns 90 kbit/s para cada pessoa que ouve e só
-  enquanto alguém fala. Sai na TV, não no headset.
+  enquanto alguém fala. Sai no headset ligado no controle pelo AnyLink 360 (abaixo); com outro headset, na TV.
 - **Microfone** (`headset.c`): pelas funções `XamVoice*` do console, no jeito que o xenia-edge descreve. **Falta conferir num
   console.** O `dash.log` guarda o primeiro pacote e o formato que o microfone entregou.
+- **Headset em controle de Xbox One ou Series.** Com o plugin [AnyLink 360](https://github.com/Tupapa2712/AnyLink360) a partir
+  da 3.0, o controle ligado **por cabo USB** com um headset na entrada de 3,5 mm aparece para a dash como um headset de Xbox 360,
+  e a dash fala e ouve por ele. Pelo código do AnyLink 5.3 (dez/2026), o que não leva microfone até a dash:
+  - DualSense: só som, só por cabo, e desligado de fábrica no plugin; o microfone é pulado de propósito, porque derrubava o USB.
+  - Controle por Bluetooth: só os botões.
+  - Fone Bluetooth e headset USB: som sim; o microfone fica só dentro do plugin.
 
 ## Andamento
 

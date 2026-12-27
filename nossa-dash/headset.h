@@ -1,4 +1,4 @@
-// Microfone do headset e som da voz na TV, com as chamadas do console. Tudo em 16 kHz, um canal.
+// Microfone do headset e som da voz, no fone ou na TV, com as chamadas do console. Tudo em 16 kHz, um canal.
 #ifndef HEADSET_H
 #define HEADSET_H
 

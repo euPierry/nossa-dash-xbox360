@@ -196,27 +196,42 @@ void sound_headset_init(SoundHeadset *h)
 	sound_g726_init(&h->g726[1]);
 }
 
+enum { JUDGE = 150 }; // 3 s com som bastam; depois o formato fica
+
+void sound_headset_known(SoundHeadset *h, int format)
+{
+	h->best = format;
+	h->judged = JUDGE;
+}
+
 // Semelhança entre amostras próximas: alta em voz, perto de 0 em chiado. Compara de duas em duas, porque o mu-law aberto de
 // 8 para 16 kHz tem vizinhas parecidas até quando é chiado.
-static float likeness(const int16_t *pcm, float *power)
+static float likeness(const int16_t *pcm, int n, float *power)
 {
 	float same = 0, all = 1;
-	for (int i = 3; i < SOUND_FRAME; i += 2) {
+	for (int i = 3; i < n; i += 2) {
 		same += (float)pcm[i] * pcm[i - 2];
 		all += (float)pcm[i] * pcm[i];
 	}
-	*power = all / (SOUND_FRAME / 2);
+	*power = all / (n / 2);
 	return same / all;
 }
 
-void sound_headset(SoundHeadset *h, const uint8_t in[SOUND_FRAME / 2], int16_t pcm[SOUND_FRAME])
+int sound_headset(SoundHeadset *h, const uint8_t in[SOUND_FRAME / 2], int16_t pcm[SOUND_FRAME])
 {
-	enum { JUDGE = 150 }; // 3 s com som bastam; depois o formato fica
 	const bool judging = h->judged < JUDGE;
 	int16_t open[HEADSET_FORMATS][SOUND_FRAME];
 	for (int f = 0; f < HEADSET_FORMATS; f++) {
 		if (!judging && f != h->best)
 			continue;
+		if (f == HEADSET_OPEN) {
+			for (int i = 0; i < SOUND_FRAME / 4; i++) {
+				const int16_t v = (int16_t)(in[i * 2] | in[i * 2 + 1] << 8);
+				open[f][i * 2] = (int16_t)((h->last[f] + v) / 2);
+				open[f][i * 2 + 1] = h->last[f] = v;
+			}
+			continue;
+		}
 		for (int i = 0; i < SOUND_FRAME / 2; i++) {
 			int16_t *to = &open[f][i * 2];
 			if (f == HEADSET_MULAW) {
@@ -234,20 +249,23 @@ void sound_headset(SoundHeadset *h, const uint8_t in[SOUND_FRAME / 2], int16_t p
 		float power[HEADSET_FORMATS], like[HEADSET_FORMATS];
 		bool loud = true;
 		for (int f = 0; f < HEADSET_FORMATS; f++) {
-			like[f] = likeness(open[f], &power[f]);
+			like[f] = likeness(open[f], f == HEADSET_OPEN ? SOUND_FRAME / 2 : SOUND_FRAME, &power[f]);
 			loud = loud && power[f] > 100 * 100;
 		}
-		// em silêncio os três parecem iguais: só compara quadros com som
+		// em silêncio todos parecem iguais: só compara quadros com som
 		if (loud) {
 			h->judged++;
 			for (int f = 0; f < HEADSET_FORMATS; f++)
 				h->score[f] += like[f];
-			// o G.726 se adapta e alisa qualquer coisa, até mu-law; já o mu-law errado é chiado puro
-			h->best = h->score[HEADSET_MULAW] > h->judged * 0.5f ? HEADSET_MULAW
+			// o G.726 se adapta e alisa qualquer coisa, até mu-law; já os outros dois, errados, são chiado puro
+			const int plain = h->score[HEADSET_OPEN] > h->score[HEADSET_MULAW] ? HEADSET_OPEN : HEADSET_MULAW;
+			h->best = h->score[plain] > h->judged * 0.5f ? plain
 				: h->score[HEADSET_G726_HIGH] > h->score[HEADSET_G726_LOW] ? HEADSET_G726_HIGH : HEADSET_G726_LOW;
 		}
 	}
-	memcpy(pcm, open[h->best], sizeof open[0]);
+	const int n = h->best == HEADSET_OPEN ? SOUND_FRAME / 2 : SOUND_FRAME;
+	memcpy(pcm, open[h->best], (size_t)n * sizeof *pcm);
+	return n;
 }
 
 // ---- detector de fala ----

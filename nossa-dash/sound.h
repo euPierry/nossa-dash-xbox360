@@ -17,14 +17,15 @@ typedef struct {
 void sound_pack(SoundPacker *s, const int16_t pcm[SOUND_FRAME], uint8_t out[SOUND_PACKED]);
 void sound_unpack(const uint8_t in[SOUND_PACKED], int16_t pcm[SOUND_FRAME]);
 
-// ---- o que o headset entrega: G.726 de 4 bits em 16 kHz, mu-law de 8 bits em 8 kHz ou som já aberto ----
+// ---- o que o headset entrega: G.726 de 4 bits em 16 kHz, mu-law de 8 bits em 8 kHz, ou som aberto de
+// 16 bits em 8 kHz (o byte baixo primeiro), que é o que o AnyLink 360 entrega ----
 
 typedef struct {
 	int yl, yu, dms, dml, ap, td;
 	int a[2], b[6], pk[2], dq[6], sr[2];
 } SoundG726;
 
-enum { HEADSET_G726_LOW, HEADSET_G726_HIGH, HEADSET_MULAW, HEADSET_FORMATS };
+enum { HEADSET_G726_LOW, HEADSET_G726_HIGH, HEADSET_MULAW, HEADSET_OPEN, HEADSET_FORMATS };
 
 typedef struct {
 	SoundG726 g726[2];
@@ -38,8 +39,9 @@ void sound_g726_init(SoundG726 *s);
 int16_t sound_g726(SoundG726 *s, int code);
 int16_t sound_mulaw(uint8_t code);
 void sound_headset_init(SoundHeadset *h);
-// Abre um quadro comprimido de 160 bytes pelo formato que até aqui mais pareceu voz.
-void sound_headset(SoundHeadset *h, const uint8_t in[SOUND_FRAME / 2], int16_t pcm[SOUND_FRAME]);
+void sound_headset_known(SoundHeadset *h, int format); // já se sabe o formato: não precisa comparar
+// Abre 160 bytes pelo formato que até aqui mais pareceu voz. Devolve as amostras: um quadro ou, no som aberto, meio.
+int sound_headset(SoundHeadset *h, const uint8_t in[SOUND_FRAME / 2], int16_t pcm[SOUND_FRAME]);
 
 // ---- detector de fala: só se manda som quando alguém fala ----
 

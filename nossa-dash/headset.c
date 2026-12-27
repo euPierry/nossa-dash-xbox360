@@ -34,6 +34,11 @@ enum {
 	OPEN_BYTES = SOUND_FRAME * 2,
 	ROOM_BYTES = 3200, // o maior pacote que o console aceita, já aberto
 	LOOK_MS = 1000,    // de quanto em quanto procura um headset
+	EARS = 4,          // pacotes de 10 ms na fila do fone
+	EAR_SAMPLES = 80,
+	EAR_RING = 2048,
+	EAR_LATE = 800,    // 100 ms guardados: atrasou, pula
+	EAR_ALIVE_MS = 500,
 };
 
 // Estáticos: o console pode ainda escrever aqui enquanto o microfone fecha.
@@ -44,6 +49,19 @@ static int turn; // o pacote mais antigo na fila
 static int64_t looked_ms;
 static bool told;
 static SoundHeadset opener;
+static int16_t half[SOUND_FRAME]; // no som aberto, cada pacote traz só meio quadro
+static int have;
+
+// O AnyLink 360 mostra o headset ligado num controle de Xbox One ou Series por cabo como se fosse um de Xbox 360, e também toca
+// no fone o que recebe daqui: 16 bits, 8 kHz, o byte baixo primeiro (src/ampjack/xbox360/voice_360.c dele). Com outros headsets
+// não se sabe em que formato mandar, e a voz fica na TV.
+static uint8_t ear_buffers[EARS][EAR_SAMPLES * 2] __attribute__((aligned(128)));
+static VoicePacket ears[EARS] __attribute__((aligned(128)));
+static bool ear_sent[EARS], ear_told;
+static volatile bool ear_on;
+static volatile uint32_t ear_ms; // quando o fone tocou o último pacote
+static int16_t ear_ring[EAR_RING];
+static volatile uint32_t ear_from, ear_to; // contam sempre para a frente; a thread do som escreve, a da rede lê
 
 static int64_t now_ms(void)
 {
@@ -66,9 +84,64 @@ static bool submit(int i)
 
 static void drop(void)
 {
+	ear_on = false;
 	if (voice)
 		XamVoiceClose(voice);
 	voice = NULL;
+}
+
+// As marcas que o AnyLink põe nos controles dele; os sem fio do próprio console vão de 0x10000000 a 0x10000003.
+static bool from_anylink(const void *found)
+{
+	const uintptr_t at = (uintptr_t)found;
+	if (at < 0x81000000u || at >= 0x82000000u || at & 3) // fora da memória do sistema não é o que se espera
+		return false;
+	const uint32_t mark = *(const volatile uint32_t *)at;
+	return mark >= 0x10000005u && mark <= 0x1000000Bu;
+}
+
+// Passa ao fone o que a thread do som deixou guardado.
+static void feed_ear(void)
+{
+	for (int i = 0; i < EARS; i++) {
+		VoicePacket *p = &ears[i];
+		if (ear_sent[i]) {
+			if (p->status == STATUS_PENDING)
+				continue;
+			ear_sent[i] = false;
+			if (!p->status) {
+				ear_ms = (uint32_t)now_ms();
+				if (!ear_told)
+					xsdk_log_write("voz: o fone do controle esta tocando");
+				ear_told = true;
+			}
+		}
+		uint32_t from = ear_from;
+		const uint32_t to = ear_to;
+		__sync_synchronize();
+		if (to - from > EAR_LATE)
+			from = to - EAR_LATE / 2;
+		if (to - from < EAR_SAMPLES) {
+			ear_from = from;
+			return;
+		}
+		for (int k = 0; k < EAR_SAMPLES; k++) {
+			const uint16_t v = (uint16_t)ear_ring[from++ % EAR_RING];
+			ear_buffers[i][k * 2] = (uint8_t)v;
+			ear_buffers[i][k * 2 + 1] = (uint8_t)(v >> 8);
+		}
+		ear_from = from;
+		memset(p, 0, sizeof *p);
+		p->buffer = ear_buffers[i];
+		p->size = sizeof ear_buffers[i];
+		const uint32_t r = XamVoiceSubmitPacket(voice, 0, p);
+		if (r) {
+			xsdk_log_write("voz: o fone recusou o som: 0x%08X", (unsigned)r);
+			ear_on = false; // volta para a TV
+			return;
+		}
+		ear_sent[i] = true;
+	}
 }
 
 // O headset pode estar em qualquer um dos quatro controles.
@@ -76,7 +149,7 @@ static void look(void)
 {
 	for (uint32_t user = 0; user < 4; user++) {
 		void *found = NULL;
-		if (XamVoiceCreate(user, PACKETS, &found) || !found)
+		if (XamVoiceCreate(user, PACKETS + EARS, &found) || !found)
 			continue;
 		if (!XamVoiceHeadsetPresent(found)) {
 			XamVoiceClose(found);
@@ -86,12 +159,21 @@ static void look(void)
 		turn = 0;
 		told = false;
 		sound_headset_init(&opener);
-		xsdk_log_write("voz: headset no controle %u", (unsigned)user + 1);
+		have = 0;
+		const bool anylink = from_anylink(found);
+		xsdk_log_write("voz: headset no controle %u%s", (unsigned)user + 1, anylink ? ", pelo AnyLink" : "");
+		if (anylink)
+			sound_headset_known(&opener, HEADSET_OPEN);
+		memset(ear_sent, 0, sizeof ear_sent);
+		ear_told = false;
+		ear_ms = (uint32_t)now_ms() - EAR_ALIVE_MS;
+		ear_from = ear_to;
 		for (int i = 0; i < PACKETS; i++)
 			if (!submit(i)) {
 				drop();
 				return;
 			}
+		ear_on = anylink;
 		return;
 	}
 }
@@ -100,7 +182,8 @@ void headset_open(void) { looked_ms = -LOOK_MS; }
 void headset_close(void) { drop(); }
 bool headset_present(void) { return voice != NULL; }
 
-bool headset_read(int16_t pcm[SOUND_FRAME])
+// Lê um pacote. Devolve se havia um; *ready diz se completou um quadro.
+static bool read_packet(int16_t pcm[SOUND_FRAME], bool *ready)
 {
 	if (!voice) {
 		const int64_t now = now_ms();
@@ -128,29 +211,60 @@ bool headset_read(int16_t pcm[SOUND_FRAME])
 		drop();
 		return false;
 	}
-	bool got = true;
 	if (bytes == OPEN_BYTES) {
 		memcpy(pcm, b, OPEN_BYTES);
+		*ready = true;
 	} else if (bytes == PACKED_BYTES) {
 		const int before = opener.judged;
-		sound_headset(&opener, b, pcm);
+		int16_t open[SOUND_FRAME];
+		const int n = sound_headset(&opener, b, open);
+		if (have + n > SOUND_FRAME) // o formato mudou no meio de um quadro
+			have = 0;
+		memcpy(half + have, open, (size_t)n * sizeof *open);
+		have += n;
+		if (have == SOUND_FRAME) {
+			memcpy(pcm, half, sizeof half);
+			have = 0;
+			*ready = true;
+		}
 		if (opener.judged != before && opener.judged == 150)
-			xsdk_log_write("voz: formato do microfone %d (notas %d %d %d)", opener.best, (int)opener.score[0],
-				(int)opener.score[1], (int)opener.score[2]);
-	} else {
-		got = false;
+			xsdk_log_write("voz: formato do microfone %d (notas %d %d %d %d)", opener.best, (int)opener.score[0],
+				(int)opener.score[1], (int)opener.score[2], (int)opener.score[3]);
 	}
 	if (!submit(turn))
 		drop();
 	turn = (turn + 1) % PACKETS;
-	return got;
+	return true;
 }
 
-// ---- som na TV ----
+bool headset_read(int16_t pcm[SOUND_FRAME])
+{
+	if (ear_on)
+		feed_ear();
+	bool ready = false;
+	while (!ready && read_packet(pcm, &ready))
+		;
+	return ready;
+}
+
+// ---- som na TV, ou no fone do controle ----
 
 static void (*filler)(int16_t *, int);
 static volatile bool speaking;
 static pthread_t speaker;
+
+// De 16 para 8 kHz. Verdadeiro se o fone está mesmo tocando: aí a TV fica quieta, para o microfone não devolver a voz.
+static bool to_ear(const int16_t *pcm, int n)
+{
+	if (!ear_on)
+		return false;
+	uint32_t to = ear_to;
+	for (int i = 0; i + 1 < n && to - ear_from < EAR_RING; i += 2)
+		ear_ring[to++ % EAR_RING] = (int16_t)((pcm[i] + pcm[i + 1]) / 2);
+	__sync_synchronize();
+	ear_to = to;
+	return (int32_t)((uint32_t)now_ms() - ear_ms) < EAR_ALIVE_MS; // com sinal: a outra thread pode marcar um instante depois
+}
 
 static void *feed(void *unused)
 {
@@ -169,6 +283,8 @@ static void *feed(void *unused)
 			break;
 		if (part == 3) {
 			filler(pcm, BLOCK);
+			if (to_ear(pcm, BLOCK))
+				memset(pcm, 0, sizeof pcm);
 			sound_rise(&rise, pcm, BLOCK, high);
 			part = 0;
 		}

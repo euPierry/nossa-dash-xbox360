@@ -23,7 +23,7 @@ Se algo falhar, anote o número do passo, o que apareceu na tela e tire uma foto
 | 4 | A | A, escreva "Olá, tudo bem?", START | B vê a mensagem, com o apelido de A e o acento certo |
 | 5 | B | Responda com um texto de umas três linhas | A lê o texto inteiro, sem cortar palavra |
 | 6 | A | Direita, escolha B, A, Mandar mensagem, e escreva | Abre "Conversa com B" |
-| 7 | B | Direita, escolha A, A, Mandar mensagem | A mensagem de A está lá e não aparece no Geral. Não há aviso de mensagem nova: isso é esperado na 0.3 |
+| 7 | B | Direita, escolha A, A, Mandar mensagem | A mensagem de A está lá e não aparece no Geral. O aviso de mensagem nova é testado na parte 8 |
 
 ## 2. Salas, amigos e bloqueio
 
@@ -106,9 +106,34 @@ e #7. Faltam os passos 32, 33 e 35.
 | 35 **[pendente]** | Aperte Agora não e abra a dash de novo | O aviso não volta até o Xbox ser ligado de novo |
 | 36 (passou) | Ensaie de novo e aperte Atualizar | A dash baixa, instala e abre sozinha; favoritos e ajustes continuam |
 
+## 8. Mensagem privada e convite em Amigos **[pendente]**
+
+Só depois que o pull request [#8](https://github.com/euPierry/nossa-dash-xbox360/pull/8) entrar na branch `comunidade`.
+Os dois conectados ao chat, e B na lista de amigos de A.
+
+| # | Quem | Faça | Deve acontecer |
+|---|---|---|---|
+| 37 | A e B | A fica na tela inicial da dash; B manda uma mensagem privada para A | A vê "Mensagem de" e o apelido de B, sem abrir a Comunidade |
+| 38 | A | Comunidade, aba Salas | A aba mostra "Salas (1)" e a conversa está na lista. Ao abrir, a contagem some |
+| 39 | A | Aba Amigos, escolha B, A, Criar party e convidar | Abre um menu, A vai para a Party e B recebe o convite |
+| 40 | A e B | B sai do chat; A repete o passo 39 | A vê que B não está no chat agora, e nenhuma party é criada |
+
+## 9. Estilos novos **[pendente]**
+
+Vêm no pull request [#5](https://github.com/euPierry/nossa-dash-xbox360/pull/5), com o Catálogo. Basta um console.
+Em 27/12/2026, os três abriram num console com jogos de verdade. Falta ver a fluidez e os textos na TV.
+
+| # | Faça | Deve acontecer |
+|---|---|---|
+| 41 | Configurações > Aparência, escolha Xbox 360 | LB e RB trocam as abas, e os blocos abrem os jogos, os favoritos e os recentes |
+| 42 | Escolha Painéis e ande para os lados | O painel escolhido abre sem engasgar |
+| 43 | No Painéis, pare num jogo sem arte de fundo | O texto não encosta na capa |
+| 44 | Escolha Estante, ande para os lados e aperte Y | A cor da parede muda com a capa, a caixa abre e nada engasga |
+| 45 | Nos três, procure os programas | Aparecem só na área deles |
+
 ## Depois do merge e da publicação
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 37 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
-| 38 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |
+| 46 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
+| 47 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |

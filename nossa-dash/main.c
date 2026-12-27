@@ -241,6 +241,10 @@ static void count_open(const char *path)
 	// todo disco tem o mesmo caminho: contar juntaria jogos diferentes
 	if (!strncmp(path, "dvd:", 4))
 		return;
+	// os mais abertos são só de jogos
+	for (int i = 0; i < count; i++)
+		if (!items[i].game && same_path(items[i].path, path))
+			return;
 	int at = 0;
 	while (at < open_count && !same_path(opens[at].path, path))
 		at++;
@@ -652,24 +656,28 @@ static bool save_screen(uint32_t address)
 static const char *const tab_names[TABS] = { "Jogos", "Programas", "Favoritos", "Recentes", "Tudo" };
 
 // Listas da tela inicial, com o que foi aberto por último na frente. No Tahoe e no PS5 as abas Jogos e Programas têm
-// cada uma a sua; nos outros estilos não há abas e aparece tudo.
+// cada uma a sua; no Catálogo aparecem só os jogos; nos outros estilos não há abas e aparece tudo.
 // ON_DISK e ON_STICK são abas a mais, só da biblioteca do Catálogo.
 enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS, ON_DISK, ON_STICK };
+
+static bool programs_apart(void);
 
 static bool in_tab(int t, int i)
 {
 	const char *path = items[i].path;
+	if (programs_apart() && t != 1 && !items[i].game)
+		return false;
 	return t == 4 || (t == 3 ? find(recents, recent_count, path) >= 0 : t == 2 ? find(favs, fav_count, path) >= 0
 		: t == ON_DISK ? drive_of(path) == 0 : t == ON_STICK ? on_stick(path) : (t == 0) == items[i].game);
 }
 
-// Os mais abertos, do primeiro ao décimo. Quem está nos recentes foi aberto ao menos uma vez, mesmo antes de haver contagem;
+// Os jogos mais abertos, do primeiro ao décimo. Quem está nos recentes foi aberto ao menos uma vez, mesmo antes de haver contagem;
 // no empate, vem antes o aberto por último.
 static int rank_items(int out[MAX_TOP])
 {
 	int n = 0, times[MAX_TOP], age[MAX_TOP];
 	for (int i = 0; i < count; i++) {
-		if (!strncmp(items[i].path, "dvd:", 4))
+		if (!items[i].game || !strncmp(items[i].path, "dvd:", 4))
 			continue;
 		const int r = find(recents, recent_count, items[i].path), a = r < 0 ? MAX_RECENT : r;
 		int t = times_opened(items[i].path);
@@ -853,7 +861,7 @@ static int wanted_list(void)
 {
 	const int top = view >= MENU ? under : view, at = top == DETAILS ? detail_from : top;
 	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
-	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : EVERYTHING;
+	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : STYLE == STYLE_CATALOG ? HOME_GAMES : EVERYTHING;
 }
 
 // Refaz a lista da tela com a seleção no caminho pedido, ou no primeiro.
@@ -987,6 +995,7 @@ static void set_theme(int to)
 		tab = STYLE == STYLE_CATALOG ? 4 : 0;
 	zone = Z_GAMES;
 	card = 0;
+	listed = -1; // a mesma aba pode ter outros itens no estilo novo
 }
 
 static void input_setup(uint16_t pressed, int dx)
@@ -1477,8 +1486,9 @@ static void input_details(uint16_t pressed, int dy)
 static void input_catalog(uint16_t pressed, int dx, int dy)
 {
 	static const uint8_t order[] = { Z_PLAY, Z_GAMES, Z_TOP, Z_PILES };
-	if (!shown_count || (zone == Z_TOP && !top_count) || (zone == Z_PILES && !pile_count))
+	if ((pressed & INPUT_GAMEPAD_B) || (zone == Z_TOP && !top_count) || (zone == Z_PILES && !pile_count))
 		zone = Z_GAMES;
+	catalog_zone();
 	int at = 0;
 	while (order[at] != zone && at < 3)
 		at++;
@@ -1488,8 +1498,6 @@ static void input_catalog(uint16_t pressed, int dx, int dy)
 			card = 0;
 			break;
 		}
-	if (pressed & INPUT_GAMEPAD_B)
-		zone = Z_GAMES;
 	if (zone == Z_GAMES && dx && selected + dx >= 0 && selected + dx < shown_count) {
 		selected += dx;
 		slide = dx;

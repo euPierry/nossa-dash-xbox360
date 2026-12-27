@@ -16,7 +16,7 @@ Microsoft**. Vem com seis estilos completos, e a troca acontece na hora.
 ## O que tem
 
 - Seis estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2 e Catálogo, cada um com início e biblioteca próprios
-- No estilo Catálogo, os 10 jogos que você mais abre, coleções e uma página de detalhes para cada jogo
+- No estilo Catálogo, os 10 jogos que você mais abre, coleções (os programas têm a deles) e uma página de detalhes para cada jogo
 - Passo a passo na primeira vez: estilo, capas, abrir ao ligar e tamanho da imagem
 - Capas, fundos e prints dos jogos baixados do servidor de imagens do Xbox (dá para desligar)
 - Prints do jogo selecionado na tela inicial, nos estilos SteamOS e Xbox Series

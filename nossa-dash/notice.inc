@@ -182,7 +182,7 @@ static void draw_notice(void)
 	ui_text(left, y + 70, UI_BODY, DIM, room, line);
 	if (!waiting) {
 		paragraph(x + pad, y + 124, UI_BODY, TEXT, w - 2 * pad, 26, failed ? update_error()
-			: "Ela baixa, instala e abre de novo sozinha. Seus jogos, favoritos e ajustes continuam como estão.", false);
+			: "A dash baixa, instala e abre de novo sozinha. Seus jogos, favoritos e ajustes continuam como estão.", false);
 		const float each = (w - 2 * pad - 20) / 2;
 		notice_button(x + pad, y + h - 94, each, failed ? "Tentar de novo" : "Atualizar", !notice_later);
 		notice_button(x + pad + each + 20, y + h - 94, each, failed ? "Fechar" : "Agora não", notice_later);

@@ -21,7 +21,8 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Trocar o nome, a capa, o fundo e a categoria (Jogos ou Programas) de qualquer item, e voltar ao original quando quiser
 - Até três pendrives ao mesmo tempo, além do HD, da memória interna e dos cartões de memória
 - Perfis: escolher com qual entrar ao ligar e quais aparecem na lista (vem desligado)
-- Atualização pela internet, direto daqui do GitHub, em Configurações > Sobre
+- Atualização pela internet, direto daqui do GitHub: quando sai uma versão nova, a dash avisa na tela e um botão baixa,
+  instala e abre de novo. Também fica em Configurações > Sobre
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
@@ -90,13 +91,18 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `edits.inc` | Nome, capa, fundo e categoria trocados pelo usuário |
 | `profiles.inc`, `people.inc` | Perfis do console e a tela de escolha |
 | `update.c`, `roots.inc` | Atualização pelo GitHub e os certificados que ela aceita |
+| `notice.inc` | O aviso de versão nova por cima da tela |
 | `work.c` | Para as tarefas em segundo plano antes de abrir um jogo |
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
-`arquivo dash.xex <tamanho em bytes> <sha256>`.
+`arquivo dash.xex <tamanho em bytes> <sha256>`. Sem esses dois arquivos o aviso de versão nova não aparece para ninguém.
+
+Para ensaiar o aviso sem publicar nada, crie `NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em
+`/` (por exemplo, um ramo de teste em `raw.githubusercontent.com`) que tenha uma `dash.xex` e um `atualizar.txt` com um
+número maior. A dash só aceita endereços do GitHub e apaga o arquivo depois de instalar.
 
 Fora da pasta `nossa-dash/`: `servidor/serve.py` é um servidor HTTP somente leitura de jogos extraídos, `tools/` tem
 utilitários para pacotes `.xzp` de skins e `index.html` é o primeiro protótipo da interface. A dash não usa nenhum deles.
@@ -130,7 +136,8 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - Os comandos de depuração (ler e gravar memória, copiar qualquer arquivo, carregar plugin) **só existem** se compilar
   com `-DNOSSA_DEBUG=ON`. Nunca distribua um build assim.
 - As imagens são baixadas por HTTP simples de `download.xbox.com`.
-- A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. Só acontece quando você manda.
+- A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. A dash procura
+  versão nova sozinha, ao abrir e a cada meia hora, mas só baixa e instala quando você manda.
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.

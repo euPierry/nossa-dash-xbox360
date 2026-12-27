@@ -15,6 +15,9 @@
 #include "xsdk/log.h"
 
 #define PLACE "https://raw.githubusercontent.com/euPierry/nossa-dash-xbox360/main/temas/"
+#define TRUSTED "https://raw.githubusercontent.com/euPierry/nossa-dash-xbox360/"
+// Ensaio: uma linha com a pasta temas/ de outra branch deste repositório, terminada em /, para testar antes de publicar.
+#define TRIAL "game:\\temas-teste.txt"
 #define FOLDER "game:\\temas"
 #define LISTED FOLDER "\\lista.txt" // a última lista baixada, para a loja abrir sem internet
 #define MINE FOLDER "\\meus.txt"    // os instalados, no mesmo formato
@@ -26,6 +29,7 @@ typedef struct {
 	int count;
 } Shelf;
 
+static char place_url[160] = PLACE; // só muda em looks_open, antes de existir outra thread
 static const char *const *base_names;
 static int base_count;
 // listed e mine só mudam na thread da tela; next é o que a thread da lista montou
@@ -197,7 +201,7 @@ static bool fetch_picture(const LookFile *f)
 	if (!f->hash[0] || have_picture(f))
 		return true;
 	char address[256], path[64], hash[65] = "";
-	snprintf(address, sizeof address, PLACE "%s", f->name);
+	snprintf(address, sizeof address, "%s%s", place_url, f->name);
 	uint8_t *data = malloc(f->size);
 	const bool whole = data && update_get(address, data, f->size) == (int)f->size;
 	if (whole) {
@@ -276,8 +280,10 @@ static void *list_work(void *unused)
 	(void)unused;
 	static Shelf found; // a lista que está em next pode já ter ido para a tela quando as prévias chegam
 	WORK_SCOPE(ok);
+	char address[192];
+	snprintf(address, sizeof address, "%slista.txt", place_url);
 	char *text = ok ? malloc(MAX_TEXT + 1) : NULL, *copy = text ? malloc(MAX_TEXT + 1) : NULL;
-	const int n = copy ? update_get(PLACE "lista.txt", (uint8_t *)text, MAX_TEXT) : -1;
+	const int n = copy ? update_get(address, (uint8_t *)text, MAX_TEXT) : -1;
 	bool good = false;
 	if (n > 0) {
 		text[n] = 0;
@@ -324,6 +330,18 @@ void looks_open(const char *const *names, int count)
 {
 	base_names = names;
 	base_count = count;
+	FILE *f = fopen(TRIAL, "rb");
+	if (f) {
+		char line[sizeof place_url] = "";
+		if (fgets(line, sizeof line, f))
+			line[strcspn(line, " \r\n")] = 0;
+		const size_t n = strlen(line);
+		if (!strncmp(line, TRUSTED, sizeof TRUSTED - 1) && line[n - 1] == '/') {
+			memcpy(place_url, line, n + 1);
+			xsdk_log_write("temas: ensaio com %s", place_url);
+		}
+		fclose(f);
+	}
 	read_shelf(LISTED, &listed);
 	read_shelf(MINE, &mine);
 }

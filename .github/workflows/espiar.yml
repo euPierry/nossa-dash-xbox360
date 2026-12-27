@@ -1,0 +1,25 @@
+# Temporário: olha os pacotes dos candidatos a entrar na loja. Sai junto com tools/espiar.py quando a lista fechar.
+name: espiar
+on:
+  push:
+    paths: ['tools/candidatos.txt']
+permissions:
+  contents: read
+jobs:
+  olhar:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2, 3, 4, 5, 6, 7]
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get install -y p7zip-full p7zip-rar || true
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          awk 'NR % 8 == ${{ matrix.parte }}' tools/candidatos.txt > /tmp/parte.txt
+          python3 -I tools/espiar.py /tmp/parte.txt

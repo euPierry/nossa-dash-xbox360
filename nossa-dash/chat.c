@@ -27,6 +27,7 @@ enum {
 	WAIT_MS = 250,       // leitura: devolve para mandar o que estiver na fila
 	SPACING_MS = 700,    // entre duas linhas mandadas, para a rede não derrubar por excesso
 	RETRY_S = 15,
+	INSIST_S = 600, // sem rede depois de uma conexão que funcionou: quanto tempo insiste
 	STACK_BYTES = 256 * 1024,
 };
 
@@ -550,11 +551,12 @@ static bool flush(mbedtls_ssl_context *ssl, struct timespec *last)
 	}
 }
 
-// Uma conexão, do começo ao fim. Devolve quando cai ou quando mandam parar.
-static void session(TlsBase *base, char *in)
+// Uma conexão, do começo ao fim. Devolve quando cai ou quando mandam parar; false: nem chegou ao servidor.
+static bool session(TlsBase *base, char *in)
 {
 	char port_text[8];
 	snprintf(port_text, sizeof port_text, "%d", port);
+	bool reached = false;
 	mbedtls_net_context net;
 	mbedtls_ssl_context ssl;
 	mbedtls_net_init(&net);
@@ -578,6 +580,7 @@ static void session(TlsBase *base, char *in)
 			? "A conexão com o chat não passou na conferência de segurança" : "Não deu para conectar ao chat");
 		goto end;
 	}
+	reached = true;
 	pthread_mutex_lock(&lock);
 	out_count = 0;
 	send_line("CAP REQ :multi-prefix");
@@ -644,6 +647,7 @@ static void session(TlsBase *base, char *in)
 end:
 	mbedtls_ssl_free(&ssl);
 	mbedtls_net_free(&net);
+	return reached;
 }
 
 static void *work(void *unused)
@@ -653,19 +657,24 @@ static void *work(void *unused)
 	TlsBase *base = calloc(1, sizeof *base);
 	char *in = malloc(IN_BYTES);
 	int tries = 0;
+	time_t worked = 0; // quando caiu a última conexão que durou
 	if (ok && base && in && tls_base_open(base, WAIT_MS)) {
 		while (wanted && !work_closing()) {
 			error_text[0] = 0;
 			state = CHAT_CONNECTING;
 			changed();
 			const time_t began = time(NULL);
-			session(base, in);
+			const bool reached = session(base, in);
 			if (!wanted || work_closing())
 				break;
-			// caiu depois de funcionar um tempo: tenta de novo sozinho; caindo logo, desiste depois de três
-			if (time(NULL) - began > 60)
+			// caiu depois de funcionar um tempo: tenta de novo sozinho, e sem rede insiste por INSIST_S, para não perder
+			// as salas; caindo logo ou nunca tendo funcionado, desiste depois de três
+			const time_t now = time(NULL);
+			if (reached && now - began > 60) {
 				tries = 0;
-			if (++tries >= 3)
+				worked = now;
+			}
+			if ((reached || !worked || now - worked > INSIST_S) && ++tries >= 3)
 				break;
 			state = CHAT_FAILED;
 			changed();

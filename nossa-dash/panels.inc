@@ -83,7 +83,8 @@ static float panels_word(float x, const char *name, bool on)
 }
 
 // Arte do jogo enchendo o painel. Sem o fundo deitado, a capa desfocada, com a capa inteira quando há espaço.
-static void panel_art(int n, float x, float y, float w, float h, float radius)
+// foot: onde começa o texto; a capa termina antes dele
+static void panel_art(int n, float x, float y, float w, float h, float radius, float foot)
 {
 	const Cover *b = banner_get(items[n].path), *c = b ? NULL : cover_get(items[n].path);
 	if (b) {
@@ -91,7 +92,8 @@ static void panel_art(int n, float x, float y, float w, float h, float radius)
 	} else if (c && c->has_blur) {
 		fill_image(&c->blur, (float)c->width / c->height, false, x, y, w, h, radius, 0xFFC0C0C0);
 		if (w > h * 0.9f) {
-			const float ch = h * 0.62f, cw = ch * c->width / c->height, cx = x + w - cw - h * 0.1f, cy = y + h * 0.08f;
+			const float cy = y + h * 0.08f, most = foot - 20 - cy, ch = most < h * 0.62f ? most : h * 0.62f;
+			const float cw = ch * c->width / c->height, cx = x + w - cw - h * 0.1f;
 			ui_shadow(cx, cy + 8, cw, ch, 10, 30, 0xA0000000);
 			ui_image(&c->texture, cx, cy, cw, ch, 0, 0, 1, 1, 10, WHITE);
 		}
@@ -168,6 +170,7 @@ static void move_folds(Folds *f, int seen)
 
 static void home_panels(void)
 {
+	enum { OPEN_W = 636 };
 	static Folds folds = { .list = -1 };
 	fix_panel_list();
 	const int n = selected < shown_count ? shown[selected] : -1;
@@ -181,11 +184,14 @@ static void home_panels(void)
 	move_folds(&folds, 6);
 	Fold f[12];
 	int first;
-	const int seen = fold_list(&folds, shown_count, 104, 636, f, 12, &first);
+	const int seen = fold_list(&folds, shown_count, 104, OPEN_W, f, 12, &first);
 	for (int k = 0; k < seen; k++) {
 		const int i = shown[first + k];
 		const float x = f[k].x, w = f[k].w, open = f[k].open;
-		panel_art(i, x, PANEL_Y, w, PANEL_H, 28);
+		// medido com o painel já aberto, para a capa não mudar de tamanho no meio da troca
+		const int lines = ui_width(UI_BIG, items[i].name) * 0.94f > OPEN_W - 64 ? 2 : 1;
+		const float mid = 556 - lines * 31 - 20, line_y = mid - lines * 31 - 32;
+		panel_art(i, x, PANEL_Y, w, PANEL_H, 28, line_y);
 		if (open < 1) {
 			ui_round(x, PANEL_Y, w, PANEL_H, 28, fade(0x1F08090B, 1 - open), fade(0xA008090B, 1 - open));
 			if (open < 0.5f) {
@@ -202,9 +208,7 @@ static void home_panels(void)
 		char line[96];
 		snprintf(line, sizeof line, "%s, %s", played(i), where_from(i));
 		const float room = w - 64;
-		const int lines = ui_width(UI_BIG, items[i].name) * 0.94f > room ? 2 : 1;
-		const float mid = 556 - lines * 31 - 20;
-		ui_text(x + 32, mid - lines * 31 - 32, UI_BODY, fade(WHITE, in), room, line);
+		ui_text(x + 32, line_y, UI_BODY, fade(WHITE, in), room, line);
 		short_lines(x + 32, mid - 6, UI_BIG, 0.94f, fade(WHITE, in), room, 62, 2, items[i].name);
 		const float pw = play_pill(x + 32, 556, items[i].game ? "Jogar" : "Abrir", in);
 		const bool star = find(favs, fav_count, items[i].path) >= 0;
@@ -238,7 +242,7 @@ static void programs_panels(void)
 		const float x = f[k].x, w = f[k].w, open = f[k].open;
 		const bool art = banner_get(items[i].path) != NULL;
 		if (art)
-			panel_art(i, x, PANEL_Y, w, PANEL_H, 28);
+			panel_art(i, x, PANEL_Y, w, PANEL_H, 28, PANEL_Y + PANEL_H);
 		else
 			ui_round(x, PANEL_Y, w, PANEL_H, 28, top[c], low[c]);
 		ui_clip(x, PANEL_Y, w, PANEL_H);
@@ -365,10 +369,10 @@ static void details_panels(int n, bool from_library)
 	panels_floor(n);
 	panels_top(!from_library ? 0 : tab == 1 ? 2 : 1);
 	const bool star = find(favs, fav_count, items[n].path) >= 0;
-	panel_art(n, PANEL_X, PANEL_Y, W, PANEL_H, 28);
-	ui_round(PANEL_X, PANEL_Y + PANEL_H - 360, W, 360, 28, 0x0008090B, 0xE608090B);
 	const bool two = ui_width(UI_BIG, items[n].name) * 1.3f > W - 72;
-	short_lines(68, two ? 434 : 476, UI_BIG, 1.3f, WHITE, W - 72, 84, 2, items[n].name);
+	panel_art(n, PANEL_X, PANEL_Y, W, PANEL_H, 28, two ? 370 : 436);
+	ui_round(PANEL_X, PANEL_Y + PANEL_H - 360, W, 360, 28, 0x0008090B, 0xE608090B);
+	short_lines(68, two ? 444 : 476, UI_BIG, two ? 1.1f : 1.3f, WHITE, W - 72, two ? 72 : 84, 2, items[n].name);
 	const float w = play_pill(68, 552, items[n].game ? "Jogar" : "Abrir", 1);
 	if (detail_sel == DETAIL_PLAY)
 		ui_ring(68, 552, w, 60, 30, 4, 3, WHITE);

@@ -19,6 +19,7 @@
 #include "community.h"
 #include "covers.h"
 #include "ftp.h"
+#include "looks.h"
 #include "package.h"
 #include "ports.h"
 #include "system.h"
@@ -70,7 +71,6 @@ static struct {
 } opens[MAX_ITEMS];
 static int open_count;
 static bool reverse_order;
-static int theme;
 static bool download_covers = true;
 static bool ftp_allowed = true;
 static bool show_stats;
@@ -82,6 +82,7 @@ static int folder_count;
 static char hidden[MAX_ITEMS][256];
 static int hidden_count;
 
+#include "styles.inc"
 #include "drives.inc"
 #include "profiles.inc"
 
@@ -100,6 +101,9 @@ static void save_data(void)
 		return;
 	fprintf(f, "O %d\n", reverse_order);
 	fprintf(f, "E %d\n", theme);
+	fprintf(f, "I %X\n", (unsigned)owned);
+	if (skin[0])
+		fprintf(f, "S %s\n", skin);
 	fprintf(f, "C %d\n", download_covers);
 	fprintf(f, "N %d\n", ftp_allowed);
 	fprintf(f, "D %d\n", show_stats);
@@ -126,6 +130,7 @@ static void load_data(void)
 	FILE *f = fopen("game:\\dados.txt", "rb");
 	if (!f)
 		return;
+	bool had_store = false, first_version = true;
 	char line[300];
 	while (fgets(line, sizeof line, f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -145,12 +150,18 @@ static void load_data(void)
 			hidden_profiles[hidden_profile_count++] = strtoull(line + 2, NULL, 16);
 		else if (line[0] == 'D')
 			show_stats = line[2] == '1';
-		else if (line[0] == 'K')
+		else if (line[0] == 'K') {
 			chat_auto = line[2] == '1';
+			first_version = false; // a 0.2 ainda não guardava esta linha
+		} else if (line[0] == 'I') {
+			owned = (uint32_t)strtoul(line + 2, NULL, 16);
+			had_store = true;
+		} else if (line[0] == 'S')
+			snprintf(skin, sizeof skin, "%.31s", line + 2);
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '9' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '0' + THEMES ? line[2] - '0' : STYLE_STEAM;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -171,6 +182,7 @@ static void load_data(void)
 			snprintf(hidden[hidden_count++], 256, "%.255s", line + 2);
 	}
 	fclose(f);
+	open_styles(had_store, first_version);
 }
 
 static void toggle_favorite(const char *path)
@@ -941,8 +953,9 @@ static void open_who(void)
 }
 
 static void open_community(void);
+static void open_shop(int from);
+static void input_home(uint16_t pressed, int dx, int dy);
 
-static void open_ports(void);
 
 static void go(int target)
 {
@@ -981,8 +994,8 @@ static void go(int target)
 	case GO_COMMUNITY:
 		open_community();
 		break;
-	case GO_PORTS:
-		open_ports();
+	case GO_SHOP:
+		open_shop(HOME);
 		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
@@ -1008,9 +1021,10 @@ static void open_options(void)
 	confirm = -1;
 }
 
-static void set_theme(int to)
+// look: um tema da comunidade feito sobre esse estilo, ou NULL. Quem chama guarda os ajustes, se for para ficar.
+static void set_look(int style, const Look *look)
 {
-	theme = to;
+	wear(style, look);
 	// do Catálogo em diante as abas não são as mesmas dos outros estilos
 	if (APART ? tab == 0 : tab >= TABS)
 		tab = APART ? 4 : 0;
@@ -1018,6 +1032,8 @@ static void set_theme(int to)
 	card = 0;
 	listed = -1; // a mesma aba pode ter outros itens no estilo novo
 }
+
+static void set_theme(int to) { set_look(to, NULL); }
 
 static void input_setup(uint16_t pressed, int dx)
 {
@@ -1040,6 +1056,8 @@ static void input_setup(uint16_t pressed, int dx)
 		covers_retry();
 		if (setup_boot != system_autoboot())
 			message = system_set_autoboot(setup_boot);
+		if (!skin[0])
+			owned |= BIT(theme); // o escolhido já fica instalado
 		save_data();
 		// só marca como feito aqui, no último passo
 		FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
@@ -1065,7 +1083,8 @@ static void open_panel(int which)
 #include "blocks.inc"
 #include "panels.inc"
 #include "shelf.inc"
-#include "ports.inc"
+#include "themes.inc"
+#include "shop.inc"
 
 static void edit_choice(int item)
 {
@@ -1192,7 +1211,7 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_PORTS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_SHOP, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
 		view = under;
@@ -1237,16 +1256,25 @@ static void input_panel(uint16_t pressed, int dy)
 	}
 }
 
-// ---- loja de ports ----
+// ---- loja ----
 
-static void open_ports(void)
+// from: HOME, ou SETTINGS, que abre já nos temas
+static void open_shop(int from)
 {
-	view = under = PORTS;
-	shop = SHOP;
+	view = under = SHOP;
+	shop = SHOP_LIST;
+	shop_back = from;
 	on_mine = false;
 	still = 0;
 	ports_frame(true);
 	ports_look();
+	looks_refresh();
+	shop_fill();
+	if (from == SETTINGS) {
+		shop_tab = TAB_THEMES;
+		if (shop_sel < THEME_AT)
+			shop_pick(THEME_AT);
+	}
 }
 
 static void get_port(int i)
@@ -1261,8 +1289,18 @@ static void get_port(int i)
 	toast(line);
 }
 
-static void port_do(int i)
+static void shop_do(int i)
 {
+	const ThemeItem *t = theme_of(i);
+	if (t) {
+		if (theme_loading(t))
+			return;
+		if (!t->have || t->newer)
+			theme_get(t, false);
+		else if (!theme_in_use(t))
+			theme_use(t);
+		return;
+	}
 	if (port_busy(i))
 		return;
 	const int state = port_state(i);
@@ -1280,8 +1318,21 @@ static void port_do(int i)
 	}
 }
 
+// O X: remover, cancelar o que está baixando, ou experimentar um tema que ainda não está aqui.
 static void ask_remove(int i)
 {
+	const ThemeItem *t = theme_of(i);
+	if (t) {
+		if (theme_loading(t) || (t->have && theme_fixed(t)))
+			return;
+		if (!t->have) {
+			start_trial(t);
+			return;
+		}
+		shop_from = shop;
+		shop = SHOP_REMOVE;
+		return;
+	}
 	if (port_busy(i)) {
 		package_cancel();
 	} else if (port_state(i) != PORT_NEW && !port_by_hand(i)) {
@@ -1294,71 +1345,74 @@ static void ask_remove(int i)
 	}
 }
 
-static void input_ports(uint16_t pressed, int dx, int dy)
+static void input_shop(uint16_t pressed, int dx, int dy)
 {
-	const int i = port_sel;
-	if (!ports_count() || shop == SHOP) {
-		int row[PORTS_MAX], mine[PORTS_MAX];
-		const int n = port_row(row), m = port_mine(mine);
+	shop_settle();
+	const int i = shop_sel;
+	if (shop_empty() || shop == SHOP_LIST) {
+		int row[SHOP_MAX], mine[SHOP_MAX];
+		const int n = shop_shown(row), m = shop_mine(mine);
 		if (pressed & INPUT_GAMEPAD_B) {
-			view = under = HOME;
+			view = under = shop_back;
 			return;
 		}
-		if (!ports_count())
+		if (shop_empty())
 			return;
 		const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
 		if (turn) {
-			port_tab = (port_tab + turn + PORT_TABS) % PORT_TABS;
+			shop_tab = (shop_tab + turn + SHOP_TABS) % SHOP_TABS;
 			on_mine = false;
-			if (!port_in_tab(port_sel) && port_row(row))
-				pick_port(row[0]);
+			if (looks_failed())
+				looks_refresh();
+			if (!shop_in_tab(shop_sel) && shop_shown(row))
+				shop_pick(row[0]);
 			return;
 		}
 		const int at = place_of(row, n, i), spot = place_of(mine, m, i);
 		if (on_mine) {
 			if (dy && spot + dy >= 0 && spot + dy < m)
-				pick_port(mine[spot + dy]);
+				shop_pick(mine[spot + dy]);
 			if (dx > 0 || !m) {
 				on_mine = false;
 				// da outra aba: mostra a fila em que ele está
-				if (!port_in_tab(port_sel))
-					port_tab = 0;
+				if (!shop_in_tab(shop_sel))
+					shop_tab = 0;
 			}
 		} else if (dx < 0 && at <= 0) {
 			if (m) {
 				on_mine = true;
-				pick_port(spot >= 0 ? i : mine[0]);
+				shop_pick(spot >= 0 ? i : mine[0]);
 			}
 		} else if (dx && at + dx < n) {
-			pick_port(row[at + dx]);
+			shop_pick(row[at + dx]);
 		}
 		if (pressed & INPUT_GAMEPAD_A)
-			port_do(port_sel);
+			shop_do(shop_sel);
 		else if (pressed & INPUT_GAMEPAD_Y) {
 			shop = SHOP_DETAILS;
-			port_button = 0;
+			shop_pressed = 0;
 		} else if (pressed & INPUT_GAMEPAD_X)
-			ask_remove(port_sel);
+			ask_remove(shop_sel);
 	} else if (shop == SHOP_DETAILS) {
 		int buttons[3];
-		const int n = port_buttons(i, buttons);
-		if (dx && port_button + dx >= 0 && port_button + dx < n)
-			port_button += dx;
+		const int n = shop_buttons(i, buttons);
+		if (dx && shop_pressed + dx >= 0 && shop_pressed + dx < n)
+			shop_pressed += dx;
 		if (pressed & INPUT_GAMEPAD_B)
-			shop = SHOP;
+			shop = SHOP_LIST;
 		else if (pressed & INPUT_GAMEPAD_X)
 			ask_remove(i);
-		else if ((pressed & INPUT_GAMEPAD_A) && port_button < n) {
-			if (buttons[port_button] == PB_MAIN)
-				port_do(i);
-			else if (buttons[port_button] == PB_UPDATE)
+		else if ((pressed & INPUT_GAMEPAD_A) && shop_pressed < n) {
+			if (buttons[shop_pressed] == PB_MAIN)
+				shop_do(i);
+			else if (buttons[shop_pressed] == PB_UPDATE)
 				get_port(i);
 			else
 				ask_remove(i);
 		}
 	} else if (shop == SHOP_LACKS) {
 		if (pressed & INPUT_GAMEPAD_B)
-			shop = SHOP;
+			shop = SHOP_LIST;
 		else if ((pressed & INPUT_GAMEPAD_A) && !port_asked) {
 			ports_look();
 			port_asked = 45;
@@ -1367,25 +1421,30 @@ static void input_ports(uint16_t pressed, int dx, int dy)
 		shop = shop_from;
 	} else if (pressed & INPUT_GAMEPAD_A) {
 		shop = shop_from;
-		port_button = 0;
-		port_remove(i);
+		shop_pressed = 0;
+		if (theme_of(i))
+			theme_drop(theme_of(i));
+		else
+			port_remove(i);
 	}
 }
 
 // O que terminou em segundo plano, uma vez por quadro, com a loja aberta ou não.
-static void ports_tick(void)
+static void shop_frame(void)
 {
 	char kept[16] = "", line[96];
-	if (port_sel < ports_count())
-		snprintf(kept, sizeof kept, "%s", port_at(port_sel)->id);
-	if (ports_frame(view == PORTS || (view >= MENU && under == PORTS))) {
+	themes_frame();
+	const bool on_port = shop_sel < THEME_AT;
+	if (on_port && shop_sel < ports_count())
+		snprintf(kept, sizeof kept, "%s", port_at(shop_sel)->id);
+	if (ports_frame(view == SHOP || (view >= MENU && under == SHOP)) && on_port) {
 		// a lista nova pode estar em outra ordem
-		port_sel = 0;
+		shop_sel = 0;
 		for (int i = 0; i < ports_count(); i++)
 			if (!strcmp(port_at(i)->id, kept))
-				port_sel = i;
-		if (!ports_count() || strcmp(port_at(port_sel)->id, kept))
-			shop = SHOP;
+				shop_sel = i;
+		if (!ports_count() || strcmp(port_at(shop_sel)->id, kept))
+			shop = SHOP_LIST;
 	}
 	const int state = package_state(), i = port_working();
 	const char *name = i >= 0 ? port_at(i)->name : "";
@@ -1403,7 +1462,7 @@ static void ports_tick(void)
 		snprintf(line, sizeof line, gone ? package_left_over() ? "%s removido. Os seus arquivos ficaram na pasta" : "%s removido" : "%s instalado", name);
 		package_seen();
 		// a tela do que falta já diz que instalou
-		if (!gone && now == PORT_LACKS && view == PORTS && i == port_sel && shop != SHOP_REMOVE)
+		if (!gone && now == PORT_LACKS && view == SHOP && i == shop_sel && shop != SHOP_REMOVE)
 			shop = SHOP_LACKS;
 		else
 			toast(line);
@@ -1412,12 +1471,12 @@ static void ports_tick(void)
 		package_seen();
 		ports_look();
 	}
-	if (view == PORTS && shop == SHOP_LACKS && port_state(port_sel) == PORT_DONE) {
-		shop = SHOP;
+	if (view == SHOP && shop == SHOP_LACKS && shop_sel < THEME_AT && port_state(shop_sel) == PORT_DONE) {
+		shop = SHOP_LIST;
 		port_asked = 0;
 		toast("Achei os arquivos. É só jogar");
-	} else if (port_asked > 0 && --port_asked == 0 && view == PORTS && shop == SHOP_LACKS) {
-		snprintf(line, sizeof line, "Ainda não achei %s nessa pasta", port_at(port_sel)->lacks);
+	} else if (port_asked > 0 && --port_asked == 0 && view == SHOP && shop == SHOP_LACKS) {
+		snprintf(line, sizeof line, "Ainda não achei %s nessa pasta", port_at(shop_sel)->lacks);
 		toast(line);
 	}
 }
@@ -1433,10 +1492,18 @@ static void act(const Row *r)
 	confirm = -1;
 	message = "";
 	switch (r->action) {
-	case DO_THEME:
-		set_theme(r->arg);
+	case DO_THEME: {
+		const Look *mine;
+		const int look = r->arg - LOOK_ROW;
+		if (look < 0)
+			set_theme(r->arg);
+		else if (look < looks_installed(&mine))
+			set_look(mine[look].base, &mine[look]);
 		save_data();
-		listed = -1;
+		break;
+	}
+	case DO_SHOP:
+		open_shop(SETTINGS);
 		break;
 	case DO_STATS:
 		show_stats = !show_stats;
@@ -1568,7 +1635,7 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 		}
 		if ((pressed & INPUT_GAMEPAD_A) || dx > 0) {
 			in_rows = true;
-			row_sel = section == SEC_LOOK ? theme : 0;
+			row_sel = section == SEC_LOOK ? look_row() : 0;
 		} else if (pressed & INPUT_GAMEPAD_B) {
 			if (section == SEC_PADS)
 				link_leave();
@@ -1876,7 +1943,7 @@ static void open_block(const Block *b)
 		ctab = b->arg;
 	} else if (b->act == TO_SECTION) {
 		open_settings(b->arg, true);
-		row_sel = b->arg == SEC_LOOK ? theme : 0;
+		row_sel = b->arg == SEC_LOOK ? look_row() : 0;
 	} else if (b->act == TO_RESCAN) {
 		refresh_all();
 	} else {
@@ -2046,6 +2113,10 @@ static void input(uint16_t pressed)
 		input_setup(pressed, dx);
 		return;
 	}
+	if (trying) {
+		input_trial(pressed, dx, dy);
+		return;
+	}
 	if (view == KEYS) {
 		input_keys(pressed, dx, dy);
 		return;
@@ -2093,8 +2164,8 @@ static void input(uint16_t pressed)
 		input_files(pressed, dx, dy);
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
-	else if (view == PORTS)
-		input_ports(pressed, dx, dy);
+	else if (view == SHOP)
+		input_shop(pressed, dx, dy);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;
@@ -2124,8 +2195,8 @@ static void draw(void)
 		draw_files();
 	else if (back == DISC)
 		draw_disc();
-	else if (back == PORTS)
-		draw_ports();
+	else if (back == SHOP)
+		draw_shop();
 	else if (back == SETTINGS)
 		draw_settings();
 	else if (back == DETAILS)
@@ -2157,6 +2228,8 @@ static void draw(void)
 		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
 		draw_panel(person, names, icons, PERSON_ITEMS);
 	}
+	if (trying)
+		draw_trial_bar();
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -2234,7 +2307,15 @@ int main(void)
 	}
 	link_system_drives();
 	drives_here = probe_drives(1); // dá nome às unidades antes de a lista guardada procurar as capas
+	looks_open(style_keys, THEMES);
 	load_data();
+	{
+		// um tema da comunidade que sumiu do HD deixa só o estilo de base dele
+		const Look *look = looks_find(skin);
+		wear(look ? look->base : theme, look);
+		if (!look)
+			owned |= BIT(theme);
+	}
 	load_edits();
 	load_list();
 	apply_edits(items, count);
@@ -2285,7 +2366,7 @@ int main(void)
 		if (view == WHO)
 			who_frame();
 		community_frame();
-		ports_tick();
+		shop_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

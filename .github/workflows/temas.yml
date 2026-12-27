@@ -1,0 +1,23 @@
+# Confere os temas da comunidade: campos, tamanhos das imagens e se a lista que a dash baixa está em dia.
+name: temas
+
+on:
+  push:
+    paths: ["temas/**", ".github/workflows/temas.yml"]
+  pull_request:
+    paths: ["temas/**", ".github/workflows/temas.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir os temas
+        run: python3 temas/gerar.py
+      - name: Conferir a lista
+        run: |
+          git diff --exit-code temas/lista.txt || {
+            echo "::error::temas/lista.txt está velha. Rode: python3 temas/gerar.py e envie o arquivo junto."; exit 1; }

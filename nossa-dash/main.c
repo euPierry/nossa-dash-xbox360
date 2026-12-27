@@ -19,6 +19,8 @@
 #include "community.h"
 #include "covers.h"
 #include "ftp.h"
+#include "package.h"
+#include "ports.h"
 #include "system.h"
 #include "transfer.h"
 #include "update.h"
@@ -189,6 +191,9 @@ uint32_t XamContentOpenFile(uint32_t user_index, const char *root, const char *p
 // Pacote GOD/Arcade: o arquivo sem extensão dentro de 00007000, 000D0000 ou 00080000.
 static bool is_package(const char *path)
 {
+	const char *dot = strrchr(path, '.');
+	if (dot && !strcasecmp(dot, ".xex")) // programa solto ao lado do pacote
+		return false;
 	return strstr(path, "\\00007000\\") || strstr(path, "\\000D0000\\") || strstr(path, "\\00080000\\");
 }
 
@@ -355,7 +360,8 @@ static bool add_if_title(const char *folder, const char *name)
 		for (int k = 0; k < hidden_count; k++)
 			skip |= same_path(hidden[k], path);
 		if (!skip && found_count < MAX_ITEMS) {
-			pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
+			if (!package_title(folder, found[found_count].first_name, sizeof found[found_count].first_name))
+				pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
 			// tudo das pastas de jogos é jogo (ports e indies não têm TitleID de editora), menos os programas conhecidos
 			found[found_count].first_game = scanning_games && !is_program(name);
 			snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
@@ -937,6 +943,8 @@ static void open_who(void)
 
 static void open_community(void);
 
+static void open_ports(void);
+
 static void go(int target)
 {
 	zone = Z_GAMES;
@@ -973,6 +981,9 @@ static void go(int target)
 		break;
 	case GO_COMMUNITY:
 		open_community();
+		break;
+	case GO_PORTS:
+		open_ports();
 		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
@@ -1056,6 +1067,7 @@ static void open_panel(int which)
 #include "blocks.inc"
 #include "panels.inc"
 #include "shelf.inc"
+#include "ports.inc"
 
 static void edit_choice(int item)
 {
@@ -1183,7 +1195,7 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_PORTS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
 		view = under;
@@ -1228,6 +1240,191 @@ static void input_panel(uint16_t pressed, int dy)
 			save_list();
 			relist(false);
 		}
+	}
+}
+
+// ---- loja de ports ----
+
+static void open_ports(void)
+{
+	view = under = PORTS;
+	shop = SHOP;
+	on_mine = false;
+	still = 0;
+	ports_frame(true);
+	ports_look();
+}
+
+static void get_port(int i)
+{
+	char line[96];
+	if (!package_busy()) {
+		port_install(i);
+		return;
+	}
+	const int other = port_working();
+	snprintf(line, sizeof line, "Espere o %s terminar", other >= 0 ? port_at(other)->name : "outro download");
+	toast(line);
+}
+
+static void port_do(int i)
+{
+	if (port_busy(i))
+		return;
+	const int state = port_state(i);
+	if (state == PORT_NEW || state == PORT_BROKEN) {
+		get_port(i);
+	} else if (state == PORT_LACKS) {
+		shop = SHOP_LACKS;
+	} else if (package_busy()) {
+		toast("Tem um download em andamento. Espere terminar ou cancele com X");
+	} else {
+		char path[256];
+		port_program(i, path, sizeof path);
+		launch(path);
+		toast("Não consegui abrir. Tente baixar de novo");
+	}
+}
+
+static void ask_remove(int i)
+{
+	if (port_busy(i)) {
+		package_cancel();
+	} else if (port_state(i) != PORT_NEW && !port_by_hand(i)) {
+		if (package_busy()) {
+			toast("Espere o download terminar para remover");
+			return;
+		}
+		shop_from = shop;
+		shop = SHOP_REMOVE;
+	}
+}
+
+static void input_ports(uint16_t pressed, int dx, int dy)
+{
+	const int i = port_sel;
+	if (!ports_count() || shop == SHOP) {
+		int row[PORTS_MAX], mine[PORTS_MAX];
+		const int n = port_row(row), m = port_mine(mine);
+		if (pressed & INPUT_GAMEPAD_B) {
+			view = under = HOME;
+			return;
+		}
+		if (!ports_count())
+			return;
+		const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+		if (turn) {
+			port_tab = (port_tab + turn + PORT_TABS) % PORT_TABS;
+			on_mine = false;
+			if (!port_in_tab(port_sel) && port_row(row))
+				pick_port(row[0]);
+			return;
+		}
+		const int at = place_of(row, n, i), spot = place_of(mine, m, i);
+		if (on_mine) {
+			if (dy && spot + dy >= 0 && spot + dy < m)
+				pick_port(mine[spot + dy]);
+			if (dx > 0 || !m) {
+				on_mine = false;
+				// da outra aba: mostra a fila em que ele está
+				if (!port_in_tab(port_sel))
+					port_tab = 0;
+			}
+		} else if (dx < 0 && at <= 0) {
+			if (m) {
+				on_mine = true;
+				pick_port(spot >= 0 ? i : mine[0]);
+			}
+		} else if (dx && at + dx < n) {
+			pick_port(row[at + dx]);
+		}
+		if (pressed & INPUT_GAMEPAD_A)
+			port_do(port_sel);
+		else if (pressed & INPUT_GAMEPAD_Y) {
+			shop = SHOP_DETAILS;
+			port_button = 0;
+		} else if (pressed & INPUT_GAMEPAD_X)
+			ask_remove(port_sel);
+	} else if (shop == SHOP_DETAILS) {
+		int buttons[3];
+		const int n = port_buttons(i, buttons);
+		if (dx && port_button + dx >= 0 && port_button + dx < n)
+			port_button += dx;
+		if (pressed & INPUT_GAMEPAD_B)
+			shop = SHOP;
+		else if (pressed & INPUT_GAMEPAD_X)
+			ask_remove(i);
+		else if ((pressed & INPUT_GAMEPAD_A) && port_button < n) {
+			if (buttons[port_button] == PB_MAIN)
+				port_do(i);
+			else if (buttons[port_button] == PB_UPDATE)
+				get_port(i);
+			else
+				ask_remove(i);
+		}
+	} else if (shop == SHOP_LACKS) {
+		if (pressed & INPUT_GAMEPAD_B)
+			shop = SHOP;
+		else if ((pressed & INPUT_GAMEPAD_A) && !port_asked) {
+			ports_look();
+			port_asked = 45;
+		}
+	} else if (pressed & INPUT_GAMEPAD_B) {
+		shop = shop_from;
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		shop = shop_from;
+		port_button = 0;
+		port_remove(i);
+	}
+}
+
+// O que terminou em segundo plano, uma vez por quadro, com a loja aberta ou não.
+static void ports_tick(void)
+{
+	char kept[16] = "", line[96];
+	if (port_sel < ports_count())
+		snprintf(kept, sizeof kept, "%s", port_at(port_sel)->id);
+	if (ports_frame(view == PORTS || (view >= MENU && under == PORTS))) {
+		// a lista nova pode estar em outra ordem
+		port_sel = 0;
+		for (int i = 0; i < ports_count(); i++)
+			if (!strcmp(port_at(i)->id, kept))
+				port_sel = i;
+		if (!ports_count() || strcmp(port_at(port_sel)->id, kept))
+			shop = SHOP;
+	}
+	const int state = package_state(), i = port_working();
+	const char *name = i >= 0 ? port_at(i)->name : "";
+	if (state == PACKAGE_READY || state == PACKAGE_REMOVED) {
+		const bool gone = state == PACKAGE_REMOVED;
+		if (!port_waits++) {
+			ports_look();
+			scan_wanted = true;
+		}
+		// espera olhar o HD antes de contar, para a tela não voltar a "Baixar" por um instante
+		const int now = i < 0 ? -1 : port_state(i);
+		if (i >= 0 && port_waits < 180 && (gone ? now != PORT_NEW : now != PORT_LACKS && (now != PORT_DONE || port_old(i))))
+			return;
+		port_waits = 0;
+		snprintf(line, sizeof line, gone ? package_left_over() ? "%s removido. Os seus arquivos ficaram na pasta" : "%s removido" : "%s instalado", name);
+		package_seen();
+		// a tela do que falta já diz que instalou
+		if (!gone && now == PORT_LACKS && view == PORTS && i == port_sel && shop != SHOP_REMOVE)
+			shop = SHOP_LACKS;
+		else
+			toast(line);
+	} else if (state == PACKAGE_FAILED || state == PACKAGE_CANCELLED) {
+		toast(state == PACKAGE_FAILED ? package_error() : "Download cancelado");
+		package_seen();
+		ports_look();
+	}
+	if (view == PORTS && shop == SHOP_LACKS && port_state(port_sel) == PORT_DONE) {
+		shop = SHOP;
+		port_asked = 0;
+		toast("Achei os arquivos. É só jogar");
+	} else if (port_asked > 0 && --port_asked == 0 && view == PORTS && shop == SHOP_LACKS) {
+		snprintf(line, sizeof line, "Ainda não achei %s nessa pasta", port_at(port_sel)->lacks);
+		toast(line);
 	}
 }
 
@@ -1907,6 +2104,8 @@ static void input(uint16_t pressed)
 		input_files(pressed, dx, dy);
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
+	else if (view == PORTS)
+		input_ports(pressed, dx, dy);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;
@@ -1936,6 +2135,8 @@ static void draw(void)
 		draw_files();
 	else if (back == DISC)
 		draw_disc();
+	else if (back == PORTS)
+		draw_ports();
 	else if (back == SETTINGS)
 		draw_settings();
 	else if (back == DETAILS)
@@ -2107,6 +2308,7 @@ int main(void)
 			who_frame();
 		community_frame();
 		voice_frame();
+		ports_tick();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

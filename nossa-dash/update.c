@@ -83,8 +83,30 @@ static bool ends(const char *host, const char *with)
 
 enum { GOT_FAILED = -1, GOT_NO_NET = -2, GOT_UNSAFE = -3, GOT_MISSING = -4, GOT_MOVED = -5 };
 
-// Um pedido. Devolve os bytes do arquivo em to, ou GOT_*. Com GOT_MOVED, url passa a ser o endereço novo.
-static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host)
+// Para onde vai um arquivo grande demais para a memória.
+typedef struct {
+	UpdateSink put;
+	void *context;
+	const volatile bool *stop;
+} Flow;
+
+// O resto da resposta em pedaços, começando pelo que já veio junto dos cabeçalhos.
+static int pour(mbedtls_ssl_context *ssl, const Flow *flow, const uint8_t *first, size_t ready, size_t total)
+{
+	enum { PART = 16 * 1024 };
+	uint8_t *part = malloc(PART);
+	bool ok = part && (!ready || flow->put(flow->context, first, ready));
+	while (ok && ready < total) {
+		const int n = work_closing() || *flow->stop ? -1 : receive(ssl, part, total - ready < PART ? total - ready : PART);
+		ok = n > 0 && flow->put(flow->context, part, (size_t)n);
+		ready += ok ? (size_t)n : 0;
+	}
+	free(part);
+	return ok ? (int)ready : GOT_FAILED;
+}
+
+// Um pedido. Com flow, o arquivo vai para lá em vez de to e tem de ter room bytes. Devolve os bytes do arquivo em to, ou GOT_*. Com GOT_MOVED, url passa a ser o endereço novo.
+static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host, const Flow *flow)
 {
 	char host[128], port[8] = "443";
 	const char *rest = url + 8;
@@ -171,6 +193,10 @@ static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host
 	const unsigned long total = size ? strtoul(size, NULL, 10) : 0;
 	if (!total || total > room || ready > total)
 		goto end;
+	if (flow) {
+		result = total == room ? pour(&ssl, flow, (const uint8_t *)body, ready, total) : GOT_FAILED;
+		goto end;
+	}
 	memcpy(to, body, ready);
 	while (ready < total) {
 		got_bytes = (uint32_t)ready;
@@ -190,7 +216,7 @@ end:
 	return result;
 }
 
-static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host);
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host, const Flow *flow);
 
 static int fetch(const char *name, uint8_t *to, size_t room)
 {
@@ -204,16 +230,16 @@ static int fetch(const char *name, uint8_t *to, size_t room)
 		fclose(f);
 	}
 	snprintf(address, sizeof address, "%s%s", place, name);
-	return fetch_url(address, to, room, false);
+	return fetch_url(address, to, room, false, NULL);
 }
 
 int update_get(const char *address, uint8_t *to, size_t room)
 {
-	const int n = fetch_url(address, to, room, false);
+	const int n = fetch_url(address, to, room, false, NULL);
 	return n >= 0 ? n : -1;
 }
 
-static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host)
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host, const Flow *flow)
 {
 	TlsBase *safe = calloc(1, sizeof *safe);
 	char *url = malloc(URL_BYTES);
@@ -234,13 +260,26 @@ static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_hos
 #endif
 		result = GOT_MOVED;
 		for (int i = 0; i < HOPS && result == GOT_MOVED; i++)
-			result = ask(safe, url, to, room, any_host);
+			result = ask(safe, url, to, room, any_host, flow);
 	}
 	if (safe)
 		tls_base_close(safe);
 	free(safe);
 	free(url);
 	return result;
+}
+
+int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop)
+{
+	return fetch_url(address, NULL, size, false, &(Flow){ put, context, stop });
+}
+
+const char *update_why(int result)
+{
+	return result == GOT_NO_NET ? "Sem conexão com o GitHub. Confira a rede e tente de novo."
+		: result == GOT_UNSAFE	? "A conexão não passou na conferência de segurança."
+		: result == GOT_MISSING ? "O arquivo não está mais no endereço oficial."
+								: "O download parou no meio. Tente de novo.";
 }
 
 static const char *why(int result)

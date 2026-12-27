@@ -8,6 +8,7 @@ A Nossa Dash é MIT (arquivo LICENSE). Ela usa:
 - fonte Archivo (títulos do estilo Estante), SIL Open Font License 1.1
 - ícones Tabler, MIT
 - stb_image.h e stb_dxt.h, domínio público ou MIT (texto no fim de cada arquivo)
+- miniz (só a parte que abre zip, na pasta nossa-dash/miniz), MIT
 - newlib, licenças permissivas próprias
 - Mbed TLS (pelo mbedtls-xenon, com mudanças para o Xbox 360), usado sob a Apache License 2.0
 - certificados raiz em roots.inc, da lista da Mozilla, MPL 2.0 (https://mozilla.org/MPL/2.0/); código em nossa-dash/roots.inc

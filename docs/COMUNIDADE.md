@@ -7,7 +7,7 @@ Objetivo: a parte online "igual console novo" (salas, chat, amigos, lista de ser
 
 - Arquivo `comunidade.txt` na raiz deste repositório: servidores e comunidades (nome, tipo, descrição, jogos, site,
   Discord) e em que rede fica o chat. O formato está explicado no começo do arquivo.
-- A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.json` e usa a
+- A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.txt` e usa a
   cópia quando estiver sem internet.
 - Servidor novo entra editando o arquivo, sem lançar versão nova.
 

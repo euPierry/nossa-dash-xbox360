@@ -8,7 +8,7 @@
 
 enum { UPDATE_IDLE, UPDATE_CHECKING, UPDATE_NONE, UPDATE_FOUND, UPDATE_LOADING, UPDATE_READY, UPDATE_FAILED };
 
-void update_check(const char *running); // running: a versão desta dash, "0.2"
+void update_check(const char *running); // running: a versão desta dash, "0.3"
 void update_install(void);              // só depois de UPDATE_FOUND
 
 int update_state(void);

@@ -33,7 +33,7 @@
 #include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
-#define VERSION "0.2"
+#define VERSION "0.3"
 
 enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
 

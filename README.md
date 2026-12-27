@@ -43,9 +43,19 @@ O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 
 A versão 0.2 foi testada em um console só. Nele ainda não deu para testar dois pendrives juntos nem a pergunta de perfil ao
-ligar. Se algo der errado no seu, abra uma issue.
+ligar. O chat da 0.3 ainda precisa ser testado com duas pessoas; o roteiro está em [docs/TESTE-0.3.md](docs/TESTE-0.3.md).
+Se algo der errado no seu, abra uma issue.
 
 A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e a seguinte é a 0.2.
+
+## Novidades da 0.3
+
+- **Comunidade:** no menu, com quatro abas: Servidores, Salas, Chat e Amigos.
+- **Party:** sala fechada com senha. Quem é convidado entra com Y.
+- **Chat:** vem desligado. Depois de entrar uma vez, conecta sozinho ao abrir a Comunidade; para desligar, Configurações >
+  Rede e FTP.
+
+O texto completo está em [docs/NOTAS-0.3.md](docs/NOTAS-0.3.md).
 
 ## Novidades da 0.2
 
@@ -95,7 +105,7 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
 
-Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
+Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.3` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
 
 Fora da pasta `nossa-dash/`: `servidor/serve.py` é um servidor HTTP somente leitura de jogos extraídos, `tools/` tem

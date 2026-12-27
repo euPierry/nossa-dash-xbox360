@@ -25,7 +25,7 @@ As novidades são a Comunidade, com servidores, salas e chat direto no Xbox, qua
 - O chat serve para combinar a partida. A dash ainda não liga um console ao outro para jogar.
 - Ao abrir um jogo, você sai do chat.
 
-**Instalar:** baixe o NossaDash.zip, copie a pasta NossaDash para a raiz do HD do Xbox 360 desbloqueado e abra dash.xex pelo seu gerenciador. O passo a passo está no LEIA-ME.txt.
+**Instalar:** baixe o NossaDash.zip, copie a pasta NossaDash para a raiz do HD do Xbox 360 desbloqueado e abra dash.xex pelo seu gerenciador. Funciona com desbloqueio por exploit (Bad Update, ABadAvatar), RGH ou JTAG. O passo a passo está no LEIA-ME.txt.
 
 **Atualizar da 0.2:** em Configurações > Sobre, direto no Xbox. O aviso na tela só começa a aparecer depois que você estiver na 0.3. Quem está na 0.1 ou antes copia os arquivos por cima. Favoritos e recentes continuam. Se você tem um plugins.txt seu, não copie o do zip.
 

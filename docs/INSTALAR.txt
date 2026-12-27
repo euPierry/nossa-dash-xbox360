@@ -1,4 +1,4 @@
-NOSSA DASH 0.3 - como instalar (Xbox 360 desbloqueado: RGH/JTAG)
+NOSSA DASH 0.3 - como instalar (Xbox 360 desbloqueado: exploit, RGH ou JTAG)
 
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.

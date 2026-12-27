@@ -72,9 +72,10 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
   - O som do controle só liga com a voz aberta, e solta um segundo depois. Primeiro o microfone; o fone, só depois de meio
     segundo de microfone bom.
   - Com `ds4_audio_enabled=1` no AnyLink os dois disputam o som: deixar desligado, como vem de fábrica.
-  - Dúvida que só o console responde: o DualSense é USB 2.0 rápido e cai no controlador EHCI. O AmpJack só conferiu som pelo
-    OHCI. O AnyLink pede o som desse controle com intervalo 1, e o descritor dele diz 4 (1 ms); pode ser a causa das quedas
-    (#44 dele), mas é suposição. O plugin usa 4.
+  - O DualSense é USB 2.0 rápido e cai no controlador EHCI; o AmpJack só conferiu som pelo OHCI. Lido no kernel 17559 do
+    console (2026-12-27): no EHCI cada posição do pedido é um microquadro (1/8 de ms), o quinto argumento da abertura é pacotes
+    por microquadro (1, não o bInterval 4), o endpoint guarda 16 ms, e o resultado cabe em 48 posições na pilha do kernel. Um
+    pedido maior que 48 corrompe a pilha. O plugin manda blocos de 32 posições (4 ms), um pacote a cada 8.
   - Teste em duas etapas. Sem `NossaDash\voz-ps5-ligar.txt` ele só copia o trecho do kernel que cuida do USB para `voz-ps5-usb.bin` e
     sai, para conferir a dúvida acima antes. Com o arquivo, atende o controle e anota tudo em `voz-ps5.log`.
   - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar. Nada é gravado na flash.

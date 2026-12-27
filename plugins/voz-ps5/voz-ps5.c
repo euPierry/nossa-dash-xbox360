@@ -8,8 +8,8 @@
 // A conversa com o driver USB do console segue o que o AmpJack descobriu (https://github.com/Roasted-Codes/AmpJack,
 // xbox360/usbd.h e xw_plugin.c, GPL-3.0): por isso este plugin também é GPL-3.0 (veja LICENSE nesta pasta).
 //
-// NÃO TESTADO NUM CONSOLE. O DualSense é USB 2.0 rápido e cai no controlador EHCI; o AmpJack só conferiu o som pelo OHCI,
-// dos aparelhos mais lentos. Por isso ele tem dois modos:
+// O SOM NÃO FOI TESTADO NUM CONSOLE. O DualSense é USB 2.0 rápido e cai no controlador EHCI; o AmpJack só conferiu o som
+// pelo OHCI, dos aparelhos mais lentos. Por isso ele tem dois modos:
 //   sem NossaDash\voz-ps5-ligar.txt: só copia para NossaDash\voz-ps5-usb.bin o trecho do kernel que cuida disso, e sai;
 //   com o arquivo: passa a atender o controle, e anota cada passo em NossaDash\voz-ps5.log.
 #include <stdbool.h>
@@ -49,8 +49,11 @@ enum {
 	CODE_TO = 0x800E2000,
 
 	ISOCH = 1,
-	BLOCKS = 2,
-	FRAMES = 8, // 8 ms por bloco
+	// No EHCI cada posição do pedido é um microquadro (1/8 de ms), e o endpoint tem lugar para 16 ms. O console conta o
+	// resultado numa área da pilha com 48 posições: um pedido maior escreveria por cima do resto (lido no kernel 17559).
+	BLOCKS = 3,
+	FRAMES = 4, // ms por bloco
+	SLOTS = 48,
 	MIC_INTERFACE = 2,
 	MIC_ENDPOINT = 0x82,
 	MIC_BYTES = 196, // dois canais; 48 amostras, às vezes 49
@@ -58,14 +61,14 @@ enum {
 	EAR_ENDPOINT = 0x01,
 	EAR_ROOM = 392,
 	EAR_BYTES = 384, // quatro canais: o fone são os dois primeiros; os outros dois são a vibração
-	EVERY_1MS = 4,   // bInterval dos dois, em USB rápido
+	ONCE = 1,        // no OHCI é o intervalo; no EHCI, pacotes por microquadro (até 3), e não o bInterval
 
 	TICK_MS = 10,
 	QUIET_TICKS = 100, // 1 s sem a dash pedir: solta
 	STUCK_TICKS = 50,
 	SETTLE_TICKS = 150, // espera o AnyLink ligar os botões primeiro
-	PROVE_BLOCKS = 60,  // meio segundo de microfone bom antes de abrir o fone
-	BAD_BLOCKS = 50,    // seguidos: desiste
+	PROVE_BLOCKS = 120, // meio segundo de microfone bom antes de abrir o fone
+	BAD_BLOCKS = 100,   // seguidos: desiste
 
 	CANCELLED = (int32_t)0xC0000120,
 	UNDERRUN = (int32_t)0xC0050003, // pacote curto: os dados valem
@@ -107,7 +110,7 @@ typedef struct {
 	void *buffer;
 	uint32_t length;
 	uint8_t frames, reserved[3];
-	uint16_t lengths[FRAMES];
+	uint16_t lengths[SLOTS];
 } Isoch;
 
 typedef struct Dpc {
@@ -149,7 +152,7 @@ static uint8_t answer[128] __attribute__((aligned(128)));
 
 typedef struct {
 	bool open, closing;
-	int interval;
+	int step; // posições do pedido por ms: 8 no USB rápido, 1 no lento
 	Isoch block[BLOCKS];
 	bool queued[BLOCKS];
 	Transfer close;
@@ -167,7 +170,7 @@ static Up up;
 
 // Cada bloco dentro de uma página só.
 static uint8_t mic_buffer[BLOCKS][2048] __attribute__((aligned(4096)));
-static uint8_t ear_buffer[BLOCKS][4096] __attribute__((aligned(4096)));
+static uint8_t ear_buffer[BLOCKS][2048] __attribute__((aligned(4096)));
 
 // O DPC não pode gravar arquivo: deixa recado, e a thread anota.
 typedef struct {
@@ -251,9 +254,9 @@ static void send(Pipe *p, int i)
 	const uint16_t each = is_mic ? MIC_BYTES : EAR_BYTES;
 	b->buffer = is_mic ? mic_buffer[i] : ear_buffer[i];
 	b->length = (uint32_t)each * FRAMES;
-	b->frames = FRAMES;
-	for (int k = 0; k < FRAMES; k++)
-		b->lengths[k] = each;
+	b->frames = (uint8_t)(FRAMES * p->step);
+	for (int k = 0; k < FRAMES * p->step; k++)
+		b->lengths[k] = k % p->step ? 0 : each; // um pacote por ms; posição vazia não vai ao cabo nem anda no buffer
 	b->done = is_mic ? (void *)on_mic : (void *)on_ear;
 	b->saved = b->endpoint;
 	b->link = 0;
@@ -265,10 +268,10 @@ static void send(Pipe *p, int i)
 static bool open_pipe(Pipe *p, int address, int room)
 {
 	const uint8_t *controller = *(const uint8_t *const *)(uintptr_t)(CONTROLLERS + (((const uint8_t *)node)[8] & 3) * 4);
-	const bool slow = controller && (controller[0x96] & 2); // OHCI
+	const bool slow = !controller || (controller[0x96] & 2) || (((const uint8_t *)node)[8] & 0x60) != 0x40; // OHCI ou aparelho lento
 	__builtin_memset(p, 0, sizeof *p);
-	p->interval = slow ? 1 : EVERY_1MS;
-	const int32_t status = open_endpoint(node, ISOCH, address, room, p->interval, &p->block[0]);
+	p->step = slow ? 1 : 8;
+	const int32_t status = open_endpoint(node, ISOCH, address, room, ONCE, &p->block[0]);
 	note(slow ? "som aberto, USB lento (endereco, estado)" : "som aberto, USB rapido (endereco, estado)", (uint32_t)address,
 		(uint32_t)status);
 	if (status < 0)
@@ -302,22 +305,23 @@ static void take_mic(const uint8_t *in, int bytes)
 
 static int32_t on_mic(Isoch *b, const int32_t *status, const uint16_t *length)
 {
-	const int i = b == &mic.block[1];
+	const int i = (int)(b - mic.block);
 	mic.queued[i] = false;
 	if (!status || !length) {
 		if (node && !leaving && !failed)
 			give_up("o console nao disse como foi o pacote", (uint32_t)(uintptr_t)status, (uint32_t)(uintptr_t)length);
 	} else {
 		if (!good && !bad) {
-			note("primeiro bloco do microfone (estados)", (uint32_t)status[0], (uint32_t)status[1]);
-			note("primeiro bloco do microfone (tamanhos)", length[0], length[1]);
+			note("primeiro bloco do microfone (estados)", (uint32_t)status[0], (uint32_t)status[mic.step]);
+			note("primeiro bloco do microfone (tamanhos)", length[0], length[mic.step]);
 		}
 		bool ok = false, cancelled = false;
 		for (int k = 0; k < FRAMES; k++) {
-			cancelled |= status[k] == CANCELLED;
-			if ((status[k] == 0 || status[k] == UNDERRUN) && length[k] && length[k] <= MIC_BYTES) {
+			const int at = k * mic.step;
+			cancelled |= status[at] == CANCELLED;
+			if ((status[at] == 0 || status[at] == UNDERRUN) && length[at] && length[at] <= MIC_BYTES) {
 				ok = true;
-				take_mic(mic_buffer[i] + k * MIC_BYTES, length[k]);
+				take_mic(mic_buffer[i] + k * MIC_BYTES, length[at]);
 			}
 		}
 		if (ok) {
@@ -358,10 +362,10 @@ static int32_t on_ear(Isoch *b, const int32_t *status, const uint16_t *length)
 {
 	(void)length;
 	static bool told;
-	const int i = b == &ear.block[1];
+	const int i = (int)(b - ear.block);
 	ear.queued[i] = false;
 	if (!told && status)
-		note("primeiro bloco do fone (estados)", (uint32_t)status[0], (uint32_t)status[1]);
+		note("primeiro bloco do fone (estados)", (uint32_t)status[0], (uint32_t)status[ear.step]);
 	told = true;
 	if (status && status[0] != CANCELLED && node && !leaving && step == BOTH) {
 		fill_ear(i);
@@ -560,7 +564,7 @@ static void on_tick(Dpc *dpc, void *context, void *a, void *b)
 			go(DRAIN);
 		break;
 	case DRAIN:
-		// O console devolve sozinho o que falta, em até 16 ms. Se não devolver, fechar cancela.
+		// O console devolve sozinho o que falta, em até 12 ms. Se não devolver, fechar cancela.
 		if ((!waiting(&mic) && !waiting(&ear)) || ticks == STUCK_TICKS) {
 			go(CLOSING);
 			close_pipe(node, &mic);

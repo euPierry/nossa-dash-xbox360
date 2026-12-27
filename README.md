@@ -98,9 +98,9 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
-`arquivo dash.xex <tamanho em bytes> <sha256>`. Sem esses dois arquivos o aviso de versão nova não aparece para ninguém.
+`arquivo dash.xex <tamanho em bytes> <sha256>`.
 
-Para ensaiar o aviso sem publicar nada, crie `NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em
+Sem esses dois arquivos o aviso de versão nova não aparece para ninguém. Para ensaiar o aviso sem publicar nada, crie `NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em
 `/` (por exemplo, um ramo de teste em `raw.githubusercontent.com`) que tenha uma `dash.xex` e um `atualizar.txt` com um
 número maior. A dash só aceita endereços do GitHub e apaga o arquivo depois de instalar.
 

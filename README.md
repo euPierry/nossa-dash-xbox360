@@ -27,7 +27,7 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
 - Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
 - Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
-  mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
+  mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
 
 ## Instalar
@@ -94,6 +94,7 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
+| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone e a TV |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.2` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
@@ -134,6 +135,8 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.
+- Na voz os consoles se ligam direto: quem está na sala pode ver o endereço de internet de quem entra na voz. O som vai
+  cifrado e nada liga até você entrar. Um aviso fica na tela enquanto a voz está ligada.
 
 ## Aviso legal
 

@@ -40,6 +40,26 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
   direto para o IP do outro (UPnP para abrir a porta). Sem servidor nenhum, mas cada jogador da sala vê o IP dos
   outros, e não funciona em toda rede (CGNAT).
 
+## 4. Voz nas salas e na party
+
+Y no Chat de uma sala ou party abre o menu da voz: entrar, fechar o microfone, sair. Só com a dash aberta; ao abrir um
+jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de internet, abaixo).
+
+- **Sem servidor nosso.** O som vai por UDP direto de um console para o outro, até oito pessoas. O chat serve só para
+  combinar: quem entra manda `NDVOZ ?` na sala, e os consoles trocam em mensagem privada o endereço, um número e uma senha
+  sorteada na hora. Nenhum som passa pelo IRC.
+- **Endereço.** Para saber como aparece na internet, o console pergunta a dois servidores públicos de STUN (Cloudflare e
+  Google). Eles não recebem som.
+- **Privacidade.** Cada pacote vai cifrado (AES-128-GCM) com a senha de quem fala. Quem está na sala pode ver o endereço de
+  internet de quem está na voz: a tela avisa antes de entrar. Bloqueados não recebem o endereço nem são ouvidos.
+- **Nem toda internet liga.** Os dois roteadores precisam deixar passar. Se um deles troca de porta a cada destino (comum em
+  algumas operadoras e no 4G/5G), a ligação com aquela pessoa pode não fechar: ela fica com o fone amarelo na lista. Resolver
+  todos os casos exigiria um servidor repassando o som.
+- **Som.** 16 kHz, um canal, IMA ADPCM em quadros de 20 ms (`sound.c`), uns 90 kbit/s para cada pessoa que ouve e só
+  enquanto alguém fala. Sai na TV, não no headset.
+- **Microfone** (`headset.c`): pelas funções `XamVoice*` do console, no jeito que o xenia-edge descreve. **Falta conferir num
+  console.** O `dash.log` guarda o primeiro pacote e o formato que o microfone entregou.
+
 ## Andamento
 
 1. Aba Comunidade: **feito** (`community.c`, `comunidade.txt`).
@@ -52,6 +72,9 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
      opção B precisa da mesma coisa: um plugin nosso que pega os pacotes da porta 3074 e manda para os outros.
    - Até lá, o XLink Kai (na lista) já leva o System Link do 360 pela internet, com um PC ou Raspberry Pi em casa.
      A sala no chat serve para combinar a partida.
+
+4. Voz: **escrita, falta o console** (`voice.c`, `sound.c`, `headset.c`). Testada no PC com três programas em duas redes
+   separadas por NAT; o microfone e o som da TV só o console responde.
 
 ## No GitHub
 

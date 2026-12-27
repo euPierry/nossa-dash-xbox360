@@ -1443,6 +1443,7 @@ static void input(uint16_t pressed)
 		return;
 	}
 	if (view == COMMUNITY) {
+		panel_closed();
 		// BACK abre o menu, como nas outras telas; START fica para quem escreve
 		if (!(pressed & INPUT_GAMEPAD_BACK)) {
 			input_community(pressed, dx, dy);

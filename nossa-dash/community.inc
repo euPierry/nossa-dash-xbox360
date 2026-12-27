@@ -50,6 +50,16 @@ static void community_frame(void)
 		chat_list_rooms();
 	}
 	tab_before = rooms_open ? ctab : -1;
+	// a conversa aberta conta como lida, mesmo com o teclado ou um menu por cima
+	const bool here = view == COMMUNITY || (view >= MENU && under == COMMUNITY);
+	if (here && ctab == CT_CHAT && croom[0] != '#')
+		chat_seen(croom);
+	char from[CHAT_NICK];
+	if (chat_take_message(from)) {
+		char line[96];
+		snprintf(line, sizeof line, "Mensagem de %s (Comunidade, Salas)", from);
+		toast(line);
+	}
 	ChatInvite in;
 	if (chat_take_invite(&in) && !chat_is_blocked(in.from)) {
 		pending = in;
@@ -93,11 +103,11 @@ static void open_room(const char *room)
 	ctab = CT_CHAT;
 }
 
-// ---- salas na tela: o geral, as abertas e as da lista ----
+// ---- salas na tela: o geral, as conversas, as abertas e as da lista ----
 
 typedef struct {
 	char name[CHAT_NAME], label[96];
-	int people;
+	int people, unread;
 	bool inside;
 } RoomRow;
 
@@ -109,10 +119,16 @@ static int room_rows(RoomRow *out, int max)
 	ChatRoom list[48];
 	const int listed = chat_rooms(list, 48);
 	int n = 0;
-	// o geral primeiro, depois as que você abriu e por fim as outras
+	// o geral primeiro, depois as conversas, as que você abriu e por fim as outras
 	out[n] = (RoomRow){ .inside = false };
 	snprintf(out[n].name, CHAT_NAME, "%s", lobby);
 	n++;
+	ChatTalk talks[CHAT_TALKS];
+	const int talking = chat_talks(talks, CHAT_TALKS);
+	for (int i = 0; i < talking && n < max; i++) {
+		out[n] = (RoomRow){ .unread = talks[i].unread, .inside = true };
+		snprintf(out[n++].name, CHAT_NAME, "%s", talks[i].nick);
+	}
 	for (int i = 0; i < opened && n < max; i++)
 		if (strcasecmp(open[i], lobby)) {
 			out[n] = (RoomRow){ .inside = true };
@@ -143,6 +159,20 @@ static int room_rows(RoomRow *out, int max)
 		}
 	}
 	return n;
+}
+
+// A lista muda sozinha: a seleção acompanha a sala em que estava, para o A não abrir outra.
+static char room_at[CHAT_NAME];
+
+static void keep_room(const RoomRow *list, int n)
+{
+	int *sel = &csel[CT_ROOMS];
+	for (int i = 0; i < n; i++)
+		if (!strcasecmp(list[i].name, room_at))
+			*sel = i;
+	if (*sel >= n)
+		*sel = n - 1;
+	snprintf(room_at, sizeof room_at, "%s", list[*sel].name);
 }
 
 // ---- texto em várias linhas ----
@@ -211,15 +241,25 @@ static void soft_card(float x, float y, float w, float h)
 static float community_tabs(const Area *a)
 {
 	float x = a->x;
+	ChatTalk talks[CHAT_TALKS];
+	const int talking = chat_talks(talks, CHAT_TALKS);
+	int unread = 0;
+	for (int i = 0; i < talking; i++)
+		unread += talks[i].unread;
 	for (int i = 0; i < COMMUNITY_TABS; i++) {
 		const bool on = i == ctab;
-		const float w = ui_width(UI_BOLD, community_tab_names[i]) + 36;
+		char name[32];
+		if (i == CT_ROOMS && unread)
+			snprintf(name, sizeof name, "%s (%d)", community_tab_names[i], unread);
+		else
+			snprintf(name, sizeof name, "%s", community_tab_names[i]);
+		const float w = ui_width(UI_BOLD, name) + 36;
 		if (on) {
 			const uint32_t back = STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? WHITE : ACCENT;
 			ui_round(x, a->y, w, 36, 18, back, back);
-			centered(x + w / 2, a->y + 8, UI_BOLD, back == WHITE ? 0xFF0E141B : WHITE, 0, community_tab_names[i]);
+			centered(x + w / 2, a->y + 8, UI_BOLD, back == WHITE ? 0xFF0E141B : WHITE, 0, name);
 		} else {
-			centered(x + w / 2, a->y + 8, UI_BODY, DIM, 0, community_tab_names[i]);
+			centered(x + w / 2, a->y + 8, UI_BODY, DIM, 0, name);
 		}
 		x += w + 8;
 	}
@@ -314,8 +354,7 @@ static void draw_rooms(const Area *a, float y)
 	RoomRow list[40];
 	const int n = room_rows(list, 40);
 	int *sel = &csel[CT_ROOMS];
-	if (*sel >= n)
-		*sel = n - 1;
+	keep_room(list, n);
 	const float step = 56;
 	const int seen = (int)((a->bottom - y) / step);
 	const int first = *sel >= seen ? *sel - seen + 1 : 0;
@@ -323,11 +362,15 @@ static void draw_rooms(const Area *a, float y)
 		const float ry = y + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, a->x, ry, a->w, step - 6, i == *sel, &ink, &dim);
-		const bool party = strstr(list[i].name, "-party-") != NULL;
-		ui_icon(i == 0 ? ICON_HOME : party ? ICON_STAR : ICON_PAD, a->x + 16, ry + 13, 24, i == *sel ? ink : ACCENT);
+		const bool talk = list[i].name[0] != '#', party = strstr(list[i].name, "-party-") != NULL;
+		ui_icon(i == 0 ? ICON_HOME : talk ? ICON_USER : party ? ICON_STAR : ICON_PAD, a->x + 16, ry + 13, 24, i == *sel ? ink : ACCENT);
 		ui_text(a->x + 56, ry + 14, UI_BOLD, ink, a->w - 300, list[i].label);
 		char info[48];
-		if (list[i].people == 1)
+		if (talk && !list[i].unread)
+			info[0] = 0;
+		else if (talk)
+			snprintf(info, sizeof info, list[i].unread == 1 ? "%d mensagem nova" : "%d mensagens novas", list[i].unread);
+		else if (list[i].people == 1)
 			snprintf(info, sizeof info, "%s1 pessoa", list[i].inside ? "Você está aqui · " : "");
 		else
 			snprintf(info, sizeof info, "%s%d pessoas", list[i].inside ? "Você está aqui · " : "", list[i].people);
@@ -463,7 +506,7 @@ static void draw_community(void)
 		hints((const Hint[]){ { "A", steam ? "ESCREVER" : "Escrever" }, { "X", steam ? "SAIR DA SALA" : "Sair da sala" }, { "DIREITA", steam ? "PESSOAS" : "Pessoas" },
 			{ "B", steam ? "VOLTAR" : "Voltar" } }, 4, NULL);
 	else
-		hints((const Hint[]){ { "A", steam ? "MENSAGEM" : "Mensagem" }, { "X", steam ? "TIRAR" : "Tirar" }, { "Y", steam ? "ADICIONAR" : "Adicionar" },
+		hints((const Hint[]){ { "A", steam ? "OPÇÕES" : "Opções" }, { "X", steam ? "TIRAR" : "Tirar" }, { "Y", steam ? "ADICIONAR" : "Adicionar" },
 			{ "B", steam ? "VOLTAR" : "Voltar" } }, 4, NULL);
 }
 
@@ -571,6 +614,22 @@ static void person_menu(const char *who)
 	open_over(PERSON);
 }
 
+// Amigo fora do chat: o convite não chegaria. O aviso de online demora um pouco, então quem está na sala aberta conta.
+static bool friend_away(const char *who)
+{
+	char people[PEOPLE_SEEN][CHAT_NICK];
+	const int pn = chat_people(croom, people, PEOPLE_SEEN);
+	for (int i = 0; i < pn; i++)
+		if (!strcasecmp(people[i], who))
+			return false;
+	ChatFriend list[48];
+	const int n = chat_friends(list, 48);
+	for (int i = 0; i < n; i++)
+		if (!strcasecmp(list[i].nick, who))
+			return !list[i].online;
+	return false;
+}
+
 static void person_choice(int item)
 {
 	if (item == 0) {
@@ -579,6 +638,10 @@ static void person_choice(int item)
 		const bool friend = chat_is_friend(person);
 		chat_friend(person, !friend);
 		toast(friend ? "Saiu dos amigos" : "Agora é seu amigo");
+	} else if (item == 2 && friend_away(person)) {
+		char line[96];
+		snprintf(line, sizeof line, "%s não está no chat agora", person);
+		toast(line);
 	} else if (item == 2) {
 		if (!party_room[0])
 			make_party();
@@ -648,8 +711,11 @@ static void input_community(uint16_t pressed, int dx, int dy)
 	if (ctab == CT_ROOMS) {
 		RoomRow list[40];
 		const int n = room_rows(list, 40);
-		if (dy && *sel + dy >= 0 && *sel + dy < n)
+		keep_room(list, n);
+		if (dy && *sel + dy >= 0 && *sel + dy < n) {
 			*sel += dy;
+			snprintf(room_at, sizeof room_at, "%s", list[*sel].name);
+		}
 		if ((pressed & INPUT_GAMEPAD_A) && *sel < n) {
 			if (!list[*sel].inside)
 				chat_join(list[*sel].name, NULL);
@@ -704,7 +770,7 @@ static void input_community(uint16_t pressed, int dx, int dy)
 			toast("Saiu dos amigos");
 		}
 		if ((pressed & INPUT_GAMEPAD_A) && chat_ready())
-			open_room(list[*sel].nick);
+			person_menu(list[*sel].nick);
 		else if (pressed & INPUT_GAMEPAD_A)
 			toast("Entre no chat primeiro, nas abas Salas ou Chat");
 	}

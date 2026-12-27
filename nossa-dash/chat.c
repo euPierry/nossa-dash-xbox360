@@ -64,6 +64,9 @@ static char blocked[BLOCKED][CHAT_NICK];
 static int blocked_count;
 static ChatInvite invite;
 static bool has_invite;
+static ChatTalk talks[CHAT_TALKS];
+static int talk_count;
+static char message_from[CHAT_NICK]; // mensagem privada que a tela ainda não avisou
 static char out[OUT][OUT_BYTES];
 static int out_first, out_count;
 static bool lists_loaded;
@@ -93,6 +96,44 @@ static bool send_line(const char *fmt, ...)
 
 // ---- guardar ----
 
+static bool is_room(const char *target) { return target[0] == '#' || target[0] == '&'; }
+
+static int find_talk(const char *who)
+{
+	for (int i = 0; i < talk_count; i++)
+		if (!strcasecmp(talks[i].nick, who))
+			return i;
+	return -1;
+}
+
+static void talk_forget(int at)
+{
+	if (!strcasecmp(message_from, talks[at].nick))
+		message_from[0] = 0;
+	memmove(&talks[at], &talks[at + 1], (size_t)(--talk_count - at) * sizeof talks[0]);
+}
+
+static void talk_add(const char *who, bool mine)
+{
+	int at = find_talk(who);
+	if (at < 0) {
+		// cheio: sai a mais antiga já lida, ou a mais antiga de todas
+		if (talk_count == CHAT_TALKS) {
+			int old = 0;
+			while (old < talk_count && talks[old].unread)
+				old++;
+			talk_forget(old < talk_count ? old : 0);
+		}
+		at = talk_count++;
+		talks[at] = (ChatTalk){ .unread = 0 };
+		snprintf(talks[at].nick, CHAT_NICK, "%s", who);
+	}
+	if (!mine) {
+		talks[at].unread++;
+		snprintf(message_from, sizeof message_from, "%s", who);
+	}
+}
+
 static void add_line(const char *room, const char *from, const char *text, int kind, bool mine)
 {
 	ChatLine *l;
@@ -107,6 +148,8 @@ static void add_line(const char *room, const char *from, const char *text, int k
 	snprintf(l->text, sizeof l->text, "%s", text);
 	l->kind = (uint8_t)kind;
 	l->mine = mine;
+	if (room[0] && !is_room(room) && kind != CHAT_NOTE)
+		talk_add(room, mine);
 	changed();
 }
 
@@ -287,7 +330,6 @@ static void nick_of(const char *prefix, char out_nick[CHAT_NICK])
 }
 
 static bool is_me(const char *who) { return !strcasecmp(who, nick); }
-static bool is_room(const char *target) { return target[0] == '#' || target[0] == '&'; }
 
 static void got_message(const char *from, const char *target, char *text, bool notice)
 {
@@ -482,6 +524,9 @@ static void got_line(char *line)
 			set_online(clean, command[2] == '0');
 		}
 		changed();
+	} else if (!strcmp(command, "401")) {
+		if (!is_room(param[1]))
+			add_line(param[1], "", "Não está no chat agora: a mensagem não chegou", CHAT_NOTE, false);
 	} else if (!strcmp(command, "ERROR")) {
 		snprintf(error_text, sizeof error_text, "A rede fechou a conexão: %.90s", param[0]);
 	} else if (!strcmp(command, "471") || !strcmp(command, "473") || !strcmp(command, "474") || !strcmp(command, "475")
@@ -882,6 +927,37 @@ bool chat_take_invite(ChatInvite *to)
 	return had;
 }
 
+int chat_talks(ChatTalk *to, int max)
+{
+	pthread_mutex_lock(&lock);
+	const int n = talk_count < max ? talk_count : max;
+	memcpy(to, talks, (size_t)n * sizeof *to);
+	pthread_mutex_unlock(&lock);
+	return n;
+}
+
+void chat_seen(const char *who)
+{
+	pthread_mutex_lock(&lock);
+	const int at = find_talk(who);
+	if (at >= 0)
+		talks[at].unread = 0;
+	if (!strcasecmp(message_from, who))
+		message_from[0] = 0;
+	pthread_mutex_unlock(&lock);
+}
+
+bool chat_take_message(char to[CHAT_NICK])
+{
+	pthread_mutex_lock(&lock);
+	const bool had = message_from[0];
+	if (had)
+		memcpy(to, message_from, CHAT_NICK);
+	message_from[0] = 0;
+	pthread_mutex_unlock(&lock);
+	return had;
+}
+
 int chat_friends(ChatFriend *to, int max)
 {
 	pthread_mutex_lock(&lock);
@@ -944,6 +1020,9 @@ void chat_block(const char *who, bool block)
 		snprintf(blocked[blocked_count++], CHAT_NICK, "%s", who);
 	else if (!block && at >= 0)
 		memmove(&blocked[at], &blocked[at + 1], (size_t)(--blocked_count - at) * CHAT_NICK);
+	const int talk = find_talk(who);
+	if (block && talk >= 0)
+		talk_forget(talk);
 	save_names("game:\\bloqueados.txt", blocked, blocked_count);
 	changed();
 	pthread_mutex_unlock(&lock);

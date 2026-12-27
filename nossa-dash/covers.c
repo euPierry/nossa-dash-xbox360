@@ -965,6 +965,13 @@ static const uint8_t look_catalog[] = {
 #embed "arte/tema_catalogo.jpg"
 };
 
+static const uint8_t look_blocks[] = {
+#embed "arte/tema_xbox360.jpg"
+};
+static const uint8_t look_panels[] = {
+#embed "arte/tema_paineis.jpg"
+};
+
 const Cover *art_get(Art which)
 {
 	static const struct {
@@ -980,6 +987,8 @@ const Cover *art_get(Art which)
 		{ "@xbox", look_xbox, sizeof look_xbox },
 		{ "@switch2", look_switch2, sizeof look_switch2 },
 		{ "@catalogo", look_catalog, sizeof look_catalog },
+		{ "@xbox360", look_blocks, sizeof look_blocks },
+		{ "@paineis", look_panels, sizeof look_panels },
 	};
 	return get(all[which].name, ART_OWN, all[which].data, all[which].size);
 }

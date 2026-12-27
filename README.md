@@ -1,7 +1,7 @@
 # Nossa Dash — um launcher próprio para Xbox 360
 
 Launcher (dashboard) para Xbox 360 desbloqueado, escrito em C com o SDK aberto xsdk (xenosworks), **sem XDK da
-Microsoft**. Vem com seis estilos completos, e a troca acontece na hora.
+Microsoft**. Vem com oito estilos completos, e a troca acontece na hora.
 
 | Tahoe | SteamOS |
 |---|---|
@@ -12,11 +12,17 @@ Microsoft**. Vem com seis estilos completos, e a troca acontece na hora.
 | ![Switch 2](docs/telas/switch-2.jpg) | ![Catálogo](docs/telas/catalogo.jpg) |
 | **Catálogo, mais abertos e coleções** | **Configurações** |
 | ![Mais abertos e coleções](docs/telas/catalogo-colecoes.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
+| **Xbox 360** | **Xbox 360, aba de jogos** |
+| ![Xbox 360](docs/telas/xbox-360.jpg) | ![Aba de jogos](docs/telas/xbox-360-jogos.jpg) |
+| **Painéis** | **Painéis, biblioteca** |
+| ![Painéis](docs/telas/paineis.jpg) | ![Biblioteca](docs/telas/paineis-biblioteca.jpg) |
 
 ## O que tem
 
-- Seis estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2 e Catálogo, cada um com início e biblioteca próprios
+- Oito estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2, Catálogo, Xbox 360 e Painéis, cada um com início e biblioteca próprios
 - No estilo Catálogo, os 10 jogos que você mais abre, coleções (os programas têm a deles) e uma página de detalhes para cada jogo
+- No estilo Xbox 360, as abas e os blocos da última dash oficial, redesenhados; LB e RB trocam de aba
+- No estilo Painéis, a arte de cada jogo em painéis que abrem; para cima e para baixo trocam entre recentes, favoritos e mais abertos
 - Passo a passo na primeira vez: estilo, capas, abrir ao ligar e tamanho da imagem
 - Capas, fundos e prints dos jogos baixados do servidor de imagens do Xbox (dá para desligar)
 - Prints do jogo selecionado na tela inicial, nos estilos SteamOS e Xbox Series
@@ -86,6 +92,8 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `main.c` | Lista de jogos, ajustes e controle |
 | `screens.inc` | Início e biblioteca dos estilos |
 | `catalog.inc` | Início, biblioteca e detalhes do estilo Catálogo |
+| `blocks.inc` | O mesmo do estilo Xbox 360 |
+| `panels.inc` | O mesmo do estilo Painéis |
 | `settings.inc` | Configurações, menus, arquivos, cópia de disco e primeira vez |
 | `ui.c`, `ui.vert`, `ui.frag` | Desenho na placa de vídeo |
 | `covers.c` | Capas, fundos e prints |

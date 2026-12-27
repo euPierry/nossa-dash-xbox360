@@ -178,6 +178,8 @@ static const Pane panes[THEMES] = {
 	{ 428, 104, 788, 632, 16, 198, 198, 142 },
 	{ 456, 112, 768, 650, 24, 76, 76, 134 },
 	{ 384, 74, 848, 662, 16, 52, 66, 151 },
+	{ 384, 74, 848, 662, 16, 52, 66, 151 },
+	{ 384, 74, 848, 662, 16, 52, 66, 151 },
 };
 
 // Coloca cada opção na tela; devolve a altura total.
@@ -805,11 +807,13 @@ static void draw_setup(int step, bool covers, bool boot)
 	if (step == SETUP_STYLE) {
 		for (int i = 0; i < THEMES; i++) {
 			const Row r = { .arg = i };
-			const float w = 146, x = 640 + (i - (THEMES - 1) / 2.0f) * 158 - w / 2, y = 366;
-			theme_thumb(&r, x, y, w, 82, 12);
+			// todos numa fileira só, até o limite da tela
+			const float step = 1216.0f / THEMES < 158 ? 1216.0f / THEMES : 158, w = step - 12, h = w * 0.5625f;
+			const float x = 640 + (i - (THEMES - 1) / 2.0f) * step - w / 2, y = 407 - h / 2;
+			theme_thumb(&r, x, y, w, h, 12);
 			if (i == theme)
-				ui_ring(x, y, w, 82, 12, 3, 4, STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? WHITE : ACCENT);
-			centered(x + w / 2, y + 98, i == theme ? UI_BOLD : UI_BODY, i == theme ? ink : dim, 0, themes[i].name);
+				ui_ring(x, y, w, h, 12, 3, 4, STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? WHITE : ACCENT);
+			centered(x + w / 2, y + h + 16, i == theme ? UI_BOLD : UI_BODY, i == theme ? ink : dim, 0, themes[i].name);
 		}
 	} else if (step == SETUP_COVERS || step == SETUP_BOOT) {
 		const bool on = step == SETUP_COVERS ? covers : boot;

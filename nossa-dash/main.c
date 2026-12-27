@@ -148,7 +148,7 @@ static void load_data(void)
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '6' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '8' ? line[2] - '0' : 0;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -657,8 +657,8 @@ static const char *const tab_names[TABS] = { "Jogos", "Programas", "Favoritos", 
 
 // Listas da tela inicial, com o que foi aberto por último na frente. No Tahoe e no PS5 as abas Jogos e Programas têm
 // cada uma a sua; no Catálogo aparecem só os jogos; nos outros estilos não há abas e aparece tudo.
-// ON_DISK e ON_STICK são abas a mais, só da biblioteca do Catálogo.
-enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS, ON_DISK, ON_STICK };
+// ON_DISK e ON_STICK são abas a mais, da biblioteca do Catálogo em diante; RANKED, os mais abertos.
+enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS, ON_DISK, ON_STICK, RANKED };
 
 static bool programs_apart(void);
 
@@ -703,6 +703,10 @@ static void filter(int list)
 {
 	const bool home = list >= EVERYTHING && list <= HOME_PROGRAMS;
 	shown_count = 0;
+	if (list == RANKED) {
+		shown_count = rank_items(shown);
+		return;
+	}
 	if (list == 3 || home)
 		for (int r = 0; r < recent_count; r++)
 			for (int i = 0; i < count; i++)
@@ -857,17 +861,23 @@ static bool exists(const char *path)
 	return f != NULL;
 }
 
+static void arrange_blocks(void);
+static bool on_programs(void);
+static int home_panel_list(void);
+
 static int wanted_list(void)
 {
 	const int top = view >= MENU ? under : view, at = top == DETAILS ? detail_from : top;
 	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
-	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : STYLE == STYLE_CATALOG ? HOME_GAMES : EVERYTHING;
+	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : STYLE == STYLE_BLOCKS && on_programs() ? HOME_PROGRAMS
+		: STYLE == STYLE_PANELS ? home_panel_list() : APART ? HOME_GAMES : EVERYTHING;
 }
 
 // Refaz a lista da tela com a seleção no caminho pedido, ou no primeiro.
 static void relist_at(const char *path)
 {
 	listed = wanted_list();
+	arrange_blocks();
 	filter(listed);
 	arrange_catalog();
 	selected = 0;
@@ -940,7 +950,7 @@ static void go(int target)
 		view = LIBRARY;
 		break;
 	case GO_LIBRARY:
-		if (STYLE == STYLE_CATALOG && tab == 0)
+		if (APART && tab == 0)
 			tab = 4;
 		view = LIBRARY;
 		break;
@@ -990,9 +1000,9 @@ static void open_options(void)
 static void set_theme(int to)
 {
 	theme = to;
-	// as abas do Catálogo não são as mesmas dos outros estilos
-	if (STYLE == STYLE_CATALOG ? tab == 0 : tab >= TABS)
-		tab = STYLE == STYLE_CATALOG ? 4 : 0;
+	// do Catálogo em diante as abas não são as mesmas dos outros estilos
+	if (APART ? tab == 0 : tab >= TABS)
+		tab = APART ? 4 : 0;
 	zone = Z_GAMES;
 	card = 0;
 	listed = -1; // a mesma aba pode ter outros itens no estilo novo
@@ -1041,6 +1051,8 @@ static void open_panel(int which)
 }
 
 #include "community.inc"
+#include "blocks.inc"
+#include "panels.inc"
 
 static void edit_choice(int item)
 {
@@ -1454,12 +1466,31 @@ static void check_details(void)
 		close_details();
 }
 
-static void input_details(uint16_t pressed, int dy)
+static void move_details(int dx, int dy)
+{
+	if (STYLE == STYLE_PANELS) {
+		// o botão de jogar à esquerda e as opções à direita
+		if (dx)
+			detail_sel = dx < 0 ? DETAIL_PLAY : detail_sel ? detail_sel : DETAIL_STAR;
+		else if (detail_sel + dy >= 0 && detail_sel + dy < DETAIL_ITEMS)
+			detail_sel += dy;
+	} else if (STYLE != STYLE_BLOCKS) {
+		detail_sel = (detail_sel + dy + DETAIL_ITEMS) % DETAIL_ITEMS;
+	} else if (detail_sel <= DETAIL_NAME) {
+		// a coluna da esquerda; o último dela também começa a fileira de baixo
+		const int to = detail_sel + dy;
+		detail_sel = dx > 0 ? DETAIL_COVER : to >= 0 && to <= DETAIL_NAME ? to : detail_sel;
+	} else {
+		detail_sel = dy < 0 ? DETAIL_STAR : detail_sel + dx < DETAIL_ITEMS ? detail_sel + dx : detail_sel;
+	}
+}
+
+static void input_details(uint16_t pressed, int dx, int dy)
 {
 	if (selected >= shown_count)
 		return;
 	const int item = shown[selected];
-	detail_sel = (detail_sel + dy + DETAIL_ITEMS) % DETAIL_ITEMS;
+	move_details(dx, dy);
 	if (pressed & INPUT_GAMEPAD_B) {
 		close_details();
 		return;
@@ -1532,10 +1563,10 @@ static void change_tab(int to)
 	relist(false);
 }
 
-// a aba do lado: no Catálogo a ordem é outra e as vazias não aparecem
+// a aba do lado: do Catálogo em diante a ordem é outra e as vazias não aparecem
 static int next_tab(int by)
 {
-	if (STYLE != STYLE_CATALOG)
+	if (!APART)
 		return (tab + by + TABS) % TABS;
 	int k = 0;
 	while (k < CATALOG_TABS - 1 && catalog_tabs[k].tab != tab)
@@ -1546,13 +1577,43 @@ static int next_tab(int by)
 	return catalog_tabs[k].tab;
 }
 
+// Nos Painéis, LB e RB passam pelo início, pelas listas da biblioteca e pelos programas, nessa ordem.
+static void turn_panels(int by)
+{
+	static const int order[] = { -1, 4, 3, 2, ON_DISK, ON_STICK, 1 };
+	enum { STOPS = sizeof order / sizeof order[0] };
+	int k = 0;
+	while (view == LIBRARY && k < STOPS - 1 && order[k] != tab)
+		k++;
+	do
+		k = (k + by + STOPS) % STOPS;
+	while (k > 1 && !tab_count(order[k]));
+	if (!k) {
+		view = under = HOME;
+		relist(false);
+	} else {
+		view = under = LIBRARY;
+		change_tab(order[k]);
+	}
+}
+
 static void input_library(uint16_t pressed, int dx, int dy)
 {
-	const int columns = grids[theme].columns;
-	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
-		change_tab(next_tab(-1));
-	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
-		change_tab(next_tab(1));
+	const int columns = STYLE == STYLE_PANELS && tab == 1 ? MAX_ITEMS : grids[theme].columns;
+	const int side = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+	if (side && STYLE == STYLE_PANELS) {
+		turn_panels(side);
+		return;
+	}
+	if (side)
+		change_tab(next_tab(side));
+	if (STYLE == STYLE_BLOCKS) {
+		// duas fileiras: de cima para baixo e depois para o lado
+		const int to = selected + dx * 2 + dy;
+		if (dy ? selected / 2 == to / 2 && to >= 0 && to < shown_count : dx < 0 ? to >= 0 : dx > 0 && selected / 2 < (shown_count - 1) / 2)
+			selected = to < shown_count ? to : shown_count - 1;
+		dx = dy = 0;
+	}
 	if (dx && selected + dx >= 0 && selected + dx < shown_count && selected / columns == (selected + dx) / columns)
 		selected += dx;
 	if (dy < 0 && selected >= columns)
@@ -1561,10 +1622,16 @@ static void input_library(uint16_t pressed, int dx, int dy)
 		selected = selected + columns < shown_count ? selected + columns : shown_count - 1;
 	if (pressed & INPUT_GAMEPAD_B)
 		view = under = HOME;
-	if (pressed & INPUT_GAMEPAD_Y)
+	// nos estilos com Y de detalhes, ele só procura de novo com a lista vazia
+	const bool details = STYLE > STYLE_CATALOG && selected < shown_count;
+	if ((pressed & INPUT_GAMEPAD_Y) && !details)
 		refresh_all();
-	if (selected >= shown_count)
+	if (selected >= shown_count || view != LIBRARY)
 		return;
+	if ((pressed & INPUT_GAMEPAD_Y) && details) {
+		open_details();
+		return;
+	}
 	if (pressed & INPUT_GAMEPAD_X) {
 		toggle_favorite(items[shown[selected]].path);
 		relist(true);
@@ -1573,8 +1640,131 @@ static void input_library(uint16_t pressed, int dx, int dy)
 		launch(items[shown[selected]].path);
 }
 
+// ---- estilo Xbox 360 ----
+
+// põe em selected o jogo que não está escolhido, como nos blocos; false se ele não está na lista
+static bool select_item(int item)
+{
+	for (int i = 0; i < shown_count; i++)
+		if (shown[i] == item) {
+			selected = i;
+			return true;
+		}
+	return false;
+}
+
+// step: pelo direcional, que entra pelo bloco do lado; LB e RB voltam ao que estava escolhido na aba
+static void turn_page(int by, bool step)
+{
+	if (block_page + by < 0 || block_page + by >= PAGES)
+		return;
+	if (step)
+		enter_page(block_page + by, by > 0);
+	else
+		block_page += by;
+	fix_block(block_page);
+	relist(false); // os programas têm uma lista só deles
+}
+
+static void open_block(const Block *b)
+{
+	if (b->act == TO_LIBRARY) {
+		tab = b->arg;
+		selected = 0;
+		view = under = LIBRARY;
+	} else if (b->act == TO_COMMUNITY) {
+		open_community();
+		ctab = b->arg;
+	} else if (b->act == TO_SECTION) {
+		open_settings(b->arg, true);
+		row_sel = b->arg == SEC_LOOK ? theme : 0;
+	} else if (b->act == TO_RESCAN) {
+		refresh_all();
+	} else {
+		go(b->arg);
+	}
+}
+
+static void input_blocks(uint16_t pressed, int dx, int dy)
+{
+	fix_block(block_page);
+	if (dx || dy) {
+		const int to = near_block(dx, dx ? 0 : dy);
+		if (to >= 0)
+			block_sel[block_page] = to;
+		else if (dx)
+			turn_page(dx, true);
+	}
+	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+		turn_page(-1, false);
+	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
+		turn_page(1, false);
+	if ((pressed & INPUT_GAMEPAD_B) && block_page != PAGE_HOME) {
+		block_page = PAGE_HOME;
+		relist(false);
+	}
+	const Block b = *block_now();
+	if (b.item < 0) {
+		if ((pressed & INPUT_GAMEPAD_A) && b.kind != B_EMPTY)
+			open_block(&b);
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		launch(items[b.item].path);
+	} else if (pressed & INPUT_GAMEPAD_X) {
+		toggle_favorite(items[b.item].path);
+		relist(true);
+	} else if ((pressed & INPUT_GAMEPAD_Y) && select_item(b.item)) {
+		open_details();
+	}
+}
+
+// ---- estilo Painéis ----
+
+static void input_panels(uint16_t pressed, int dx, int dy)
+{
+	const int side = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+	if (side) {
+		turn_panels(side);
+		return;
+	}
+	if (dy) {
+		do
+			panel_list = (panel_list + dy + PANEL_LISTS) % PANEL_LISTS;
+		while (!panel_list_shown(panel_list));
+		relist(false);
+	}
+	if ((pressed & INPUT_GAMEPAD_B) && panel_list) {
+		panel_list = 0;
+		relist(false);
+	}
+	if (dx && selected + dx >= 0 && selected + dx < shown_count)
+		selected += dx;
+	if (selected >= shown_count) {
+		if (pressed & INPUT_GAMEPAD_Y)
+			refresh_all();
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		launch(items[shown[selected]].path);
+	} else if (pressed & INPUT_GAMEPAD_Y) {
+		open_details();
+	} else if (pressed & INPUT_GAMEPAD_X) {
+		toggle_favorite(items[shown[selected]].path);
+		relist(true);
+		if (!shown_count) {
+			fix_panel_list();
+			relist(false);
+		}
+	}
+}
+
 static void input_home(uint16_t pressed, int dx, int dy)
 {
+	if (STYLE == STYLE_BLOCKS) {
+		input_blocks(pressed, dx, dy);
+		return;
+	}
+	if (STYLE == STYLE_PANELS) {
+		input_panels(pressed, dx, dy);
+		return;
+	}
 	if (STYLE == STYLE_CATALOG) {
 		input_catalog(pressed, dx, dy);
 		return;
@@ -1673,7 +1863,7 @@ static void input(uint16_t pressed)
 	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS e do Catálogo, onde é o caminho do menu; BACK é sempre o menu
 	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
 		(view == LIBRARY || (view == HOME && zone != Z_KEYS && !STEAMY))) {
-		if (STYLE == STYLE_CATALOG)
+		if (APART)
 			open_details();
 		else
 			open_options();
@@ -1700,7 +1890,7 @@ static void input(uint16_t pressed)
 	else if (view == FILES)
 		input_files(pressed, dx, dy);
 	else if (view == DETAILS)
-		input_details(pressed, dy);
+		input_details(pressed, dx, dy);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;

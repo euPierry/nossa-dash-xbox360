@@ -90,9 +90,22 @@ Basta um console.
 | 30 | Conectado ao chat, abra um jogo | O jogo abre sem travar, e a outra pessoa vê você sair da sala |
 | 31 | Volte à dash e abra a Comunidade | Conecta sozinho |
 
+## 7. Catálogo e aviso de atualização **[pendente]**
+
+Só depois que os pull requests [#5](https://github.com/euPierry/nossa-dash-xbox360/pull/5) (Catálogo) e
+[#7](https://github.com/euPierry/nossa-dash-xbox360/pull/7) (aviso) entrarem na branch `comunidade`. Basta um console.
+
+| # | Faça | Deve acontecer |
+|---|---|---|
+| 32 | Configurações > Aparência, escolha Catálogo e ande pela tela inicial | Está fluido e dá para ler na TV |
+| 33 | Olhe a fila de jogos, os mais abertos e as coleções | Os programas aparecem só na coleção Programas |
+| 34 | Ensaie uma versão nova, como o README explica, e espere uns 15 segundos na tela inicial | Aparece "Tem atualização nova" |
+| 35 | Aperte Agora não e abra a dash de novo | O aviso não volta até o Xbox ser ligado de novo |
+| 36 | Ensaie de novo e aperte Atualizar | A dash baixa, instala e abre sozinha; favoritos e ajustes continuam |
+
 ## Depois do merge e da publicação
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 32 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
-| 33 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |
+| 37 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
+| 38 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |

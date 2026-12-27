@@ -4,7 +4,7 @@ Rascunho do texto da release. Antes de publicar, resolva o que está marcado com
 
 ---
 
-A novidade é a Comunidade: servidores, salas e chat direto no Xbox. Fica no menu, logo abaixo da Biblioteca.
+As novidades são a Comunidade, com servidores, salas e chat direto no Xbox, um estilo novo e o aviso de atualização. A Comunidade fica no menu, logo abaixo da Biblioteca.
 
 - **Servidores:** uma lista de lugares para jogar online, com descrição e endereço. Ela é baixada do GitHub e muda sem precisar de versão nova.
 - **Chat e salas:** converse no Geral, crie uma sala ou entre na de alguém. Vem desligado e só conecta quando você aperta A.
@@ -13,6 +13,8 @@ A novidade é a Comunidade: servidores, salas e chat direto no Xbox. Fica no men
 - **[pendente]** O botão B sai da Comunidade mesmo depois de usar o teclado ou o menu de alguém.
 - **[pendente]** Se a internet cair por até uns 10 minutos, o chat volta sozinho às salas e à party, que continua com senha.
 - **[pendente]** A lista de amigos funciona com mais de 30 pessoas.
+- **[pendente]** **Estilo Catálogo:** a arte do jogo no topo, os seus 10 jogos mais abertos, coleções e uma página para cada jogo. Os programas ficam só na coleção deles. Para usar: Configurações > Aparência.
+- **[pendente]** **Aviso de atualização:** quando sair uma versão nova, a dash mostra um aviso na tela. Aperte Atualizar e ela baixa, instala e abre de novo.
 
 **Bom saber:**
 
@@ -23,7 +25,7 @@ A novidade é a Comunidade: servidores, salas e chat direto no Xbox. Fica no men
 
 **Instalar:** baixe o NossaDash.zip, copie a pasta NossaDash para a raiz do HD do Xbox 360 desbloqueado e abra dash.xex pelo seu gerenciador. O passo a passo está no LEIA-ME.txt.
 
-**Atualizar da 0.2:** em Configurações > Sobre, direto no Xbox. Quem está na 0.1 ou antes copia os arquivos por cima. Favoritos e recentes continuam. Se você tem um plugins.txt seu, não copie o do zip.
+**Atualizar da 0.2:** em Configurações > Sobre, direto no Xbox. O aviso na tela só começa a aparecer depois que você estiver na 0.3. Quem está na 0.1 ou antes copia os arquivos por cima. Favoritos e recentes continuam. Se você tem um plugins.txt seu, não copie o do zip.
 
 **[pendente]** Testes: diga aqui em quantos consoles o chat foi testado e se os dois pendrives juntos e a pergunta de perfil ao ligar, que faltavam na 0.2, passaram. O roteiro está em [TESTE-0.3.md](TESTE-0.3.md).
 

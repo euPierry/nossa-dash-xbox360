@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, copiar disco, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, DISC, WHO, COMMUNITY, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON, VOICE_MENU }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles e Bluetooth",
 	"Armazenamento", "Sobre" };

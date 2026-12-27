@@ -1041,6 +1041,7 @@ static void open_panel(int which)
 }
 
 #include "community.inc"
+#include "notice.inc"
 
 static void edit_choice(int item)
 {
@@ -1258,11 +1259,11 @@ static void act(const Row *r)
 		break;
 	case DO_UPDATE:
 		if (update_state() != UPDATE_FOUND)
-			update_check(VERSION);
-		else if (transfer_busy())
-			message = "Espere a cópia do disco acabar para atualizar.";
+			notice_check();
+		else if (notice_busy())
+			message = "Espere a cópia dos jogos acabar para atualizar.";
 		else
-			update_install();
+			notice_install();
 		break;
 	case DO_PROFILE:
 		toggle_profile(r->arg);
@@ -1650,6 +1651,10 @@ static void input(uint16_t pressed)
 {
 	const int dy = (pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0);
 	const int dx = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
+	if (notice) {
+		input_notice(pressed, dx);
+		return;
+	}
 	if (setup) {
 		input_setup(pressed, dx);
 		return;
@@ -1762,6 +1767,7 @@ static void draw(void)
 		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
 		draw_panel(person, names, icons, PERSON_ITEMS);
 	}
+	draw_notice();
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -1812,6 +1818,7 @@ static void open_updated(void)
 	}
 	// só volta daqui se não conseguir abrir
 	open_program(update_program());
+	notice = NOTICE_OFF;
 	toast("Atualizada. Desligue e ligue o Xbox para usar");
 }
 
@@ -1845,14 +1852,17 @@ int main(void)
 	apply_edits(items, count);
 	ui_set_scale(screen_size);
 	setup = !exists("game:\\primeira-vez.txt");
-	if (just_turned_on() && ask_profile && !setup)
+	const bool turned_on = just_turned_on();
+	if (turned_on && ask_profile && !setup)
 		open_who();
 	covers_start(download_covers);
 	scan_wanted = true;
 	pthread_t thread;
 	if (pthread_create(&thread, NULL, scan_thread, NULL) == 0)
 		pthread_detach(thread);
+	update_repair();
 	tell_updated();
+	notice_start(turned_on);
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
 	xsdk_log_write("dash: %d itens da lista guardada", count);
@@ -1895,7 +1905,8 @@ int main(void)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");
 		if (transfer_changed())
 			scan_wanted = true;
-		if (update_state() == UPDATE_READY)
+		notice_frame(pressed);
+		if (update_state() == UPDATE_READY && !notice_busy())
 			open_updated();
 		if (wanted_list() != listed)
 			relist(true);

@@ -1,4 +1,5 @@
-// Configurações > Controles e Bluetooth: conversa com o plugin AnyLink 360 pelas funções que ele exporta (interface v3.1.4).
+// Configurações > Controles e Bluetooth: conversa com o plugin AnyLink 360 pelas funções que ele exporta (interfaces 3.1.4 e 5.0:
+// a nova só acrescenta campos no fim).
 #pragma pack(push, 4)
 typedef struct {
 	char name[64];
@@ -30,11 +31,11 @@ typedef struct {
 	char error[128];
 	uint32_t count;
 	LinkDevice devices[16];
+	uint8_t newer[1024]; // o plugin escreve a estrutura inteira dele, sem perguntar quanto cabe
 } LinkStatus;
 #pragma pack(pop)
-_Static_assert(sizeof(LinkDevice) == 100 && sizeof(LinkStatus) == 2020, "layout da interface do AnyLink");
+_Static_assert(sizeof(LinkDevice) == 100 && offsetof(LinkStatus, newer) == 2020, "layout da interface do AnyLink");
 
-enum { LINK_VERSION = 0x00030104 };
 
 static LinkStatus link_status;
 static const char *link_note = "Carregando o AnyLink...";
@@ -77,8 +78,8 @@ static void link_refresh(void)
 		link_status.count = 0;
 		return;
 	}
-	if (!link_get(&link_status) || link_status.magic != 0x414C3336u || link_status.version != LINK_VERSION
-		|| link_status.size != sizeof link_status) {
+	if (!link_get(&link_status) || link_status.magic != 0x414C3336u || (link_status.version != 0x00030104u && link_status.version != 0x00050000u)
+		|| link_status.size < offsetof(LinkStatus, newer) || link_status.size > sizeof link_status) {
 		memset(&link_status, 0, sizeof link_status);
 		link_note = "O AnyLink não respondeu (versão diferente ou ainda iniciando).";
 		return;
@@ -88,8 +89,8 @@ static void link_refresh(void)
 	const uint32_t state = link_status.count << 8 | link_status.scanning;
 	if (state != seen) {
 		seen = state;
-		xsdk_log_write("controles: procurando %u, aparelhos %u, erro '%.127s'", (unsigned)link_status.scanning,
-			(unsigned)link_status.count, link_status.error);
+		xsdk_log_write("controles: AnyLink %08X, procurando %u, aparelhos %u, erro '%.127s'", (unsigned)link_status.version,
+			(unsigned)link_status.scanning, (unsigned)link_status.count, link_status.error);
 	}
 	if (link_status.count > 16)
 		link_status.count = 16;

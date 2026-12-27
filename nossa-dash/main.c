@@ -22,6 +22,7 @@
 #include "system.h"
 #include "transfer.h"
 #include "update.h"
+#include "voice.h"
 #include "work.h"
 #include "ui.h"
 #include "xsdk/gpu.h"
@@ -1168,7 +1169,8 @@ static void who_frame(void)
 
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
+	const char *voice_lines[VOICE_ITEMS];
+	const int n = view == VOICE_MENU ? voice_names(voice_lines) : view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -1186,6 +1188,9 @@ static void input_panel(uint16_t pressed, int dy)
 	} else if (view == PERSON) {
 		view = under;
 		person_choice(menu_sel);
+	} else if (view == VOICE_MENU) {
+		view = under;
+		voice_choice(menu_sel);
 	} else if (view == POWER) {
 		if (menu_sel == 2) {
 			view = under;
@@ -1961,8 +1966,14 @@ static void draw(void)
 		person_names(names);
 		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
 		draw_panel(person, names, icons, PERSON_ITEMS);
+	} else if (view == VOICE_MENU) {
+		const char *names[VOICE_ITEMS];
+		const int n = voice_names(names);
+		static const UiIcon in[] = { ICON_HEADPHONES, ICON_POWER, ICON_CLOSE }, out[] = { ICON_HEADPHONES, ICON_CLOSE };
+		draw_panel("Voz da sala", names, n == VOICE_ITEMS ? in : out, n);
 	}
 	draw_notice();
+	draw_voice();
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -2095,6 +2106,7 @@ int main(void)
 		if (view == WHO)
 			who_frame();
 		community_frame();
+		voice_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

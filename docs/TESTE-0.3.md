@@ -90,18 +90,21 @@ Basta um console.
 | 30 | Conectado ao chat, abra um jogo | O jogo abre sem travar, e a outra pessoa vê você sair da sala |
 | 31 | Volte à dash e abra a Comunidade | Conecta sozinho |
 
-## 7. Catálogo e aviso de atualização **[pendente]**
+## 7. Catálogo e aviso de atualização
 
 Só depois que os pull requests [#5](https://github.com/euPierry/nossa-dash-xbox360/pull/5) (Catálogo) e
 [#7](https://github.com/euPierry/nossa-dash-xbox360/pull/7) (aviso) entrarem na branch `comunidade`. Basta um console.
 
+Em 27/12/2026, os passos 34 e 36 passaram num console, com uma versão de teste que junta os pull requests #1, #2, #4, #5
+e #7. Faltam os passos 32, 33 e 35.
+
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 32 | Configurações > Aparência, escolha Catálogo e ande pela tela inicial | Está fluido e dá para ler na TV |
-| 33 | Olhe a fila de jogos, os mais abertos e as coleções | Os programas aparecem só na coleção Programas |
-| 34 | Ensaie uma versão nova, como o README explica, e espere uns 15 segundos na tela inicial | Aparece "Tem atualização nova" |
-| 35 | Aperte Agora não e abra a dash de novo | O aviso não volta até o Xbox ser ligado de novo |
-| 36 | Ensaie de novo e aperte Atualizar | A dash baixa, instala e abre sozinha; favoritos e ajustes continuam |
+| 32 **[pendente]** | Configurações > Aparência, escolha Catálogo e ande pela tela inicial | Está fluido e dá para ler na TV |
+| 33 **[pendente]** | Olhe a fila de jogos, os mais abertos e as coleções | Os programas aparecem só na coleção Programas |
+| 34 (passou) | Ensaie uma versão nova, como o README explica, e espere uns 15 segundos na tela inicial | Aparece "Tem atualização nova" |
+| 35 **[pendente]** | Aperte Agora não e abra a dash de novo | O aviso não volta até o Xbox ser ligado de novo |
+| 36 (passou) | Ensaie de novo e aperte Atualizar | A dash baixa, instala e abre sozinha; favoritos e ajustes continuam |
 
 ## Depois do merge e da publicação
 

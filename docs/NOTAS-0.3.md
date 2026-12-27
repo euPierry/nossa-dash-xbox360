@@ -14,7 +14,7 @@ As novidades são a Comunidade, com servidores, salas e chat direto no Xbox, um 
 - **[pendente]** Se a internet cair por até uns 10 minutos, o chat volta sozinho às salas e à party, que continua com senha.
 - **[pendente]** A lista de amigos funciona com mais de 30 pessoas.
 - **[pendente]** **Estilo Catálogo:** a arte do jogo no topo, os seus 10 jogos mais abertos, coleções e uma página para cada jogo. Os programas ficam só na coleção deles. Para usar: Configurações > Aparência.
-- **[pendente]** **Aviso de atualização:** quando sair uma versão nova, a dash mostra um aviso na tela. Aperte Atualizar e ela baixa, instala e abre de novo.
+- **Aviso de atualização:** quando sair uma versão nova, a dash mostra um aviso na tela. Aperte Atualizar e ela baixa, instala e abre de novo.
 
 **Bom saber:**
 

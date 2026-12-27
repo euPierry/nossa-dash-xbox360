@@ -25,6 +25,8 @@ typedef enum {
 	UI_POSTER_SMALL, // 40
 	UI_RANK,         // 200, só números
 	UI_RANK_LINE,    // o contorno de UI_RANK
+	UI_BIG,          // 66 forte e apertada: nomes do estilo Painéis
+	UI_WIDE,         // 96, letras largas (Archivo) dos títulos da Estante, só maiúsculas; y é o topo das letras
 } UiFont;
 
 bool ui_init(void);
@@ -61,5 +63,7 @@ float ui_width(UiFont font, const char *s);
 float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s);
 // o mesmo com a letra em outro tamanho: 0.5 é a metade
 float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s);
+// Texto de cima para baixo, como numa lombada; x é o lado esquerdo da coluna e y, o começo.
+float ui_text_down(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s);
 
 #endif

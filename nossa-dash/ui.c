@@ -156,6 +156,7 @@ typedef struct {
 	uint32_t corner[4];                   // cor: alto-esquerda, alto-direita, baixo-esquerda, baixo-direita
 	float lx0, ly0, lx1, ly1;             // posição a partir do centro nos cantos
 	float half_w, half_h, radius, soft, thick;
+	bool turned;                          // a textura deitada, um quarto de volta para a direita
 } Quad;
 
 static void put(float x0, float y0, float x1, float y1, const Quad *q)
@@ -173,8 +174,8 @@ static void put(float x0, float y0, float x1, float y1, const Quad *q)
 		p[3] = (float)(c >> 8 & 255) / 255.0f;
 		p[4] = (float)(c & 255) / 255.0f;
 		p[5] = (float)(c >> 24) / 255.0f;
-		p[6] = cx ? q->u1 : q->u0;
-		p[7] = cy ? q->v1 : q->v0;
+		p[6] = (q->turned ? cy : cx) ? q->u1 : q->u0;
+		p[7] = (q->turned ? !cx : cy) ? q->v1 : q->v0;
 		p[8] = cx ? q->lx1 : q->lx0;
 		p[9] = cy ? q->ly1 : q->ly0;
 		p[10] = q->half_w;
@@ -196,7 +197,7 @@ static void shape(float x, float y, float w, float h, float radius, float soft, 
 	const float pad = soft / 2 + 0.5f, m = (w < h ? w : h) / 2;
 	use(NULL);
 	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { top, top, bottom, bottom },
-		-w / 2 - pad, -h / 2 - pad, w / 2 + pad, h / 2 + pad, w / 2, h / 2, radius < m ? radius : m, soft, thick };
+		-w / 2 - pad, -h / 2 - pad, w / 2 + pad, h / 2 + pad, w / 2, h / 2, radius < m ? radius : m, soft, thick, false };
 	put(x - pad, y - pad, x + w + pad, y + h + pad, &q);
 }
 
@@ -204,7 +205,7 @@ static void shape(float x, float y, float w, float h, float radius, float soft, 
 static void flat(float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t tl, uint32_t tr,
 	uint32_t bl, uint32_t br)
 {
-	const Quad q = { u0, v0, u1, v1, { tl, tr, bl, br }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED };
+	const Quad q = { u0, v0, u1, v1, { tl, tr, bl, br }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED, false };
 	put(x, y, x + w, y + h, &q);
 }
 
@@ -256,7 +257,7 @@ void ui_glow(float cx, float cy, float rx, float ry, uint32_t argb)
 	// a distância é medida num círculo de raio 1000, esticado para o tamanho pedido
 	use(NULL);
 	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { argb, argb, argb, argb }, -1000, -1000, 1000, 1000, 500, 500, 500, 1000,
-		FILLED };
+		FILLED, false };
 	put(cx - rx, cy - ry, cx + rx, cy + ry, &q);
 }
 
@@ -270,7 +271,7 @@ void ui_image(const XsdkTexture *image, float x, float y, float w, float h, floa
 	}
 	const float du = (u1 - u0) / w, dv = (v1 - v0) / h, m = (w < h ? w : h) / 2;
 	const Quad q = { u0 - du, v0 - dv, u1 + du, v1 + dv, { argb, argb, argb, argb }, -w / 2 - 1, -h / 2 - 1, w / 2 + 1, h / 2 + 1,
-		w / 2, h / 2, radius < m ? radius : m, 1, FILLED };
+		w / 2, h / 2, radius < m ? radius : m, 1, FILLED, false };
 	put(x - 1, y - 1, x + w + 1, y + h + 1, &q);
 }
 
@@ -301,7 +302,7 @@ static void sprite(float x, float y, float w, float h, int sx, int sy, int sw, i
 
 void ui_icon(UiIcon icon, float x, float y, float size, uint32_t argb)
 {
-	const Sprite s = size > 36 ? atlas_icons_56[icon] : atlas_icons_28[icon];
+	const Sprite s = size > 72 && atlas_icons_144[icon].w ? atlas_icons_144[icon] : size > 36 ? atlas_icons_56[icon] : atlas_icons_28[icon];
 	sprite(x, y, size, size, s.x, s.y, s.w, s.h, argb);
 }
 
@@ -368,4 +369,31 @@ float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, fl
 float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
 {
 	return ui_text_sized(x, y, font, 1, argb, max, s);
+}
+
+float ui_text_down(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s)
+{
+	const bool cut = max > 0 && ui_width(font, s) * size > max;
+	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f * size : 0;
+	// altura de uma linha: as letras deitadas são medidas a partir da direita
+	const float tall = (glyph(font, 'g')->oy + glyph(font, 'g')->h) * size;
+	float pen = 0;
+	use(NULL);
+	while (*s) {
+		const Glyph *g = glyph(font, next(&s));
+		const float advance = g->advance / 64.0f * size;
+		const bool stop = cut && pen + advance > limit;
+		if (stop)
+			g = glyph(font, 0x2026);
+		if (g->w) {
+			const Quad q = { (float)g->x / ATLAS_W, (float)g->y / ATLAS_H, (float)(g->x + g->w) / ATLAS_W, (float)(g->y + g->h) / ATLAS_H,
+				{ argb, argb, argb, argb }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED, true };
+			const float right = x + tall - g->oy * size, top = y + pen + g->ox * size;
+			put(right - g->h * size, top, right, top + g->w * size, &q);
+		}
+		pen += stop ? g->advance / 64.0f * size : advance;
+		if (stop)
+			break;
+	}
+	return pen;
 }

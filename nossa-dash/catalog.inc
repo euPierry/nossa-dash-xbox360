@@ -12,10 +12,10 @@ static int pile_count, pile_sel;
 static int detail_sel;
 static int detail_from; // tela que abriu os detalhes
 
-// Neste estilo os programas ficam só na coleção e na aba deles.
-static bool programs_apart(void) { return STYLE == STYLE_CATALOG; }
+// Nestes estilos os programas ficam só na coleção e na aba deles.
+static bool programs_apart(void) { return APART; }
 
-// abas da biblioteca neste estilo, na ordem da tela
+// abas da biblioteca nestes estilos, na ordem da tela
 static const struct {
 	const char *name;
 	int tab;
@@ -447,12 +447,8 @@ static void library_catalog(void)
 
 enum { DETAIL_PLAY, DETAIL_STAR, DETAIL_NAME, DETAIL_COVER, DETAIL_BANNER, DETAIL_MORE, DETAIL_ITEMS };
 
-static void draw_details(bool from_library)
+static void details_catalog(int n, bool from_library)
 {
-	if (selected >= shown_count)
-		return;
-	still++;
-	const int n = shown[selected];
 	catalog_scene(n, 1040, 60, 460);
 	steam_corner();
 	ui_icon(ICON_BACK, 48, 28, 22, WHITE);

@@ -1,6 +1,6 @@
-// Aparência: cores dos seis estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
+// Aparência: cores dos estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
 
-enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, STYLE_CATALOG, THEMES };
+enum { STYLE_TAHOE, STYLE_STEAM, STYLE_PS5, STYLE_XBOX, STYLE_SWITCH, STYLE_CATALOG, STYLE_BLOCKS, STYLE_PANELS, STYLE_SHELF, THEMES };
 
 typedef struct {
 	const char *name;
@@ -14,11 +14,16 @@ static const Theme themes[THEMES] = {
 	{ "Xbox Series", 0xFF101010, 0xFFFFFFFF, 0xB0FFFFFF, 0xFF2B2B2B, 0x1FFFFFFF, 0xFF107C10, 0xFF1A1A1A },
 	{ "Switch 2", 0xFFECECEE, 0xFF2D2D30, 0xFF6D7075, 0xFFFFFFFF, 0x402D2D30, 0xFF00A5C8, 0xFFF7F7F8 },
 	{ "Catálogo", 0xFF0E141B, 0xFFFFFFFF, 0xFFB8BCBF, 0xFF23262E, 0x14FFFFFF, 0xFF1A9FFF, 0xFF171D25 },
+	{ "Xbox 360", 0xFF1C2124, 0xFFFFFFFF, 0xFFC3C9CC, 0xFF30383C, 0x1AFFFFFF, 0xFF1FA32A, 0xFF242A2E },
+	{ "Painéis", 0xFF101216, 0xFFFFFFFF, 0xFFC2C5CB, 0xFF22252B, 0x1AFFFFFF, 0xFF3D8BFF, 0xFF181B20 },
+	{ "Estante", 0xFF23292E, 0xFFFFFFFF, 0xFFC9CED2, 0xFF3A4248, 0x1FFFFFFF, 0xFFC3126F, 0xFF2D343A },
 };
 
 #define STYLE theme
-// o Catálogo usa as mesmas configurações, menus e rodapé do SteamOS
-#define STEAMY (STYLE == STYLE_STEAM || STYLE == STYLE_CATALOG)
+// do Catálogo em diante os programas ficam só na área deles e cada jogo tem uma página de detalhes
+#define APART (STYLE >= STYLE_CATALOG)
+// esses estilos usam as mesmas configurações, menus e rodapé do SteamOS
+#define STEAMY (STYLE == STYLE_STEAM || APART)
 #define BG (themes[theme].bg)
 #define TEXT (themes[theme].text)
 #define DIM (themes[theme].dim)
@@ -776,9 +781,39 @@ static const Grid grids[THEMES] = {
 	{ 4, 340, 96, 222, 286, 200, 200, 9, 84, 660 },
 	{ 5, 76, 138, 232, 270, 200, 200, 24, 112, 656 },
 	{ 7, 0, 88, 183, 222, 183, 222, 0, 88, 670 },
+	{ .columns = 2 }, // corre para o lado, em duas fileiras
+	{ .columns = 8 },
+	{ .columns = 8 },
 };
 
 #include "catalog.inc"
+
+// de blocks.inc, panels.inc e shelf.inc, que vêm depois da comunidade
+static void home_blocks(void);
+static void library_blocks(void);
+static void details_blocks(int n);
+static void home_panels(void);
+static void library_panels(void);
+static void details_panels(int n, bool from_library);
+static void home_shelf(void);
+static void library_shelf(void);
+static void details_shelf(int n, bool from_library);
+
+static void draw_details(bool from_library)
+{
+	if (selected >= shown_count)
+		return;
+	still++;
+	const int n = shown[selected];
+	if (STYLE == STYLE_BLOCKS)
+		details_blocks(n);
+	else if (STYLE == STYLE_PANELS)
+		details_panels(n, from_library);
+	else if (STYLE == STYLE_SHELF)
+		details_shelf(n, from_library);
+	else
+		details_catalog(n, from_library);
+}
 
 static void draw_home(void)
 {
@@ -793,6 +828,12 @@ static void draw_home(void)
 		home_xbox();
 	else if (STYLE == STYLE_CATALOG)
 		home_catalog();
+	else if (STYLE == STYLE_BLOCKS)
+		home_blocks();
+	else if (STYLE == STYLE_PANELS)
+		home_panels();
+	else if (STYLE == STYLE_SHELF)
+		home_shelf();
 	else
 		home_switch();
 }
@@ -844,6 +885,18 @@ static void draw_library(void)
 {
 	if (STYLE == STYLE_CATALOG) {
 		library_catalog();
+		return;
+	}
+	if (STYLE == STYLE_BLOCKS) {
+		library_blocks();
+		return;
+	}
+	if (STYLE == STYLE_PANELS) {
+		library_panels();
+		return;
+	}
+	if (STYLE == STYLE_SHELF) {
+		library_shelf();
 		return;
 	}
 	static float scroll;

@@ -21,6 +21,22 @@
 #include "xsdk/kernel.h"
 #include "xsdk/plugin.h"
 
+// Um plugin não tem a biblioteca do C, e o compilador chama estas duas por conta própria.
+void *memset(void *to, int value, size_t bytes)
+{
+	for (uint8_t *p = to; bytes; bytes--)
+		*p++ = (uint8_t)value;
+	return to;
+}
+
+void *memcpy(void *restrict to, const void *restrict from, size_t bytes)
+{
+	const uint8_t *q = from;
+	for (uint8_t *p = to; bytes; bytes--)
+		*p++ = *q++;
+	return to;
+}
+
 #define FOLDER "\\Device\\Harddisk0\\Partition1\\NossaDash\\voz-ps5\\"
 
 enum {

@@ -147,12 +147,14 @@ static uint32_t catalog_scene(int n, float w, float from, float over)
 {
 	const uint32_t mood = mood_now(n), clear = mood & 0xFFFFFF;
 	const float x = 1280 - w, h = w * 9 / 16;
+	// a arte cresce até o canto da TV, sem mudar de proporção
+	const float more = ui_margin(), top = -more * 9 / 16, full = w + more;
 	ui_rect(0, 0, 1280, 720, mood);
 	if (n >= 0) {
 		const float in = scene_change(n);
 		if (scene_before >= 0 && scene_before < count)
-			scene_image(scene_before, x, 0, w, h, 1 - in);
-		scene_image(n, x, 0, w, h, in);
+			scene_image(scene_before, x, top, full, full * 9 / 16, 1 - in);
+		scene_image(n, x, top, full, full * 9 / 16, in);
 	}
 	ui_hgradient(x - 1, 0, w * 0.58f, h + 1, mood, clear);
 	ui_gradient(0, from, 1280, over, clear, mood);

@@ -32,6 +32,7 @@ typedef enum {
 bool ui_init(void);
 // Tamanho da imagem na tela, em %, encolhida em direção ao centro (para TVs que cortam as bordas).
 void ui_set_scale(int percent);
+float ui_margin(void); // quanto sobra de cada lado até a beirada da TV com a imagem reduzida; em cima e embaixo, 9/16 disso
 void ui_begin(void);
 void ui_end(void);
 // O que vier depois só aparece dentro deste retângulo; ui_noclip volta à tela inteira.

@@ -3,7 +3,7 @@
 
 typedef struct {
 	const char *name;
-	int tab, count, games, first[3]; // três aparecem empilhados
+	int tab, count, first[3]; // três aparecem empilhados
 } Pile;
 
 static int tops[MAX_TOP], top_count, top_sel;
@@ -12,11 +12,14 @@ static int pile_count, pile_sel;
 static int detail_sel;
 static int detail_from; // tela que abriu os detalhes
 
+// Neste estilo os programas ficam só na coleção e na aba deles.
+static bool programs_apart(void) { return STYLE == STYLE_CATALOG; }
+
 // abas da biblioteca neste estilo, na ordem da tela
 static const struct {
 	const char *name;
 	int tab;
-} catalog_tabs[] = { { "TODOS", 4 }, { "RECENTES", 3 }, { "FAVORITOS", 2 }, { "PROGRAMAS", 1 }, { "HD DO XBOX", ON_DISK }, { "PENDRIVE", ON_STICK } };
+} catalog_tabs[] = { { "JOGOS", 4 }, { "RECENTES", 3 }, { "FAVORITOS", 2 }, { "PROGRAMAS", 1 }, { "HD DO XBOX", ON_DISK }, { "PENDRIVE", ON_STICK } };
 enum { CATALOG_TABS = sizeof catalog_tabs / sizeof catalog_tabs[0] };
 
 // Refaz os mais abertos e as coleções. Chamar quando a lista, os favoritos ou os recentes mudarem.
@@ -25,16 +28,17 @@ static void arrange_catalog(void)
 	top_count = rank_items(tops);
 	top_sel = top_sel < top_count ? top_sel : 0;
 	static const Pile all[] = { { .name = "Favoritos", .tab = 2 }, { .name = "HD do Xbox", .tab = ON_DISK }, { .name = "Pendrive", .tab = ON_STICK },
-		{ .name = "Recentes", .tab = 3 }, { .name = "Programas", .tab = 1 }, { .name = "Todos", .tab = 4 } };
+		{ .name = "Recentes", .tab = 3 }, { .name = "Jogos", .tab = 4 }, { .name = "Programas", .tab = 1 } };
 	pile_count = 0;
+	// cabem quatro: a última vaga é dos programas, que não aparecem em mais nenhum lugar do início
+	const int last = tab_count(1) ? 3 : 4;
 	bool used[MAX_ITEMS] = { 0 };
-	for (size_t k = 0; k < sizeof all / sizeof all[0] && pile_count < 4; k++) {
+	for (size_t k = 0; k < sizeof all / sizeof all[0]; k++) {
+		if (all[k].tab != 1 && pile_count >= last)
+			continue;
 		Pile p = all[k];
 		for (int i = 0; i < count; i++)
-			if (in_tab(p.tab, i)) {
-				p.count++;
-				p.games += items[i].game;
-			}
+			p.count += in_tab(p.tab, i);
 		// de preferência capas que nenhuma outra coleção mostrou
 		int have = 0;
 		for (int again = 0; again < 2; again++)
@@ -57,7 +61,7 @@ static void arrange_catalog(void)
 // o nome no singular do que há na coleção
 static const char *pile_kind(const Pile *p)
 {
-	return p->games == p->count ? "jogo" : p->games ? "título" : "programa";
+	return p->tab == 1 ? "programa" : "jogo";
 }
 
 static int rank_of(int n)
@@ -277,8 +281,16 @@ static void draw_piles(float y)
 	}
 }
 
+// sem nenhum jogo, sobram as coleções (os programas)
+static void catalog_zone(void)
+{
+	if (!shown_count && pile_count)
+		zone = Z_PILES;
+}
+
 static void home_catalog(void)
 {
+	catalog_zone();
 	static float down; // 0: parte de cima; 1: parte de baixo
 	const bool low = zone == Z_TOP || zone == Z_PILES;
 	down += ((low ? 1 : 0) - down) * 0.2f;

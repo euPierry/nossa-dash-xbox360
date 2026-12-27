@@ -37,7 +37,7 @@ for r in open(sys.argv[1]).read().split():
                     try:
                         d=pega(a['browser_download_url']); b['h']=hashlib.sha256(d).hexdigest()
                         L=lista(a['name'],d); b['q']=len(L); b['ab']=sum(q[0] for q in L); b['m']=sorted({q[2] for q in L}); b['longo']=max((len(p) for q in L for p in re.split(r'[\\/]',q[1])),default=0)
-                        b['xex']=[q[1] for q in L if q[1].lower().endswith('.xex')]; b['l']=[(q[0],q[1]) for q in L][:45]; b['grandes']=sorted(L,reverse=True)[:4]
+                        b['xex']=[q[1] for q in L if q[1].lower().endswith('.xex')]; b['l']=[(q[0],q[1]) for q in L][:9000]; b['grandes']=sorted(L,reverse=True)[:4]
                         tem=tem or bool(b['xex'])
                     except Exception as y: b['erro']=repr(y)[:150]
                 e['a'].append(b)

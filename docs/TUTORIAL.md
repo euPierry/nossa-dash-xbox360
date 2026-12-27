@@ -12,12 +12,10 @@ Você precisa de:
 - [ ] Um **computador** com internet.
 - [ ] Um **pendrive** no formato **FAT32**. Quase todo pendrive de até 32 GB já vem assim.
 
-> [!IMPORTANT]
-> Em um Xbox 360 comum, sem desbloqueio, a dash não abre. Se você não sabe se o seu é desbloqueado, pergunte a quem
+> ⚠️ **Importante:** Em um Xbox 360 comum, sem desbloqueio, a dash não abre. Se você não sabe se o seu é desbloqueado, pergunte a quem
 > vendeu ou consertou o console.
 
-> [!CAUTION]
-> Se precisar formatar o pendrive, copie antes o que tem nele. **Formatar apaga tudo.**
+> ⚠️ **Cuidado:** Se precisar formatar o pendrive, copie antes o que tem nele. **Formatar apaga tudo.**
 
 ## Parte 1: baixar no computador
 
@@ -29,8 +27,7 @@ Você precisa de:
 
 ✅ **Deu certo se** você achou uma pasta chamada `NossaDash` com o arquivo `dash.xex` dentro.
 
-> [!NOTE]
-> Não use o botão verde **Code** nem os arquivos **Source code**. Eles são para programadores e não abrem no Xbox.
+> ℹ️ **Atenção:** Não use o botão verde **Code** nem os arquivos **Source code**. Eles são para programadores e não abrem no Xbox.
 
 ## Parte 2: passar para o pendrive
 
@@ -106,8 +103,7 @@ desbloqueados já têm, e da pasta em `Hdd1:\NossaDash`.
 2. Pare em **Abrir ao ligar** e aperte **A**. Ela pede para confirmar: aperte **A** de novo.
 3. Leia o aviso que aparece. **"Ligado"** quer dizer que deu certo.
 
-> [!TIP]
-> **Saída de emergência:** se um dia a dash não abrir, desligue o Xbox e ligue de novo **segurando o RB**. Ele abre a
+> 🛟 **Saída de emergência:** se um dia a dash não abrir, desligue o Xbox e ligue de novo **segurando o RB**. Ele abre a
 > tela da Microsoft.
 
 <details>

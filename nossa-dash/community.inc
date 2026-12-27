@@ -43,7 +43,6 @@ static void open_community(void)
 static void community_frame(void)
 {
 	community_changed();
-	voice_frame();
 	static int frames, tab_before = -1;
 	const bool rooms_open = view == COMMUNITY && ctab == CT_ROOMS && chat_ready();
 	if (rooms_open && (ctab != tab_before || ++frames >= 60 * 30)) {

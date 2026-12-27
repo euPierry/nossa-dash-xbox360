@@ -1674,6 +1674,7 @@ int main(void)
 		if (view == WHO)
 			who_frame();
 		community_frame();
+		voice_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");

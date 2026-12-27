@@ -38,6 +38,28 @@ void ui_set_scale(int percent)
 	scale = (float)percent / 100.0f;
 }
 
+float ui_margin(void)
+{
+	return 640 / scale - 640;
+}
+
+// Com a imagem reduzida, o que encosta na beirada da área continua até a beirada da TV; o fundo não vira uma moldura.
+static void bleed(float *x0, float *y0, float *x1, float *y1)
+{
+	if (scale >= 1)
+		return;
+	const float across = 640 / scale, down = 360 / scale;
+	const bool wide = *x0 <= 0 && *x1 >= 1280, tall = *y0 <= 0 && *y1 >= 720;
+	if (wide || *x0 == 0)
+		*x0 = 640 - across;
+	if (wide || *x1 == 1280)
+		*x1 = 640 + across;
+	if (tall || *y0 == 0)
+		*y0 = 360 - down;
+	if (tall || *y1 == 720)
+		*y1 = 360 + down;
+}
+
 // trechos seguidos do lote que usam a mesma textura (NULL = atlas) e o mesmo recorte
 enum { MAX_RUNS = 768 };
 static struct {
@@ -62,8 +84,12 @@ static void use(const XsdkTexture *image)
 
 void ui_clip(float x, float y, float w, float h)
 {
-	const float x0 = 640 + (x - 640) * scale, y0 = 360 + (y - 360) * scale;
-	const float x1 = 640 + (x + w - 640) * scale, y1 = 360 + (y + h - 360) * scale;
+	float x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+	bleed(&x0, &y0, &x1, &y1);
+	x0 = 640 + (x0 - 640) * scale;
+	y0 = 360 + (y0 - 360) * scale;
+	x1 = 640 + (x1 - 640) * scale;
+	y1 = 360 + (y1 - 360) * scale;
 	clip[0] = (uint16_t)(x0 < 0 ? 0 : x0);
 	clip[1] = (uint16_t)(y0 < 0 ? 0 : y0);
 	clip[2] = (uint16_t)((x1 > 1280 ? 1280 : x1) - clip[0]);
@@ -216,14 +242,18 @@ void ui_rect(float x, float y, float w, float h, uint32_t argb)
 
 void ui_gradient(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
 {
+	float x1 = x + w, y1 = y + h;
+	bleed(&x, &y, &x1, &y1);
 	use(NULL);
-	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, top, top, bottom, bottom);
+	flat(x, y, x1 - x, y1 - y, WHITE_U, WHITE_V, WHITE_U, WHITE_V, top, top, bottom, bottom);
 }
 
 void ui_hgradient(float x, float y, float w, float h, uint32_t left, uint32_t right)
 {
+	float x1 = x + w, y1 = y + h;
+	bleed(&x, &y, &x1, &y1);
 	use(NULL);
-	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, left, right, left, right);
+	flat(x, y, x1 - x, y1 - y, WHITE_U, WHITE_V, WHITE_U, WHITE_V, left, right, left, right);
 }
 
 void ui_round(float x, float y, float w, float h, float radius, uint32_t top, uint32_t bottom)
@@ -266,7 +296,10 @@ void ui_image(const XsdkTexture *image, float x, float y, float w, float h, floa
 {
 	use(image);
 	if (radius <= 0) {
-		flat(x, y, w, h, u0, v0, u1, v1, argb, argb, argb, argb);
+		float x1 = x + w, y1 = y + h;
+		if (x <= 0 && x1 >= 1280)
+			bleed(&x, &y, &x1, &y1);
+		flat(x, y, x1 - x, y1 - y, u0, v0, u1, v1, argb, argb, argb, argb);
 		return;
 	}
 	const float du = (u1 - u0) / w, dv = (v1 - v0) / h, m = (w < h ? w : h) / 2;
@@ -284,7 +317,8 @@ void ui_glass(float x, float y, float w, float h, float radius)
 {
 	ui_shadow(x, y + 14, w, h, radius, 40, 0x3006305A);
 	if (glass)
-		ui_image(glass, x, y, w, h, x / 1280, y / 720, (x + w) / 1280, (y + h) / 720, radius, 0xFFFFFFFF);
+		ui_image(glass, x, y, w, h, 0.5f + (x - 640) * scale / 1280, 0.5f + (y - 360) * scale / 720, 0.5f + (x + w - 640) * scale / 1280,
+			0.5f + (y + h - 360) * scale / 720, radius, 0xFFFFFFFF);
 	ui_round(x, y, w, h, radius, 0x8CFFFFFF, 0x52FFFFFF);
 	ui_border(x, y, w, h, radius, 1, 0x70FFFFFF);
 	// brilho que corre pela borda de cima

@@ -165,6 +165,15 @@ int main(int argc, char **argv)
 	assert(package_install(&p) && wait() == PACKAGE_READY && is(DIR_OF(p, "default.xex"), "XEX2 sozinho"));
 	assert(package_remove(p.folder) && wait() == PACKAGE_REMOVED && casa_stat(p.folder, &st) != 0);
 
+	// só uma pasta do pacote: o que está fora dela não vai para o HD, e pasta que não existe não instala nada
+	p = next(list);
+	snprintf(p.inside, sizeof p.inside, "apps\\jogo");
+	assert(package_install(&p) && wait() == PACKAGE_READY && is(DIR_OF(p, "default.xex"), "XEX2 dentro") && is(DIR_OF(p, "dados\\a.txt"), "dado"));
+	assert(is(DIR_OF(p, "LEIA.txt"), NULL) && is(DIR_OF(p, "apps\\jogo2\\x.txt"), NULL));
+	assert(package_remove(p.folder) && wait() == PACKAGE_REMOVED && casa_stat(p.folder, &st) != 0);
+	snprintf(p.inside, sizeof p.inside, "apps\\jog");
+	assert(package_install(&p) && wait() == PACKAGE_FAILED && casa_stat(p.folder, &st) != 0);
+
 	// cancelar, rede que cai, conferência errada, disco cheio: nada fica
 	Package big = next(list);
 	cancel_at = 100000;

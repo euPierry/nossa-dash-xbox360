@@ -1262,7 +1262,9 @@ static void input_panel(uint16_t pressed, int dy)
 static void open_shop(int from)
 {
 	view = under = SHOP;
-	shop = SHOP_LIST;
+	shop = shop_home = SHOP_LIST;
+	shop_query[0] = 0;
+	group_reset();
 	shop_back = from;
 	on_mine = false;
 	still = 0;
@@ -1274,6 +1276,101 @@ static void open_shop(int from)
 		shop_tab = TAB_THEMES;
 		if (shop_sel < THEME_AT)
 			shop_pick(THEME_AT);
+	}
+}
+
+// De outra tela, direto na página de um item de shop_picks.
+static void open_shop_at(int pick)
+{
+	const int from = view;
+	open_shop(HOME);
+	shop_back = from;
+	if (pick >= 0 && pick < ports_count()) {
+		shop_tab = TAB_ALL;
+		shop_pick(pick);
+		shop = SHOP_DETAILS;
+		shop_pressed = 0;
+	}
+}
+
+static void show_grid(void)
+{
+	shop = shop_home = SHOP_GRID;
+	on_mine = false;
+	group_reset();
+}
+
+static void shop_search(const char *text)
+{
+	snprintf(shop_query, sizeof shop_query, "%s", text);
+	show_grid();
+	// o que não está nesta aba pode estar em outra
+	int found[SHOP_MAX];
+	if (!grid_shown(found))
+		shop_tab = TAB_ALL;
+}
+
+static void ask_remove(int i);
+
+static void input_grid(uint16_t pressed, int dx, int dy)
+{
+	int all[SHOP_MAX], total;
+	Group groups[GROUPS];
+	const int n = grid_shown(all), at = place_of(all, n, shop_sel), columns = grid_columns(), m = shop_groups(groups, &total) + 2;
+	const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+	if (pressed & INPUT_GAMEPAD_B) {
+		if (shop_query[0]) {
+			shop_query[0] = 0;
+			group_reset();
+		} else {
+			shop = shop_home = SHOP_LIST;
+		}
+		return;
+	}
+	if (pressed & INPUT_GAMEPAD_START) {
+		open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+		return;
+	}
+	if (turn) {
+		shop_tab = (shop_tab + turn + SHOP_TABS) % SHOP_TABS;
+		group_reset();
+		if (looks_failed())
+			looks_refresh();
+		if (grid_shown(all))
+			shop_pick(all[0]);
+		return;
+	}
+	if (on_groups) {
+		if (dy && group_at + dy >= 0 && group_at + dy < m) {
+			group_at += dy;
+			if (group_at)
+				snprintf(group_name, sizeof group_name, "%s", group_at > 1 ? groups[group_at - 2].name : "");
+			if (group_at && grid_shown(all))
+				shop_pick(all[0]);
+		} else if ((pressed & INPUT_GAMEPAD_A) && !group_at) {
+			open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+		} else if ((dx > 0 || (pressed & INPUT_GAMEPAD_A)) && n) {
+			on_groups = false;
+		}
+		return;
+	}
+	if (at < 0 || (dx < 0 && at % columns == 0)) {
+		on_groups = on_groups || dx < 0;
+		return;
+	}
+	if (dx && at % columns + dx < columns && at + dx < n)
+		shop_pick(all[at + dx]);
+	else if (dy < 0 && at >= columns)
+		shop_pick(all[at - columns]);
+	else if (dy > 0 && at / columns < (n - 1) / columns)
+		shop_pick(all[at + columns < n ? at + columns : n - 1]); // a última linha pode ser mais curta
+	if (pressed & (INPUT_GAMEPAD_A | INPUT_GAMEPAD_Y)) {
+		shop = SHOP_DETAILS;
+		shop_pressed = 0;
+	} else if (pressed & INPUT_GAMEPAD_X) {
+		const ThemeItem *t = theme_of(shop_sel);
+		if (!t || t->have)
+			ask_remove(shop_sel);
 	}
 }
 
@@ -1349,7 +1446,9 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 {
 	shop_settle();
 	const int i = shop_sel;
-	if (shop_empty() || shop == SHOP_LIST) {
+	if (shop == SHOP_GRID && !shop_empty()) {
+		input_grid(pressed, dx, dy);
+	} else if (shop_empty() || shop == SHOP_LIST) {
 		int row[SHOP_MAX], mine[SHOP_MAX];
 		const int n = shop_shown(row), m = shop_mine(mine);
 		if (pressed & INPUT_GAMEPAD_B) {
@@ -1358,6 +1457,14 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 		}
 		if (shop_empty())
 			return;
+		if (pressed & INPUT_GAMEPAD_START) {
+			open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+			return;
+		}
+		if (!on_mine && dy > 0) {
+			show_grid();
+			return;
+		}
 		const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
 		if (turn) {
 			shop_tab = (shop_tab + turn + SHOP_TABS) % SHOP_TABS;
@@ -1399,7 +1506,7 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 		if (dx && shop_pressed + dx >= 0 && shop_pressed + dx < n)
 			shop_pressed += dx;
 		if (pressed & INPUT_GAMEPAD_B)
-			shop = SHOP_LIST;
+			shop = shop_home;
 		else if (pressed & INPUT_GAMEPAD_X)
 			ask_remove(i);
 		else if ((pressed & INPUT_GAMEPAD_A) && shop_pressed < n) {
@@ -1412,7 +1519,7 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 		}
 	} else if (shop == SHOP_LACKS) {
 		if (pressed & INPUT_GAMEPAD_B)
-			shop = SHOP_LIST;
+			shop = shop_home;
 		else if ((pressed & INPUT_GAMEPAD_A) && !port_asked) {
 			ports_look();
 			port_asked = 45;
@@ -1444,7 +1551,7 @@ static void shop_frame(void)
 			if (!strcmp(port_at(i)->id, kept))
 				shop_sel = i;
 		if (!ports_count() || strcmp(port_at(shop_sel)->id, kept))
-			shop = SHOP_LIST;
+			shop = shop_home;
 	}
 	const int state = package_state(), i = port_working();
 	const char *name = i >= 0 ? port_at(i)->name : "";
@@ -1472,7 +1579,7 @@ static void shop_frame(void)
 		ports_look();
 	}
 	if (view == SHOP && shop == SHOP_LACKS && shop_sel < THEME_AT && port_state(shop_sel) == PORT_DONE) {
-		shop = SHOP_LIST;
+		shop = shop_home;
 		port_asked = 0;
 		toast("Achei os arquivos. É só jogar");
 	} else if (port_asked > 0 && --port_asked == 0 && view == SHOP && shop == SHOP_LACKS) {

@@ -3,7 +3,7 @@
 uso: loja.py conferir   baixa cada arquivo do endereço oficial e confere tamanho, SHA-256, espaço e programa
      loja.py novidades  mostra a última versão publicada de cada projeto e como o pacote vem montado
 Só lê os pacotes: nada do que é baixado é executado. Com GITHUB_TOKEN no ambiente, o GitHub aceita mais pedidos."""
-import hashlib, io, json, os, re, sys, urllib.request, zipfile
+import concurrent.futures, hashlib, io, json, os, re, sys, urllib.request, zipfile
 
 LISTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'loja', 'ports.txt')
 MAIOR = 1 << 30
@@ -70,9 +70,9 @@ def novidades(itens):
                     print('    não abri:', e)
 
 
-PRECISOS = 'nome tipo frase projeto autor licenca versao pasta programa endereco tamanho aberto sha256 arte'.split()
-CONHECIDOS = PRECISOS + 'id precisa falta dica arquivo criar gravar'.split()
-CABE = {'id': 15, 'nome': 31, 'frase': 127, 'precisa': 63, 'falta': 47, 'dica': 159, 'arquivo': 95, 'autor': 31, 'licenca': 31,
+PRECISOS = 'nome tipo grupo frase projeto autor licenca versao pasta programa endereco tamanho aberto sha256 arte'.split()
+CONHECIDOS = PRECISOS + 'id precisa falta dica arquivo criar gravar dentro origem'.split()
+CABE = {'id': 15, 'nome': 31, 'grupo': 23, 'dentro': 63, 'frase': 127, 'precisa': 63, 'falta': 47, 'dica': 159, 'arquivo': 95, 'autor': 31, 'licenca': 31,
         'versao': 23, 'pasta': 95, 'programa': 63, 'criar': 63, 'gravar': 42, 'endereco': 255}
 
 
@@ -87,7 +87,7 @@ def problemas(i, dados):
     erros += ['%s passa de %d letras' % (c, n) for c, n in CABE.items() if len(i.get(c, '').encode()) > n]
     if erros:
         return erros
-    if i['tipo'] not in ('port', 'emulador'):
+    if i['tipo'] not in ('port', 'emulador', 'programa'):
         erros.append('tipo desconhecido')
     if bool(i.get('precisa')) != bool(i.get('arquivo')) or bool(i.get('precisa')) != bool(i.get('falta')) or bool(i.get('precisa')) != bool(i.get('dica')):
         erros.append('precisa, falta, dica e arquivo andam juntos')
@@ -110,6 +110,9 @@ def problemas(i, dados):
         raizes = {n.split('\\')[0] for n, _ in lista}
         if len(raizes) == 1 and all('\\' in n for n, _ in lista):
             lista = [(n.split('\\', 1)[1], e) for n, e in lista]
+        if i.get('dentro'):
+            so = i['dentro'].lower() + '\\'
+            lista = [(n[len(so):], e) for n, e in lista if n.lower().startswith(so)]
         nomes, aberto = [n for n, _ in lista if n], sum(e.file_size for _, e in lista)
     else:
         nomes, aberto = [i.get('gravar', '')], len(dados)
@@ -126,15 +129,19 @@ def problemas(i, dados):
     return erros
 
 
+def um(i):
+    try:
+        return problemas(i, baixar(i['endereco']))
+    except Exception as e:
+        return ['%s: %s' % (type(e).__name__, e)]
+
+
 def conferir(itens):
     ruins = 0
     if len({i['id'] for i in itens}) != len(itens) or len({i.get('pasta', '').lower() for i in itens}) != len(itens):
         sys.exit('id ou pasta repetidos')
-    for i in itens:
-        try:
-            erros = problemas(i, baixar(i['endereco']))
-        except Exception as e:
-            erros = ['%s: %s' % (type(e).__name__, e)]
+    # três por vez: a lista é grande e cada pacote fica inteiro na memória
+    for i, erros in zip(itens, concurrent.futures.ThreadPoolExecutor(3).map(um, itens)):
         print('%-12s %s' % (i['id'], 'certo' if not erros else 'ERRO\n    ' + '\n    '.join(erros)))
         ruins += bool(erros)
     sys.exit(1 if ruins else 0)

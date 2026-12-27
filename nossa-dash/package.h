@@ -17,6 +17,7 @@ typedef struct {
 	char title[32]; // nome para mostrar, no lugar do nome da pasta
 	char version[24];
 	char folder[160];  // onde instalar, "hdd:\\Games\\Balatro360"; se o zip tem uma pasta só na raiz, ela é trocada por esta
+	char inside[64];   // só esta pasta do zip é instalada, contando de dentro da pasta única; vazio: tudo
 	char file[43];     // nome do arquivo que não é zip
 	char make[64];     // pastas a mais que devem existir, separadas por |
 	struct {

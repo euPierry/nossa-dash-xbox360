@@ -2,7 +2,7 @@
 
 enum { CT_SERVERS, CT_ROOMS, CT_CHAT, CT_FRIENDS, COMMUNITY_TABS };
 static const char *const community_tab_names[COMMUNITY_TABS] = { "Servidores", "Salas", "Chat", "Amigos" };
-enum { KEYS_NAME, KEYS_CHAT, KEYS_ROOM, KEYS_FRIEND };
+enum { KEYS_NAME, KEYS_CHAT, KEYS_ROOM, KEYS_FRIEND, KEYS_SHOP };
 enum { PERSON_ITEMS = 5, PEOPLE_SEEN = 96 };
 
 static int ctab, csel[COMMUNITY_TABS];
@@ -469,6 +469,8 @@ static void draw_community(void)
 
 // ---- entrada ----
 
+static void shop_search(const char *text); // main.c, junto da loja
+
 static void open_keyboard(int purpose, const char *title, size_t max)
 {
 	keys_for = purpose;
@@ -546,6 +548,8 @@ static void keys_done(void)
 		snprintf(nick, sizeof nick, "%.*s", (int)strcspn(text, " "), text);
 		chat_friend(nick, true);
 		toast("Amigo adicionado");
+	} else if (keys_for == KEYS_SHOP) {
+		shop_search(text);
 	}
 }
 

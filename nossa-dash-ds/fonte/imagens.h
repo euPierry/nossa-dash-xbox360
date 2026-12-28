@@ -17,4 +17,10 @@ void art_forget(void);  // joga tudo fora da memória (não do cartão)
 void art_clean(void);   // apaga as reduzidas do cartão, para ler de novo
 bool art_set(Art art, const char *key, const char *file); // troca a capa ou o fundo; NULL volta ao original
 bool art_shot(const char *key, const char *path, uint16_t *top, uint16_t *low); // o print inteiro, nas duas telas
+
+// As capas que já vêm prontas, todas num arquivo só: NossaDash/sistema/capas.dat, feito por ferramentas/gerar_capas.py.
+// Onde se pede um caminho do cartão, "@12" é a capa número 12, e "@12p" a miniatura dela.
+int ready_count(void);                                          // 0 se o arquivo não está no cartão
+const char *ready_name(int n);
+int ready_find(const char *words, uint16_t *found, int most);   // as que têm todas as palavras no nome; "" acha todas
 bool picture_load(const char *file, int max_w, int max_h, Picture *out);

@@ -1,5 +1,6 @@
 #include "imagens.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,20 +48,181 @@ static int file_read(void *user, char *data, int size) { return (int)fread(data,
 static void file_skip(void *user, int n) { fseek(user, n, SEEK_CUR); }
 static int file_end(void *user) { return feof((FILE *)user); }
 
+// ---- as capas prontas ----
+
+typedef struct {
+	char magic[4];
+	uint32_t version, covers, codes, names_at, names_bytes, codes_at, zero;
+} PackHead;
+typedef struct {
+	uint32_t at;
+	uint16_t bytes, tile_bytes;
+	uint32_t name_at;
+} PackCover;
+
+static FILE *pack; // fica aberto
+static PackHead pack_head;
+
+int ready_count(void)
+{
+	static bool tried;
+	if (!tried) {
+		char path[200];
+		tried = true;
+		snprintf(path, sizeof path, "%s/NossaDash/sistema/capas.dat", sys_root);
+		pack = fopen(path, "rb");
+		if (pack && (fread(&pack_head, sizeof pack_head, 1, pack) != 1 || memcmp(pack_head.magic, "NDCP", 4) || pack_head.version != 1 || pack_head.covers > 0xFFFF)) {
+			fclose(pack);
+			pack = NULL;
+		}
+	}
+	return pack ? (int)pack_head.covers : 0;
+}
+
+static bool pack_read(uint32_t at, void *to, size_t bytes) { return !fseek(pack, (long)at, SEEK_SET) && fread(to, 1, bytes, pack) == bytes; }
+
+static bool ready_info(int n, PackCover *c)
+{
+	return n >= 0 && n < ready_count() && pack_read((uint32_t)sizeof pack_head + (uint32_t)n * (uint32_t)sizeof *c, c, sizeof *c);
+}
+
+const char *ready_name(int n)
+{
+	static char name[96];
+	static int of = -1;
+	PackCover c;
+	if (n == of)
+		return name;
+	name[0] = 0;
+	if (ready_info(n, &c) && !fseek(pack, (long)(pack_head.names_at + c.name_at), SEEK_SET)) {
+		const size_t got = fread(name, 1, sizeof name - 1, pack);
+		name[got] = 0;
+	}
+	of = n;
+	return name;
+}
+
+// a capa de um código de jogo, ou -1
+static int ready_of(const char *code)
+{
+	struct {
+		char code[4];
+		uint16_t cover, zero;
+	} e;
+	if (!ready_count() || strlen(code) != 4)
+		return -1;
+	int from = 0, to = (int)pack_head.codes;
+	while (from < to) {
+		const int mid = (from + to) / 2;
+		if (!pack_read(pack_head.codes_at + (uint32_t)mid * 8, &e, 8))
+			return -1;
+		const int order = memcmp(code, e.code, 4);
+		if (!order)
+			return e.cover;
+		if (order < 0)
+			to = mid;
+		else
+			from = mid + 1;
+	}
+	return -1;
+}
+
+// só letras e números, em minúsculas e sem acento: "Pokémon: Diamond" vira "pokemon diamond"
+static void plain_words(const char *s, char *to, size_t size)
+{
+	static const char marks[] = "aaaaaaaceeeeiiiidnooooo ouuuuypsaaaaaaaceeeeiiiidnooooo ouuuuypy";
+	size_t n = 0;
+	while (*s && n + 1 < size) {
+		int c = (uint8_t)*s++;
+		if (c == 0xC3 && ((uint8_t)*s & 0xC0) == 0x80)
+			c = marks[(uint8_t)*s++ & 63];
+		if (c == '\'')
+			continue; // "Yoshi's" e "yoshis" são a mesma palavra
+		c = c < 128 && isalnum(c) ? tolower(c) : ' ';
+		if (c != ' ' || (n && to[n - 1] != ' '))
+			to[n++] = (char)c;
+	}
+	while (n && to[n - 1] == ' ')
+		n--;
+	to[n] = 0;
+}
+
+int ready_find(const char *words, uint16_t *found, int most)
+{
+	enum { CHUNK = 4096 };
+	char want[80], name[96], plain[100];
+	int n = 0, count = 0;
+	size_t length = 0;
+	const int all = ready_count();
+	plain_words(words, want, sizeof want);
+	if (!want[0]) {
+		for (; count < all && count < most; count++)
+			found[count] = (uint16_t)count;
+		return count;
+	}
+	char *const chunk = all ? malloc(CHUNK) : NULL;
+	if (!chunk)
+		return 0;
+	for (uint32_t at = 0; at < pack_head.names_bytes && n < all && count < most; at += CHUNK) {
+		const uint32_t left = pack_head.names_bytes - at, bytes = left < CHUNK ? left : CHUNK;
+		if (!pack_read(pack_head.names_at + at, chunk, bytes))
+			break;
+		for (uint32_t i = 0; i < bytes && n < all && count < most; i++) {
+			if (length < sizeof name)
+				name[length++] = chunk[i];
+			if (chunk[i])
+				continue;
+			name[sizeof name - 1] = 0;
+			plain_words(name, plain, sizeof plain);
+			bool ok = true;
+			for (const char *w = want; ok && *w;) {
+				char word[80];
+				const size_t size = strcspn(w, " ");
+				snprintf(word, sizeof word, "%.*s", (int)size, w);
+				// a palavra conta do começo: "art" acha "Art Academy" e não acha "Mario Kart"
+				ok = false;
+				for (const char *p = plain; !ok && (p = strstr(p, word)); p++)
+					ok = p == plain || p[-1] == ' ';
+				w += size + (w[size] == ' ');
+			}
+			if (ok)
+				found[count++] = (uint16_t)n;
+			n++;
+			length = 0;
+		}
+	}
+	free(chunk);
+	return count;
+}
+
+static void whole_path(char *to, size_t size, const char *path) { snprintf(to, size, "%s%s", path[0] == '@' ? "" : sys_root, path); }
+
 static uint8_t *decode(const char *path, int *w, int *h)
 {
-	FILE *f = fopen(path, "rb");
-	if (!f)
+	const bool ready = path[0] == '@';
+	long start = 0;
+	FILE *f;
+	if (ready) {
+		PackCover c;
+		if (!ready_info(atoi(path + 1), &c))
+			return NULL;
+		f = pack;
+		start = (long)(c.at + (strchr(path, 'p') ? c.bytes : 0));
+	} else {
+		f = fopen(path, "rb");
+	}
+	if (!f || fseek(f, start, SEEK_SET))
 		return NULL;
 	static const stbi_io_callbacks calls = { file_read, file_skip, file_end };
 	int n;
 	uint8_t *rgb = NULL;
 	// o que não cabe na memória do DS é recusado antes de tentar
 	if (stbi_info_from_callbacks(&calls, f, w, h, &n) && *w * *h <= (sys_dsi ? 1600 * 1200 : 640 * 520)) {
-		fseek(f, 0, SEEK_SET);
+		fseek(f, start, SEEK_SET);
 		rgb = stbi_load_from_callbacks(&calls, f, w, h, &n, 3);
 	}
-	fclose(f);
+	if (!ready)
+		fclose(f);
 	return rgb;
 }
 
@@ -133,6 +295,18 @@ bool picture_load(const char *file, int max_w, int max_h, Picture *out)
 	return ok;
 }
 
+// tira a faixa branca da caixa
+static void cut_strip(Picture *p)
+{
+	const int w = p->image.w, h = p->image.h, from = w * 38 / 256;
+	if (!p->strip)
+		return;
+	for (int y = 0; y < h; y++)
+		memmove(p->image.px + y * (w - from), p->image.px + y * w + from, (size_t)(w - from) * 2);
+	p->image.w = (int16_t)(w - from);
+	p->strip = false;
+}
+
 // ---- as reduzidas, em NossaDash/cache ----
 
 static bool raw_read(const char *path, Picture *p)
@@ -195,12 +369,12 @@ static bool find_file(Art art, const char *key, const char *path, char *to, size
 	char *dot = strrchr(plain, '.');
 	if (dot)
 		*dot = 0;
+	// primeiro a que a pessoa pôs na pasta Capas com o nome do arquivo do jogo; ela vale também para o fundo
+	for (int e = 0; e < 2 && (art == ART_COVER || art == ART_BACK); e++)
+		if (try_file(to, size, "Capas", plain, ends[e]))
+			return true;
 	for (int e = 0; e < 2; e++)
 		if (try_file(to, size, folder, key, ends[e]) || try_file(to, size, folder, plain, ends[e]))
-			return true;
-	// uma capa com o nome do jogo na pasta Capas
-	for (int e = 0; e < 2 && art == ART_COVER; e++)
-		if (try_file(to, size, "Capas", plain, ends[e]))
 			return true;
 	// as capas de quem já usa o TWiLight Menu++
 	return art == ART_COVER &&
@@ -212,10 +386,12 @@ static bool load(Slot *s)
 	char file[300], raw[200];
 	const int w = kinds[s->art].w, h = kinds[s->art].h;
 	if (s->art == ART_FILE) {
-		snprintf(file, sizeof file, "%s%s", sys_root, s->path);
+		whole_path(file, sizeof file, s->path);
 		return picture_load(file, w, h, &s->picture);
 	}
 	if (s->art == ART_TILE) {
+		if (s->path[0] == '@')
+			return picture_load(s->path, w, h, &s->picture);
 		// o tamanho entra na conta: outra imagem com o mesmo nome é lida de novo
 		struct stat st;
 		snprintf(file, sizeof file, "%s%s", sys_root, s->path);
@@ -246,8 +422,12 @@ static bool load(Slot *s)
 	raw_name(raw, sizeof raw, s->art, s->key, false);
 	if (raw_read(raw, &s->picture))
 		return true;
-	if (!find_file(s->art, s->key, s->path, file, sizeof file))
-		return false;
+	if (!find_file(s->art, s->key, s->path, file, sizeof file)) {
+		const int n = s->art == ART_COVER || s->art == ART_BACK ? ready_of(s->key) : -1;
+		if (n < 0)
+			return false;
+		snprintf(file, sizeof file, "@%d", n);
+	}
 	if (s->art == ART_SHOT_TOP || s->art == ART_SHOT_LOW) {
 		// um print tem as duas telas, uma em cima da outra
 		int sw, sh;
@@ -262,6 +442,8 @@ static bool load(Slot *s)
 			return false;
 	} else if (!picture_load(file, w, h, &s->picture)) {
 		return false;
+	} else if (s->art == ART_BACK) {
+		cut_strip(&s->picture);
 	}
 	raw_write(raw, &s->picture);
 	return true;
@@ -350,25 +532,13 @@ void art_clean(void)
 	}
 }
 
-// tira a faixa branca da caixa
-static void cut_strip(Picture *p)
-{
-	const int w = p->image.w, h = p->image.h, from = w * 38 / 256;
-	if (!p->strip)
-		return;
-	for (int y = 0; y < h; y++)
-		memmove(p->image.px + y * (w - from), p->image.px + y * w + from, (size_t)(w - from) * 2);
-	p->image.w = (int16_t)(w - from);
-	p->strip = false;
-}
-
 static bool set_one(const char *raw, const char *file, int w, int h)
 {
 	Picture p = { 0 };
 	char full[300];
 	if (!file)
 		return !remove(raw);
-	snprintf(full, sizeof full, "%s%s", sys_root, file);
+	whole_path(full, sizeof full, file);
 	const bool ok = picture_load(full, w, h, &p);
 	if (ok && w > 128) // o fundo
 		cut_strip(&p);

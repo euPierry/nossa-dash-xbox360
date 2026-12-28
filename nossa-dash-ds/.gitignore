@@ -1,5 +1,6 @@
 build/
-nossa-dash.nds
+*.nds
 ensaio
 *.zip
 pacote/
+capas.dat

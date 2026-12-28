@@ -6,7 +6,7 @@ static const Icon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_USER
 
 enum { DO_NOTHING, DO_THEMES, DO_LIGHT, DO_STATS, DO_ORDER, DO_COVERS, DO_REDO_COVERS, DO_HIDDEN, DO_FOLDERS, DO_RESCAN, DO_ASK, DO_WHO, DO_PERSON, DO_SETUP,
 	DO_RESTART, DO_OFF, DO_TOUCH, DO_PADS, DO_CART, DO_FILES, DO_HOME, DO_LIBRARY, DO_PROGRAMS, DO_SETTINGS, DO_POWER, DO_BACK, DO_PLAY, DO_DETAILS, DO_FAVORITE,
-	DO_EDIT, DO_HIDE, DO_MENU, DO_NAME, DO_COVER, DO_BACKGROUND, DO_KIND, DO_ORIGINAL, DO_ADD_FOLDER, DO_DROP_FOLDER, DO_COLOUR, DO_ERASE_PERSON, DO_NEW_PERSON,
+	DO_EDIT, DO_HIDE, DO_MENU, DO_NAME, DO_COVER, DO_READY, DO_WIFI, DO_BACKGROUND, DO_KIND, DO_ORIGINAL, DO_ADD_FOLDER, DO_DROP_FOLDER, DO_COLOUR, DO_ERASE_PERSON, DO_NEW_PERSON,
 	DO_RETURN_HELP, DO_BOOT_HELP };
 
 static bool have_loader; // o nds-bootstrap está no cartão
@@ -26,6 +26,7 @@ static void build_settings(int section)
 	case SEC_LIBRARY:
 		add(K_LINK, DO_ORDER, ICON_SORT, "Ordem dos jogos", reverse_order ? "Z a A" : "A a Z", "A ordem da biblioteca e da área Programas.");
 		add_switch(DO_COVERS, ICON_PHOTO, "Capas e prints", use_covers, "Desligado, a dash usa só o ícone que vem dentro de cada jogo e abre mais rápido.");
+		add(K_LINK, DO_WIFI, ICON_WIFI, "Capas por Wi-Fi", "", "Busca no Raspberry as imagens que faltam e as capas da pasta dele.");
 		add(K_LINK, DO_REDO_COVERS, ICON_REFRESH, "Ler as capas de novo", "", "Use depois de trocar imagens na pasta NossaDash/capas do cartão.");
 		snprintf(line, sizeof line, hidden_count ? "%d" : "Nenhum", hidden_count);
 		add(K_LINK, DO_HIDDEN, hidden_count ? ICON_EYE : ICON_HIDE, "Mostrar itens ocultos", line, "Traz de volta tudo o que você escondeu.");
@@ -98,6 +99,7 @@ static void build_rows(void)
 		add(K_LINK, DO_THEMES, ICON_PALETTE, "Temas", "", "Troque o estilo da dash inteira na hora.");
 		add(K_LINK, DO_CART, ICON_CARTRIDGE, "Copiar cartucho", "", "Copia o jogo de Game Boy Advance da entrada de baixo para o cartão SD.");
 		add(K_LINK, DO_FILES, ICON_FOLDER, "Arquivos", "", "Ver as pastas do cartão SD.");
+		add(K_LINK, DO_WIFI, ICON_WIFI, "Capas por Wi-Fi", "", "Busca no Raspberry as imagens que faltam e as capas da pasta dele.");
 		add(K_LINK, DO_PADS, ICON_PAD, "Testar botões", "", "Mostra cada botão apertado e o risco da caneta.");
 		add(K_LINK, DO_WHO, ICON_USER, "Trocar de perfil", profiles[profile_now].name, "Cada perfil tem o seu estilo, os seus favoritos e os seus recentes.");
 		add(K_LINK, DO_SETTINGS, ICON_GEAR, "Configurações", "", "Aparência, biblioteca, perfis, controles e armazenamento.");
@@ -117,7 +119,11 @@ static void build_rows(void)
 		if (!it)
 			break;
 		add(K_LINK, DO_NAME, ICON_PENCIL, "Nome", it->name, "Só muda aqui na dash. O arquivo continua com o nome dele.");
-		add(K_LINK, DO_COVER, ICON_PHOTO, "Capa", "", "Escolha uma imagem JPG ou PNG do cartão.");
+		if (ready_count()) {
+			snprintf(line, sizeof line, "%d", ready_count());
+			add(K_LINK, DO_READY, ICON_PHOTO, "Capas prontas", line, "Escolha entre todas as capas que já vêm com a dash. Dá para procurar pelo nome.");
+		}
+		add(K_LINK, DO_COVER, ICON_FOLDER, "Capa do cartão", "", "Escolha uma imagem JPG ou PNG da pasta Capas.");
 		add(K_LINK, DO_BACKGROUND, ICON_PHOTO, "Fundo", "", "A imagem deitada que aparece na tela de cima.");
 		add(K_LINK, DO_KIND, it->game ? ICON_PAD : ICON_APPS, "Categoria", it->game ? "Jogos" : "Programas", "Em qual área este item aparece.");
 		add(K_LINK, DO_ORIGINAL, ICON_REFRESH, "Voltar ao original", "", "Desfaz o nome, a capa, o fundo e a categoria que você trocou.");

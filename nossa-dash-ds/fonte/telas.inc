@@ -487,7 +487,9 @@ enum { MAX_ENTRIES = 400, TILES_ACROSS = 5 };
 static Entry *entries; // só existe com a página aberta
 static int entry_count;
 static char here[MAX_PATH]; // "" é a raiz
-enum { PICK_NOTHING, PICK_COVER, PICK_BACK, PICK_FOLDER };
+enum { PICK_NOTHING, PICK_COVER, PICK_BACK, PICK_FOLDER, PICK_READY }; // PICK_READY: entre as capas prontas
+static uint16_t *found; // as capas prontas que a busca achou, em vez de entries
+static char looking[64]; // o que foi procurado
 
 static int by_entry(const void *a, const void *b)
 {
@@ -523,7 +525,10 @@ static void read_folder(void)
 static const char *entry_path(int i)
 {
 	static char path[MAX_PATH + 100];
-	snprintf(path, sizeof path, "%s/%s", here, entries[i].name);
+	if (NOW.arg == PICK_READY)
+		snprintf(path, sizeof path, "@%d", found[i]);
+	else
+		snprintf(path, sizeof path, "%s/%s", here, entries[i].name);
 	return path;
 }
 
@@ -540,7 +545,13 @@ static void draw_tiles(void)
 {
 	enum { W = 44, H = 42, STEP_X = 48, STEP_Y = 47 };
 	char line[80];
-	snprintf(line, sizeof line, NOW.arg == PICK_COVER ? "Capa de %s" : "Fundo de %s", shown_count ? items[shown[selected]].name : "");
+	const bool ready = NOW.arg == PICK_READY;
+	if (ready && looking[0])
+		snprintf(line, sizeof line, entry_count == 1 ? "%d capa: %s" : "%d capas: %s", entry_count, looking);
+	else if (ready)
+		snprintf(line, sizeof line, "Todas as %d capas", entry_count);
+	else
+		snprintf(line, sizeof line, NOW.arg == PICK_COVER ? "Capa de %s" : "Fundo de %s", shown_count ? items[shown[selected]].name : "");
 	low_head(ICON_PHOTO, line);
 	const int lines = (entry_count + TILES_ACROSS - 1) / TILES_ACROSS, most = lines * STEP_Y - 144;
 	int want = NOW.sel / TILES_ACROSS * STEP_Y - 48;
@@ -551,13 +562,16 @@ static void draw_tiles(void)
 		const int x = 10 + i % TILES_ACROSS * STEP_X, y = 29 + i / TILES_ACROSS * STEP_Y - off;
 		if (y >= 172)
 			break;
-		const Picture *p = entries[i].folder ? NULL : art_get(ART_TILE, "", entry_path(i));
+		const bool folder = !ready && entries[i].folder;
+		char path[MAX_PATH + 100];
+		snprintf(path, sizeof path, ready ? "%sp" : "%s", entry_path(i));
+		const Picture *p = folder ? NULL : art_get(ART_TILE, "", path);
 		if (p) {
 			g_image(&p->image, x, y, W, H, 4, false, 256);
 		} else {
 			g_round(x, y, W, H, 4, dark_ink() ? 0x20000000 : 0x24FFFFFF, dark_ink() ? 0x20000000 : 0x24FFFFFF);
-			g_icon(entries[i].folder ? ICON_FOLDER : ICON_PHOTO, x + 12, y + (entries[i].folder ? 5 : 11), 20, entries[i].folder ? ACCENT : DIM);
-			if (entries[i].folder)
+			g_icon(folder ? ICON_FOLDER : ICON_PHOTO, x + 12, y + (folder ? 5 : 11), 20, folder ? ACCENT : DIM);
+			if (folder)
 				g_center(x + W / 2, y + 28, F_TINY, TEXT, W - 4, entries[i].name);
 		}
 		if (i == NOW.sel)
@@ -566,20 +580,19 @@ static void draw_tiles(void)
 	}
 	g_noclip();
 	if (!entry_count) {
-		g_center(128, 76, F_BOLD, TEXT, 0, "Nenhuma imagem aqui");
-		g_center(128, 93, F_SMALL, DIM, 230, "Copie capas em JPG ou PNG para a pasta Capas do cartão.");
+		g_center(128, 76, F_BOLD, TEXT, 0, ready ? "Nenhuma capa com esse nome" : "Nenhuma imagem aqui");
+		g_center(128, 93, F_SMALL, DIM, 230, ready ? "Aperte X e procure com menos palavras." : "Copie capas em JPG ou PNG para a pasta Capas do cartão.");
 	}
-	hints((const Hint[]){ { "L R", "Página" }, { "B", "Voltar" }, { "A", entry_count && entries[NOW.sel].folder ? "Entrar" : "Usar" } }, 3, false);
+	if (ready)
+		hints((const Hint[]){ { "X", "Procurar" }, { "Y", "Todas" }, { "B", "Voltar" }, { "A", "Usar" } }, 4, false);
+	else
+		hints((const Hint[]){ { "L R", "Página" }, { "B", "Voltar" }, { "A", entry_count && entries[NOW.sel].folder ? "Entrar" : "Usar" } }, 3, false);
 }
 
-static void draw_files(void)
+static void top_picture(const Picture *p, const char *name)
 {
-	const Entry *e = NOW.sel < entry_count ? &entries[NOW.sel] : NULL;
-	const char *const path = e ? entry_path(NOW.sel) : "";
-	const Picture *p = e && !e->folder && is_image(e->name) ? art_get(ART_FILE, "", path) : NULL;
-	char line[MAX_PATH + 60];
+	top_info(ICONS, "", "");
 	if (p) {
-		top_info(ICONS, "", "");
 		int w = p->image.w, h = p->image.h;
 		if (h > 130) {
 			w = w * 130 / h;
@@ -587,7 +600,24 @@ static void draw_files(void)
 		}
 		g_shadow(128 - w / 2, 92 - h / 2, w, h, 3, 8, 0x90000000);
 		g_stretch(&p->image, 128 - w / 2, 92 - h / 2, w, h, 3, 256);
-		g_center(128, 166, F_BOLD, TEXT, 230, e->name);
+	}
+	g_center(128, 166, F_BOLD, TEXT, 230, name);
+}
+
+static void draw_files(void)
+{
+	if (NOW.arg == PICK_READY) {
+		const Picture *big = NOW.sel < entry_count ? art_get(ART_FILE, "", entry_path(NOW.sel)) : NULL;
+		top_picture(big, NOW.sel < entry_count ? ready_name(found[NOW.sel]) : "Capas prontas");
+		draw_tiles();
+		return;
+	}
+	const Entry *e = NOW.sel < entry_count ? &entries[NOW.sel] : NULL;
+	const char *const path = e ? entry_path(NOW.sel) : "";
+	const Picture *p = e && !e->folder && is_image(e->name) ? art_get(ART_FILE, "", path) : NULL;
+	char line[MAX_PATH + 60];
+	if (p) {
+		top_picture(p, e->name);
 	} else if (!e) {
 		top_info(ICON_FOLDER, "Pasta vazia", here[0] ? here : "Cartão SD");
 	} else {
@@ -635,6 +665,7 @@ static void draw_files(void)
 // ---- teclado ----
 
 static char typing[64];
+enum { T_ITEM, T_PERSON, T_NEW, T_FIND };
 static int typing_max, typing_for; // o que fazer com o texto no fim
 static int letters_page;          // minúsculas, maiúsculas, acentos
 enum { KEY_COLS = 10, KEY_ROWS = 4 };
@@ -659,7 +690,10 @@ static const char *key_text(int k)
 
 static void draw_keyboard(void)
 {
-	top_info(ICON_PENCIL, typing_for ? "Nome do perfil" : "Nome", typing_for ? "Até 20 letras." : "Só muda aqui na dash. O arquivo continua com o nome dele.");
+	if (typing_for == T_FIND)
+		top_info(ICON_PHOTO, "Procurar capa", "Escreva uma parte do nome do jogo, em inglês. Vazio mostra todas.");
+	else
+		top_info(ICON_PENCIL, typing_for ? "Nome do perfil" : "Nome", typing_for ? "Até 20 letras." : "Só muda aqui na dash. O arquivo continua com o nome dele.");
 	low_back();
 	if (STYLE == STYLE_TAHOE)
 		glass(3, 34, 250, 138, 10);
@@ -791,7 +825,7 @@ static void draw_setup(void)
 	static const char *const titles[STEPS] = { "Bem-vindo à Nossa Dash", "Escolha o seu estilo", "Usar capas e prints?", "Ajuste o brilho", "Tudo pronto" };
 	static const char *const texts[STEPS] = { "Todos os seus jogos de DS num lugar só, do seu jeito. São poucos passos.",
 		"Para os lados você vê cada um. Dá para trocar quando quiser, em Temas.",
-		"O programa Baixar capas, que vem junto, põe as capas no cartão pelo computador. Você também pode copiar imagens para a pasta Capas e escolher em Editar.",
+		"As capas já vêm prontas no cartão e aparecem sozinhas. Para trocar uma, escolha o jogo, aperte START e entre em Editar.",
 		"O mais fraco economiza bateria.", "Os jogos ficam na pasta Jogos e os programas na pasta Programas do cartão." };
 	const int step = NOW.arg;
 	if (step == S_STYLE) {

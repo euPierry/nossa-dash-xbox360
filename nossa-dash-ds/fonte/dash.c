@@ -50,7 +50,9 @@ static void pop(void)
 {
 	if (NOW.page == P_FILES) {
 		free(entries);
+		free(found);
 		entries = NULL;
+		found = NULL;
 	}
 	if (depth)
 		depth--;
@@ -248,6 +250,25 @@ static void launch_path(const char *path, bool card_game, const char *name)
 	notice("Não deu para abrir", why);
 }
 
+// Conta ao programa do Wi-Fi quais são os jogos e abre ele. No fim, ele volta para a dash.
+static void open_wifi(void)
+{
+	FILE *f = fopen(full_path("/NossaDash/wifi.txt"), "w");
+	for (int i = 0; f && i < count; i++) {
+		if (!items[i].card)
+			continue;
+		const char *file = strrchr(items[i].path, '/');
+		file = file ? file + 1 : items[i].path;
+		const char *dot = strrchr(file, '.');
+		fprintf(f, "%s\t%.*s\t%s\n", items[i].key, dot ? (int)(dot - file) : (int)strlen(file), file, items[i].name);
+	}
+	if (!f || fclose(f)) {
+		notice("Não deu para abrir", "O cartão SD não aceitou gravar. Veja se ele tem espaço livre e se a trava do adaptador está solta.");
+		return;
+	}
+	launch_path("/NossaDash/sistema/wifi.nds", false, "");
+}
+
 static void launch(int n)
 {
 	const Item it = items[n];
@@ -292,6 +313,33 @@ static void open_files(int why)
 	read_folder();
 }
 
+static void find_ready(const char *words)
+{
+	snprintf(looking, sizeof looking, "%s", words);
+	entry_count = found ? ready_find(looking, found, ready_count()) : 0;
+	NOW.sel = NOW.scroll = 0;
+	dirty = true;
+}
+
+// começa pelas capas com o nome do jogo; se não houver nenhuma, tira a última palavra até achar
+static void open_ready(void)
+{
+	char words[64];
+	snprintf(words, sizeof words, "%.*s", (int)strcspn(items[shown[selected]].name, "(["), items[shown[selected]].name);
+	push(P_FILES, PICK_READY);
+	found = malloc(sizeof *found * (size_t)ready_count());
+	for (;;) {
+		size_t n = strlen(words);
+		while (n && words[n - 1] == ' ')
+			words[--n] = 0;
+		find_ready(words);
+		if (entry_count || !n)
+			return;
+		char *space = strrchr(words, ' ');
+		*(space ? space : words) = 0;
+	}
+}
+
 static void open_cart(void)
 {
 	push(P_CART, 0);
@@ -329,8 +377,6 @@ static void open_keyboard(int what, const char *text, int max)
 	push(P_KEYS, 0);
 	NOW.sel = 20;
 }
-
-enum { T_ITEM, T_PERSON, T_NEW };
 
 static void enter_profile(int p)
 {
@@ -456,6 +502,8 @@ static void do_row(int id, int arg, int turn) // turn: -1 e 1 para os lados, 0 c
 			open_keyboard(T_ITEM, items[n].name, 60);
 		break;
 	case DO_COVER: open_files(PICK_COVER); break;
+	case DO_READY: open_ready(); break;
+	case DO_WIFI: open_wifi(); break;
 	case DO_BACKGROUND: open_files(PICK_BACK); break;
 	case DO_KIND: {
 		// o item muda de área: quem ficar escolhido aqui já é outro
@@ -514,6 +562,10 @@ static void typed(void)
 		typing[--n] = 0;
 	const int item = shown_count ? shown[selected] : -1;
 	pop();
+	if (typing_for == T_FIND) {
+		find_ready(typing);
+		return;
+	}
 	if (!n && typing_for != T_ITEM)
 		return;
 	if (typing_for == T_ITEM && item >= 0) {
@@ -910,12 +962,26 @@ static void files_input(uint32_t p)
 {
 	const int why = NOW.arg;
 	if (p & B_B) {
-		folder_up();
+		if (why == PICK_READY)
+			pop();
+		else
+			folder_up();
+		return;
+	}
+	if (p & B_X && why == PICK_READY) {
+		open_keyboard(T_FIND, looking, 40);
+		return;
+	}
+	if (p & B_Y && why == PICK_READY && looking[0]) {
+		// a escolhida continua escolhida no meio de todas
+		const int n = entry_count ? found[NOW.sel] : 0;
+		find_ready("");
+		NOW.sel = n < entry_count ? n : 0;
 		return;
 	}
 	if (!entry_count)
 		return;
-	if (why == PICK_COVER || why == PICK_BACK) {
+	if (why == PICK_COVER || why == PICK_BACK || why == PICK_READY) {
 		const int by = p & B_RIGHT ? 1 : p & B_LEFT ? -1 : p & B_DOWN ? TILES_ACROSS : p & B_UP ? -TILES_ACROSS : p & B_R ? 3 * TILES_ACROSS : p & B_L ? -3 * TILES_ACROSS : 0;
 		const int to = NOW.sel + by;
 		NOW.sel = to < 0 ? (by == -1 ? entry_count - 1 : by < -TILES_ACROSS ? 0 : NOW.sel) : to < entry_count ? to : by == 1 ? 0 : entry_count - 1;
@@ -923,7 +989,7 @@ static void files_input(uint32_t p)
 	}
 	NOW.sel = p & B_DOWN ? (NOW.sel + 1) % entry_count : p & B_UP ? (NOW.sel + entry_count - 1) % entry_count : NOW.sel;
 	NOW.sel = p & B_RIGHT ? (NOW.sel + 8 < entry_count ? NOW.sel + 8 : entry_count - 1) : p & B_LEFT ? (NOW.sel > 8 ? NOW.sel - 8 : 0) : NOW.sel;
-	const Entry e = entries[NOW.sel];
+	const Entry e = why == PICK_READY ? (Entry){ 0 } : entries[NOW.sel];
 	char path[MAX_PATH + 100];
 	snprintf(path, sizeof path, "%s", entry_path(NOW.sel));
 	if (p & B_X && e.folder && (why == PICK_NOTHING || why == PICK_FOLDER)) {
@@ -938,11 +1004,11 @@ static void files_input(uint32_t p)
 			NOW.sel = NOW.scroll = 0;
 			read_folder();
 		}
-	} else if (p & B_A && (why == PICK_COVER || why == PICK_BACK)) {
-		const bool ok = shown_count && art_set(why == PICK_COVER ? ART_COVER : ART_BACK, items[shown[selected]].key, path);
+	} else if (p & B_A && (why == PICK_COVER || why == PICK_BACK || why == PICK_READY)) {
+		const bool ok = shown_count && art_set(why == PICK_BACK ? ART_BACK : ART_COVER, items[shown[selected]].key, path);
 		scene_reset();
 		pop();
-		toast(ok ? (why == PICK_COVER ? "Capa trocada" : "Fundo trocado") : "Não deu para usar essa imagem");
+		toast(ok ? (why == PICK_BACK ? "Fundo trocado" : "Capa trocada") : "Não deu para usar essa imagem");
 	} else if (p & B_A && is_rom(e.name)) {
 		Item *it = malloc(sizeof *it);
 		if (it && strlen(path) < MAX_PATH && read_rom(it, path, false)) {

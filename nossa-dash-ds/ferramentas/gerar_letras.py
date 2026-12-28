@@ -68,9 +68,9 @@ out.append('};')
 
 icons = '''home layout-grid device-sd-card folder device-gamepad-2 settings power info-circle palette database clock user chevron-right dots star
 star-filled player-play-filled circle-check-filled refresh apps activity sun shield-check eye-off photo sort-ascending-letters file
-check eye cpu x arrow-left users pencil shopping-bag battery-3 battery-1 device-nintendo volume plus trash bolt'''.split()
+check eye cpu x arrow-left users pencil shopping-bag battery-3 battery-1 device-nintendo volume plus trash bolt wifi'''.split()
 names = '''HOME GRID CARTRIDGE FOLDER PAD GEAR POWER INFO PALETTE DATABASE CLOCK USER CHEVRON DOTS STAR STAR_FULL PLAY CHECK_FULL REFRESH APPS
-ACTIVITY SUN SHIELD HIDE PHOTO SORT FILE CHECK EYE CPU CLOSE BACK USERS PENCIL BAG BATTERY BATTERY_LOW DS SOUND PLUS TRASH BOLT'''.split()
+ACTIVITY SUN SHIELD HIDE PHOTO SORT FILE CHECK EYE CPU CLOSE BACK USERS PENCIL BAG BATTERY BATTERY_LOW DS SOUND PLUS TRASH BOLT WIFI'''.split()
 assert len(icons) == len(names)
 sizes = (10, 14, 20, 32)
 style = open(css).read()

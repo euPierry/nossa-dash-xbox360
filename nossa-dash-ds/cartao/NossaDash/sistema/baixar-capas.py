@@ -57,6 +57,20 @@ def codigo(arquivo):
     return b[12:16].decode() if len(b) == 18 and re.fullmatch(rb"[A-Z0-9]{4}", b[12:16]) and any(b[16:18]) else ""
 
 
+def ler_nomes():
+    return {p[0]: p for p in (l.split("\t") for l in (AQUI / "nomes.txt").read_text(encoding="utf-8").splitlines()) if len(p) == 3}
+
+
+def recortar(caixa):
+    """A capa inteira, e o fundo: a caixa sem a faixa da esquerda, no formato da tela."""
+    i = caixa.convert("RGB")
+    x = round(i.width * .15)
+    w = min(i.width - x, i.height * 4 // 3)
+    h = w * 3 // 4
+    y = (i.height - h) // 2
+    return i.resize((160, round(160 * i.height / i.width)), Image.LANCZOS), i.crop((x, y, x + w, y + h)).resize((256, 192), Image.LANCZOS)
+
+
 def main():
     cartao = Path(sys.argv[1]) if len(sys.argv) > 1 else AQUI.parent.parent
     dash = cartao / "NossaDash"
@@ -66,7 +80,7 @@ def main():
     def tem(pasta, c):
         return any((dash / pasta / f"{c}.{e}").exists() for e in ("jpg", "png"))
 
-    nomes = {p[0]: p for p in (l.split("\t") for l in (AQUI / "nomes.txt").read_text(encoding="utf-8").splitlines()) if len(p) == 3}
+    nomes = ler_nomes()
     jogos = [f for d in sorted(cartao.iterdir()) if d.name.lower() not in FORA
              for f in (sorted(d.rglob("*")) if d.is_dir() else [d]) if f.suffix.lower() == ".nds" and f.is_file() and not f.name.startswith("._")]
     novas, faltou = 0, []
@@ -82,16 +96,9 @@ def main():
         if not tem("capas", c) or not tem("fundos", c):
             b = imagem("Named_Boxarts", capa)
             if b:
-                i = Image.open(io.BytesIO(b)).convert("RGB")
-                if not tem("capas", c):
-                    i.resize((160, round(160 * i.height / i.width)), Image.LANCZOS).save(dash / "capas" / f"{c}.jpg", quality=90)
-                if not tem("fundos", c):
-                    # sem a faixa da esquerda, no formato da tela
-                    x = round(i.width * .15)
-                    w = min(i.width - x, i.height * 4 // 3)
-                    h = w * 3 // 4
-                    y = (i.height - h) // 2
-                    i.crop((x, y, x + w, y + h)).resize((256, 192), Image.LANCZOS).save(dash / "fundos" / f"{c}.jpg", quality=90)
+                for pasta, i in zip(("capas", "fundos"), recortar(Image.open(io.BytesIO(b)))):
+                    if not tem(pasta, c):
+                        i.save(dash / pasta / f"{c}.jpg", quality=90)
                 novas += 1
             else:
                 faltou.append(j.stem)
@@ -99,6 +106,9 @@ def main():
             b = imagem("Named_Snaps", capa if foto == "=" else foto)
             if b:
                 (dash / "prints" / f"{c}.png").write_bytes(b)
+        # a dash reduz de novo o que mudou
+        for f in (dash / "cache").glob(f"{c}-*.img"):
+            f.unlink()
 
     nds = cartao / "_nds"
     if not (nds / "nds-bootstrap-release.nds").exists():
@@ -122,4 +132,5 @@ def main():
         print("Sem capa na internet:", *faltou, sep="\n  ")
 
 
-main()
+if __name__ == "__main__":
+    main()

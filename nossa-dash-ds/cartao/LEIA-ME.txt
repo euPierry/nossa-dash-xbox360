@@ -1,4 +1,4 @@
-NOSSA DASH 0.1 PARA NINTENDO DS
+NOSSA DASH 0.2 PARA NINTENDO DS
 ===============================
 
 O QUE PRECISA
@@ -8,22 +8,32 @@ O QUE PRECISA
 INSTALAR
 1. Copie tudo o que está nesta pasta para a raiz do cartão SD. Não apague os arquivos do sistema do flashcard.
 2. Seus jogos podem ficar em qualquer pasta de fora, como Jogos. A dash procura sozinha.
-3. No Windows, com o cartão no computador, abra o "Baixar capas.bat". Ele baixa a capa, o fundo e os prints
-   de cada jogo, e também o nds-bootstrap, o programa gratuito que abre os jogos.
+3. No Windows, com o cartão no computador, abra o "Baixar capas.bat". Ele baixa o nds-bootstrap, o programa
+   gratuito que abre os jogos, e também os fundos e as capturas de tela de cada jogo.
    No Mac e no Linux: pip install pillow   e depois   python3 NossaDash/sistema/baixar-capas.py
 4. Ponha o cartão no flashcard, ligue o DS e abra o nossa-dash.nds no menu do flashcard.
 
 SEM O "BAIXAR CAPAS"
 - nds-bootstrap: baixe o .zip em https://github.com/DS-Homebrew/nds-bootstrap/releases e copie o arquivo
   nds-bootstrap-release.nds para a pasta _nds do cartão.
-- Capas: veja abaixo.
+- As capas já vêm prontas. Só os fundos e as capturas de tela ficam de fora.
 
 ESCOLHER AS CAPAS
-- A pasta Capas é sua: copie para ela qualquer imagem JPG ou PNG de até 640 x 512.
-- Na dash, escolha o jogo, aperte START, entre em Editar e depois em Capa. As imagens da pasta aparecem
-  lado a lado: escolha uma e aperte A.
+- As capas de DS já vêm no cartão, e a de cada jogo aparece sozinha.
+- Para trocar, escolha o jogo, aperte START, entre em Editar e depois em Capas prontas. X procura pelo nome, Y mostra
+  todas e A usa a escolhida.
+- A pasta Capas é sua: copie para ela qualquer imagem JPG ou PNG de até 640 x 512 e escolha em Editar, Capa do cartão.
 - "Voltar ao original", no mesmo lugar, desfaz.
 - Se a imagem tiver o mesmo nome do arquivo do jogo, a dash usa ela sozinha.
+
+CAPAS POR WI-FI, COM UM RASPBERRY PI (EM TESTES)
+- O DS só entra em redes antigas, sem senha. O Raspberry cria uma rede assim, chamada NossaDash, que só serve para as
+  capas: por ela ninguém chega na internet nem na sua rede de casa.
+- O Raspberry precisa estar ligado no roteador com cabo de rede, ou ter um segundo adaptador Wi-Fi.
+- Copie a pasta NossaDash do cartão para o Raspberry e rode nela:   sudo sh raspberry/instalar.sh
+  Para desfazer:   sudo sh raspberry/instalar.sh remover
+- No DS: START na tela de início, Capas por Wi-Fi. Ele busca o que falta de cada jogo e volta para a dash.
+- As imagens que você puser na pasta "capas" do Raspberry vão para a pasta Capas do cartão.
 
 BOTÕES
 - Direcional e A: escolher e abrir          - B: voltar

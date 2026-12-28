@@ -7,14 +7,15 @@ A 0.3 traz uma Loja dentro da dash, quatro estilos novos, a Comunidade e o aviso
 - **Quatro estilos novos:** Catálogo, com a arte do jogo no topo e os seus 10 mais abertos; Xbox 360, com as abas e os blocos da última dash oficial; Painéis, em que cada jogo é uma faixa com a arte dele; e Estante, com os jogos em pé numa prateleira.
 - **Temas da comunidade:** na aba Temas da Loja, com a opção de experimentar antes. Qualquer pessoa pode enviar o seu pelo GitHub.
 - **Tudo em todos os estilos:** Loja, Comunidade, categorias e uma página de detalhes para cada jogo (Y). Os programas ficam numa área só deles.
-- **Comunidade:** uma lista de servidores para jogar online, salas, chat, party com senha, mensagem privada e amigos. O chat vem desligado e só conecta quando você aperta A.
+- **Comunidade:** uma lista de servidores e grupos, salas, chat, party com senha, mensagem privada e amigos. O chat vem desligado e só conecta quando você aperta A.
 - **Aviso de atualização:** quando sair uma versão nova, a dash mostra um aviso na tela. Aperte Atualizar e ela baixa, instala e abre de novo.
 - **Controles Bluetooth:** a dash agora também conversa com o AnyLink 360 5.x.
 
 **Bom saber:**
 
 - O chat é público e usa a rede Libera.Chat. Qualquer pessoa pode ler o que se escreve nas salas: não diga sua senha nem seu endereço.
-- O chat serve para combinar a partida. A dash ainda não liga um console ao outro para jogar. Ao abrir um jogo, você sai do chat.
+- **Jogar online pela dash ainda não está pronto.** A função já está em testes, para ser viabilizada numa versão futura. Por enquanto, o chat serve para combinar a partida.
+- Ao abrir um jogo, você sai do chat.
 - Os programas da Loja são de outros autores.
 
 **Instalar:** baixe o NossaDash.zip, copie a pasta NossaDash para a raiz do HD do Xbox 360 desbloqueado e abra dash.xex pelo seu gerenciador. Funciona com desbloqueio por exploit (Bad Update, ABadAvatar), RGH ou JTAG. Nunca instalou? Siga o [tutorial passo a passo](https://github.com/euPierry/nossa-dash-xbox360/blob/main/docs/TUTORIAL.md).

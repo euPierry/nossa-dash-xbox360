@@ -45,7 +45,7 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
 1. Aba Comunidade: **feito** (`community.c`, `comunidade.txt`).
 2. Chat, salas, party, amigos e bloqueio no IRC: **feito** (`chat.c`, `community.inc`). O processamento das mensagens
    foi testado no PC com mensagens de exemplo; a conexão de verdade só no console.
-3. Jogar online: **ainda não**. O que se sabe do LiNK (dez/2026):
+3. Jogar online: **ainda não está pronto**. Já está em testes, para ser viabilizado numa versão futura. O que se sabe do LiNK (dez/2026):
    - É do Team Phoenix (o mesmo do Aurora), fechado; o protocolo e a API do XboxUnity não são documentados em lugar
      nenhum. Usar seria estudar o binário do Aurora e falar com os servidores do XboxUnity sem permissão deles.
    - Ele funciona com um plugin que intercepta o System Link do jogo enquanto o jogo roda (portas 3071 e 3072). A

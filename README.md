@@ -29,6 +29,9 @@ Funciona com desbloqueio por **exploit** (Bad Update, ABadAvatar), **RGH** ou **
 
 ## Novidades da 0.3
 
+> 🚧 **Jogar online pela dash ainda não está pronto.** A função já está em testes, para ser viabilizada numa versão futura.
+> Por enquanto, a Comunidade serve para conversar e combinar a partida.
+
 | Loja | Fila de downloads |
 |---|---|
 | ![Loja](docs/telas/loja.jpg) | ![Fila de downloads](docs/telas/loja-fila.jpg) |
@@ -36,7 +39,7 @@ Funciona com desbloqueio por **exploit** (Bad Update, ABadAvatar), **RGH** ou **
 - **Quatro estilos novos:** Catálogo, Xbox 360, Painéis e Estante. Agora são nove.
 - **Loja:** 95 ports, emuladores e programas, mais os temas, com busca e categorias.
 - **Fila de downloads:** escolha vários itens e eles baixam um atrás do outro, mesmo se você sair da Loja.
-- **Comunidade:** no menu, com servidores para jogar online, salas, chat, party com senha e amigos. O chat é público e vem
+- **Comunidade:** no menu, com uma lista de servidores e grupos, salas, chat, party com senha e amigos. O chat é público e vem
   desligado.
 - **Aviso de versão nova:** a dash avisa na tela quando sai uma atualização. Um botão baixa, instala e abre de novo.
 

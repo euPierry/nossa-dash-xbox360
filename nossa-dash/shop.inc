@@ -54,13 +54,14 @@ static const ShopLook *shop_look(void)
 
 static const ThemeItem *theme_of(int i) { return i >= THEME_AT && i - THEME_AT < theme_count ? &theme_items[i - THEME_AT] : NULL; }
 static bool port_busy(int i) { return package_state() != PACKAGE_IDLE && port_working() == i; }
+static bool port_queued(int i) { return port_place(i) > 0; }
 static bool shop_empty(void) { return !ports_count() && !theme_count; }
 static const char *shop_name(int i) { return theme_of(i) ? theme_name(theme_of(i)) : port_at(i)->name; }
 
 static bool shop_have(int i)
 {
 	const ThemeItem *t = theme_of(i);
-	return t ? t->have || theme_loading(t) : port_state(i) != PORT_NEW || port_busy(i);
+	return t ? t->have || theme_loading(t) : port_state(i) != PORT_NEW || port_busy(i) || port_queued(i);
 }
 
 static bool shop_in_tab(int i)
@@ -81,15 +82,19 @@ static bool shop_in_tab(int i)
 	}
 }
 
-// O que está no console ou a caminho; o que está baixando vem na frente e o tema em uso antes dos outros.
+// O que está no console ou a caminho; o que está baixando vem na frente, depois a fila, e o tema em uso antes dos outros.
 static int shop_mine(int out[SHOP_MAX])
 {
-	const int busy = package_busy() ? port_working() : -1;
+	const int busy = port_working();
 	int n = 0;
 	if (busy >= 0)
 		out[n++] = busy;
+	for (int place = 1; place <= ports_waiting(); place++)
+		for (int i = 0; i < ports_count(); i++)
+			if (i != busy && port_place(i) == place)
+				out[n++] = i;
 	for (int i = 0; i < ports_count(); i++)
-		if (i != busy && port_state(i) != PORT_NEW)
+		if (i != busy && !port_queued(i) && port_state(i) != PORT_NEW)
 			out[n++] = i;
 	for (int used = 1; used >= 0; used--)
 		for (int i = 0; i < theme_count; i++)
@@ -271,10 +276,22 @@ static const char *port_doing(void)
 	return s;
 }
 
+// "Na fila, 2º"
+static const char *port_queue_text(int i)
+{
+	static char s[32];
+	if (port_leaving(i))
+		return "Vai ser removido";
+	snprintf(s, sizeof s, "Na fila, %dº", port_place(i));
+	return s;
+}
+
 static const char *shop_action(int i)
 {
 	if (theme_of(i))
 		return theme_verb(theme_of(i));
+	if (port_queued(i))
+		return port_queue_text(i);
 	switch (port_busy(i) ? -1 : port_state(i)) {
 	case -1:
 		return port_doing();
@@ -297,6 +314,8 @@ static const char *shop_label(int i)
 	const Port *p = port_at(i);
 	if (port_busy(i))
 		return package_state() == PACKAGE_LOADING ? "Baixando" : package_state() == PACKAGE_REMOVING ? "Removendo" : "Instalando";
+	if (port_queued(i))
+		return "Na fila";
 	switch (port_state(i)) {
 	case PORT_BROKEN:
 		return "Parou no meio";
@@ -319,6 +338,10 @@ static bool shop_status(int i, char *out, size_t size)
 	}
 	const Port *p = port_at(i);
 	const int state = port_state(i);
+	if (port_queued(i)) {
+		snprintf(out, size, port_leaving(i) ? "Sai quando o de agora terminar" : port_place(i) == 1 ? "É o próximo a baixar" : "Baixa sozinho quando chegar a vez");
+		return true;
+	}
 	if (state == PORT_BROKEN)
 		snprintf(out, size, "A instalação não terminou");
 	else if (state == PORT_LACKS)
@@ -501,7 +524,7 @@ static float shop_main_button(int i, float x, float y, bool lit)
 	}
 	const bool busy = port_busy(i);
 	const int state = port_state(i);
-	const UiIcon icon = busy || state == PORT_NEW || state == PORT_BROKEN ? ICON_DOWNLOAD : state == PORT_LACKS ? ICON_FILE : ICON_PLAY;
+	const UiIcon icon = port_queued(i) ? ICON_CLOCK : busy || state == PORT_NEW || state == PORT_BROKEN ? ICON_DOWNLOAD : state == PORT_LACKS ? ICON_FILE : ICON_PLAY;
 	return shop_button(x, y, icon, shop_action(i), true, lit, busy ? package_progress() : 0);
 }
 
@@ -683,7 +706,7 @@ static void shop_side(float bottom)
 		shop_tile(i, x + 8, y + 8, 48, 58, l->r_small);
 		ui_text(x + 68, y + (busy ? 10 : 16), UI_BOLD, ink, w - 74, shop_name(i));
 		ui_text(x + 68, y + (busy ? 33 : 39), UI_SMALL, soft, w - 74,
-			t ? theme_loading(t) ? "Baixando" : theme_in_use(t) ? "Em uso" : t->newer ? "Tem versão nova" : "Tema" : busy ? port_doing() : port_state(i) == PORT_DONE ? port_old(i) ? "Tem versão nova" : "Pronto" : port_state(i) == PORT_LACKS ? "Falta arquivo" : "Parou no meio");
+			t ? theme_loading(t) ? "Baixando" : theme_in_use(t) ? "Em uso" : t->newer ? "Tem versão nova" : "Tema" : busy ? port_doing() : port_queued(i) ? port_queue_text(i) : port_state(i) == PORT_DONE ? port_old(i) ? "Tem versão nova" : "Pronto" : port_state(i) == PORT_LACKS ? "Falta arquivo" : "Parou no meio");
 		if (busy) {
 			ui_round(x + 68, y + 57, w - 80, 5, 2.5f, fade(ink, 0.25f), fade(ink, 0.25f));
 			ui_round(x + 68, y + 57, (w - 80) * package_progress(), 5, 2.5f, ink, ink);
@@ -754,6 +777,11 @@ static void shop_card(int i, float x, float y, float w, float h, float ring)
 	if (port_busy(i)) {
 		ui_round(x + 12, top - 12, w - 24, 5, 2.5f, 0x60FFFFFF, 0x60FFFFFF);
 		ui_round(x + 12, top - 12, (w - 24) * package_progress(), 5, 2.5f, WHITE, WHITE);
+	} else if (!theme_of(i) && port_queued(i)) {
+		char place[8];
+		snprintf(place, sizeof place, "%dº", port_place(i));
+		ui_round(x + w - 46, y + 8, 38, 26, 13, 0xD0000000, 0xD0000000);
+		centered(x + w - 27, y + 12, UI_SMALLB, WHITE, 0, port_leaving(i) ? "X" : place);
 	} else if (theme_of(i) ? theme_of(i)->have : port_state(i) == PORT_DONE) {
 		ui_circle(x + w - 20, y + 20, 26, 0xB0000000);
 		ui_icon(ICON_CHECK, x + w - 28, y + 12, 16, 0xFF7FE063);
@@ -828,11 +856,12 @@ static void draw_shop_list(int i, uint32_t mood)
 	const bool busy = port_busy(i);
 	Hint list[5];
 	int k = 0;
-	if (!busy)
+	const bool queued = port_queued(i);
+	if (!busy && !queued)
 		list[k++] = (Hint){ "A", shop_action(i) };
 	list[k++] = (Hint){ "Y", "Detalhes" };
-	if (busy ? package_state() != PACKAGE_REMOVING : port_state(i) != PORT_NEW && !port_by_hand(i))
-		list[k++] = (Hint){ "X", busy ? "Cancelar" : "Remover" };
+	if (queued || (busy ? package_state() != PACKAGE_REMOVING : port_state(i) != PORT_NEW && !port_by_hand(i)))
+		list[k++] = (Hint){ "X", queued ? "Tirar da fila" : busy ? "Cancelar" : "Remover" };
 	list[k++] = (Hint){ "BAIXO", "Ver todos" };
 	list[k++] = (Hint){ "START", "Buscar" };
 	shop_hints(list, k, where, false);
@@ -950,9 +979,11 @@ static void draw_shop_grid(int i, uint32_t mood)
 	} else {
 		list[k++] = (Hint){ "A", "Abrir" };
 		const ThemeItem *t = theme_of(i);
-		if (t ? t->have && !theme_loading(t) && !theme_fixed(t) : port_busy(i) ? package_state() != PACKAGE_REMOVING : port_state(i) != PORT_NEW && !port_by_hand(i))
-			list[k++] = (Hint){ "X", !t && port_busy(i) ? "Cancelar" : "Remover" };
+		if (t ? t->have && !theme_loading(t) && !theme_fixed(t) : port_queued(i) || (port_busy(i) ? package_state() != PACKAGE_REMOVING : port_state(i) != PORT_NEW && !port_by_hand(i)))
+			list[k++] = (Hint){ "X", !t && port_queued(i) ? "Tirar da fila" : !t && port_busy(i) ? "Cancelar" : "Remover" };
 	}
+	if (!on_groups && i < THEME_AT && port_state(i) == PORT_NEW && !port_busy(i) && !port_queued(i))
+		list[k++] = (Hint){ "X", "Baixar" };
 	list[k++] = (Hint){ "START", "Buscar" };
 	list[k++] = (Hint){ "B", shop_query[0] ? "Limpar a busca" : "Voltar" };
 	shop_hints(list, k, where, false);
@@ -973,7 +1004,7 @@ static void shop_page(int i, uint32_t mood, float part)
 		ui_text(x + 32, 35, UI_BOLD, WHITE, 0, "Loja");
 }
 
-enum { PB_MAIN, PB_UPDATE, PB_REMOVE, PB_TRY };
+enum { PB_MAIN, PB_UPDATE, PB_REMOVE, PB_TRY, PB_LEAVE };
 
 static int shop_buttons(int i, int out[3])
 {
@@ -985,7 +1016,9 @@ static int shop_buttons(int i, int out[3])
 			out[n++] = t->have ? PB_REMOVE : PB_TRY;
 		return n;
 	}
-	if (port_state(i) != PORT_NEW && !port_busy(i)) {
+	if (port_queued(i)) {
+		out[n++] = PB_LEAVE;
+	} else if (port_state(i) != PORT_NEW && !port_busy(i)) {
 		if (port_old(i))
 			out[n++] = PB_UPDATE;
 		if (!port_by_hand(i))
@@ -994,7 +1027,7 @@ static int shop_buttons(int i, int out[3])
 	return n;
 }
 
-static const char *const pressed_names[] = { "", "Atualizar", "Remover", "Experimentar" };
+static const char *const pressed_names[] = { "", "Atualizar", "Remover", "Experimentar", "Tirar da fila" };
 
 static void theme_facts(const ThemeItem *t)
 {
@@ -1090,7 +1123,7 @@ static void draw_shop_details(int i, uint32_t mood)
 	const bool cancel = port_busy(i) && package_state() != PACKAGE_REMOVING;
 	const char *act = port_busy(i) ? "Cancelar" : buttons[shop_pressed] == PB_MAIN ? shop_action(i) : pressed_names[buttons[shop_pressed]];
 	const Hint list[] = { { port_busy(i) ? "X" : "A", act }, { "B", "Voltar" } };
-	const bool none = port_busy(i) && !cancel;
+	const bool none = port_busy(i) ? !cancel : port_queued(i) && buttons[shop_pressed] == PB_MAIN;
 	shop_hints(list + none, 2 - none, "Baixa direto da página oficial do projeto", true);
 }
 

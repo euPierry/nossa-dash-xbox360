@@ -29,6 +29,7 @@ static volatile bool stop;
 static bool left_over;
 static volatile uint32_t done, total;
 static char error_text[128];
+static bool by_network; // o que falhou foi a internet: tentar de novo pode resolver
 static Package job;
 
 static int fail(const char *why)
@@ -47,15 +48,26 @@ static bool join(char out[256], const char *folder, const char *name)
 	return snprintf(out, 256, "%s\\%s", folder, name) <= MAX_PATH_BYTES;
 }
 
-// cria as pastas até o último \ do caminho
+static char made[256]; // a última pasta criada nesta instalação: os arquivos vêm em grupos da mesma pasta
+
+// cria as pastas que faltarem até o último \ do caminho
 static void make_parents(const char *path)
 {
 	char folder[256];
 	snprintf(folder, sizeof folder, "%s", path);
-	char *p = strchr(folder, '\\');
-	for (p = p ? strchr(p + 1, '\\') : NULL; p; p = strchr(p + 1, '\\')) {
+	char *end = strrchr(folder, '\\'), *p = strchr(folder, '\\');
+	if (!end)
+		return;
+	*end = 0;
+	if (!strcmp(folder, made))
+		return;
+	snprintf(made, sizeof made, "%s", folder);
+	*end = '\\';
+	for (p = strchr(p + 1, '\\'); p; p = strchr(p + 1, '\\')) {
 		*p = 0;
-		mkdir(folder, 0777);
+		struct stat st;
+		if (stat(folder, &st) != 0)
+			mkdir(folder, 0777);
 		*p = '\\';
 	}
 }
@@ -558,10 +570,12 @@ static int download(const char *path)
 		return PACKAGE_CANCELLED;
 	if (!opened || !wrote || (n >= 0 && !saved))
 		return fail("Não consegui gravar no HD. Veja se há espaço livre.");
+	by_network = true;
 	if (n < 0)
 		return fail(update_why(n));
 	if (n != (int)job.size || strcasecmp(text, job.sha256))
 		return fail("O arquivo chegou diferente do conferido. Nada foi instalado, tente de novo.");
+	by_network = false;
 	return PACKAGE_READY;
 }
 
@@ -660,6 +674,7 @@ static int install(const char *temp)
 	__sync_synchronize();
 	state = PACKAGE_OPENING;
 
+	made[0] = 0;
 	old = read_note(job.folder);
 	const bool fresh = old == NULL;
 	if (join(path, job.folder, NOTE))
@@ -763,6 +778,7 @@ static void *work(void *removing)
 
 static void start(bool removing)
 {
+	by_network = false;
 	done = 0;
 	total = job.size;
 	stop = false;
@@ -803,6 +819,7 @@ void package_cancel(void) { stop = true; }
 int package_state(void) { return state; }
 bool package_busy(void) { return state == PACKAGE_LOADING || state == PACKAGE_OPENING || state == PACKAGE_REMOVING; }
 const char *package_error(void) { return error_text; }
+bool package_try_again(void) { return state == PACKAGE_FAILED && by_network; }
 
 float package_progress(void)
 {

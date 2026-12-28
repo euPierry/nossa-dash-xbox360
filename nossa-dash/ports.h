@@ -39,8 +39,14 @@ bool port_has_art(int i, bool banner);
 // Caminho para cover_get e banner_get: as artes ficam ao lado dele.
 void port_art(int i, char *out, size_t size);
 void port_program(int i, char *out, size_t size);
-bool port_install(int i); // false se outro ainda está baixando
-bool port_remove(int i);
+// Começam já ou entram na fila, que anda sozinha em ports_frame. false: ficou esperando a vez.
+bool port_install(int i);
+bool port_remove(int i); // passa na frente dos downloads que esperam
+int port_place(int i);    // o lugar na fila, a partir de 1; 0 se não está nela
+bool port_leaving(int i); // o que ele espera na fila é a vez de ser removido
+void port_unqueue(int i);
+int ports_waiting(void); // quantos esperam
+bool ports_retry(void); // depois de PACKAGE_FAILED: true se o item voltou para o fim da fila para mais uma tentativa
 int port_working(void);   // o item que está baixando ou saindo, ou -1
 bool ports_space(float *free_gb, float *total_gb); // do HD; false se ainda não sabe
 

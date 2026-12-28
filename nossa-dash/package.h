@@ -31,6 +31,7 @@ int package_state(void);
 bool package_busy(void);
 float package_progress(void);     // 0 a 1
 const char *package_error(void);  // por que falhou, já para mostrar
+bool package_try_again(void);     // falhou pela internet: outra tentativa pode dar certo
 void package_seen(void);          // volta para PACKAGE_IDLE quando a tela já contou como terminou
 
 // O que há na pasta. Leem só o caderno (instalado.txt): rápidos, mas não para todo quadro.

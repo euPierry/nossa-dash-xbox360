@@ -42,6 +42,17 @@ static volatile uint8_t states[PORTS_MAX], arts[PORTS_MAX], old[PORTS_MAX], by_h
 static volatile uint8_t wants[PORTS_MAX]; // a arte que a tela pediu e não tinha: só essas são baixadas
 static volatile float disk_free = -1, disk_total;
 static char working[16]; // id do que está baixando
+static int working_tries;
+
+// A fila guarda o id, porque a lista pode mudar de ordem enquanto ela anda. Só a thread da tela mexe nela.
+typedef struct {
+	char id[16];
+	bool leaving; // é para remover
+	int tries;    // quantas vezes já falhou pela internet
+} Waiting;
+static Waiting queue[PORTS_MAX];
+static int queue_count, queue_pause;
+enum { TRIES = 3, RETRY_FRAMES = 600 };
 
 // ---- a lista ----
 
@@ -416,13 +427,17 @@ static bool start(void)
 
 void ports_start(void) { start(); }
 
+static void next_in_queue(void);
+
 bool ports_frame(bool seen)
 {
 	watched = seen;
 	if (seen && start())
 		return true;
-	if (!swap || package_busy())
+	if (!swap || package_busy()) {
+		next_in_queue();
 		return false;
+	}
 	now = *next;
 	free(next);
 	next = NULL;
@@ -456,10 +471,8 @@ bool port_has_art(int i, bool banner)
 void port_art(int i, char *out, size_t size) { art_path(&now.ports[i], "loja.xex", out, size); }
 void port_program(int i, char *out, size_t size) { snprintf(out, size, DISK "%s\\%s", now.ports[i].folder, now.ports[i].program); }
 
-bool port_install(int i)
+static void install_now(int i)
 {
-	if (package_busy())
-		return false;
 	const Port *p = &now.ports[i];
 	Package job = { .size = p->size, .open_size = p->open_size };
 	snprintf(job.url, sizeof job.url, "%s", p->url);
@@ -471,23 +484,103 @@ bool port_install(int i)
 	snprintf(job.make, sizeof job.make, "%s", p->make);
 	snprintf(job.inside, sizeof job.inside, "%s", p->inside);
 	// com as artes na pasta, a biblioteca mostra a capa e o fundo
-	if (arts[i] == (HAS_COVER | HAS_BANNER) && strncasecmp(p->folder, "Content", 7))
+	if (look_art(p) == (HAS_COVER | HAS_BANNER) && strncasecmp(p->folder, "Content", 7))
 		for (int k = 0; k < 2; k++) {
 			snprintf(job.extra[k].to, sizeof job.extra[k].to, "%s", k ? "banner.jpg" : "cover.jpg");
 			art_path(p, job.extra[k].to, job.extra[k].from, sizeof job.extra[k].from);
 		}
 	snprintf(working, sizeof working, "%s", p->id);
-	return package_install(&job);
+	package_install(&job);
+}
+
+static void remove_now(int i)
+{
+	char folder[128];
+	full_folder(&now.ports[i], folder, sizeof folder);
+	snprintf(working, sizeof working, "%s", now.ports[i].id);
+	package_remove(folder);
+}
+
+static void take_from_queue(int at)
+{
+	memmove(queue + at, queue + at + 1, (size_t)(--queue_count - at) * sizeof *queue);
+}
+
+static void put_in_queue(int at, const char *id, bool leaving, int tries)
+{
+	if (queue_count == PORTS_MAX)
+		return;
+	memmove(queue + at + 1, queue + at, (size_t)(queue_count++ - at) * sizeof *queue);
+	queue[at] = (Waiting){ .leaving = leaving, .tries = tries };
+	snprintf(queue[at].id, sizeof queue[at].id, "%s", id);
+}
+
+static void next_in_queue(void)
+{
+	if (queue_pause > 0)
+		queue_pause--;
+	if (!queue_count || package_state() != PACKAGE_IDLE || (queue_pause && !queue[0].leaving))
+		return;
+	const Waiting first = queue[0];
+	take_from_queue(0);
+	for (int i = 0; i < now.count; i++)
+		if (!strcmp(now.ports[i].id, first.id)) {
+			working_tries = first.tries;
+			if (first.leaving)
+				remove_now(i);
+			else
+				install_now(i);
+			return;
+		}
+}
+
+int port_place(int i)
+{
+	for (int k = 0; k < queue_count; k++)
+		if (!strcmp(queue[k].id, now.ports[i].id))
+			return k + 1;
+	return 0;
+}
+
+bool port_leaving(int i) { return port_place(i) && queue[port_place(i) - 1].leaving; }
+int ports_waiting(void) { return queue_count; }
+
+void port_unqueue(int i)
+{
+	if (port_place(i))
+		take_from_queue(port_place(i) - 1);
+}
+
+bool port_install(int i)
+{
+	if (port_working() == i || port_place(i))
+		return false;
+	put_in_queue(queue_count, now.ports[i].id, false, 0);
+	next_in_queue();
+	return !port_place(i);
 }
 
 bool port_remove(int i)
 {
-	char folder[128];
-	full_folder(&now.ports[i], folder, sizeof folder);
-	if (package_busy())
+	if (port_working() == i || port_place(i))
 		return false;
-	snprintf(working, sizeof working, "%s", now.ports[i].id);
-	return package_remove(folder);
+	int at = 0;
+	while (at < queue_count && queue[at].leaving)
+		at++;
+	put_in_queue(at, now.ports[i].id, true, 0);
+	next_in_queue();
+	return !port_place(i);
+}
+
+bool ports_retry(void)
+{
+	const int i = port_working();
+	// sozinho e na primeira vez, é melhor dizer logo que falhou
+	if (i < 0 || !package_try_again() || working_tries + 1 >= TRIES || (!queue_count && !working_tries))
+		return false;
+	put_in_queue(queue_count, working, false, working_tries + 1);
+	queue_pause = RETRY_FRAMES;
+	return true;
 }
 
 int port_working(void)

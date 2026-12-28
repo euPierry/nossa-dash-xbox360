@@ -1325,6 +1325,15 @@ static void shop_search(const char *text)
 
 static void ask_remove(int i);
 
+static void get_port(int i)
+{
+	char line[96];
+	if (port_install(i) || !port_place(i))
+		return;
+	snprintf(line, sizeof line, port_place(i) == 1 ? "%s é o próximo da fila" : "%s entrou na fila, em %dº", port_at(i)->name, port_place(i));
+	toast(line);
+}
+
 static void input_grid(uint16_t pressed, int dx, int dy)
 {
 	int all[SHOP_MAX], total;
@@ -1382,22 +1391,15 @@ static void input_grid(uint16_t pressed, int dx, int dy)
 		shop_pressed = 0;
 	} else if (pressed & INPUT_GAMEPAD_X) {
 		const ThemeItem *t = theme_of(shop_sel);
-		if (!t || t->have)
+		// um atrás do outro, sem sair da grade
+		if (!t && port_state(shop_sel) == PORT_NEW && !port_busy(shop_sel) && !port_queued(shop_sel))
+			get_port(shop_sel);
+		else if (!t || t->have)
 			ask_remove(shop_sel);
 	}
 }
 
-static void get_port(int i)
-{
-	char line[96];
-	if (!package_busy()) {
-		port_install(i);
-		return;
-	}
-	const int other = port_working();
-	snprintf(line, sizeof line, "Espere o %s terminar", other >= 0 ? port_at(other)->name : "outro download");
-	toast(line);
-}
+static int open_anyway = -1; // o item que já avisou que abrir cancela os downloads
 
 static void shop_do(int i)
 {
@@ -1411,17 +1413,19 @@ static void shop_do(int i)
 			theme_use(t);
 		return;
 	}
-	if (port_busy(i))
+	if (port_busy(i) || port_queued(i))
 		return;
 	const int state = port_state(i);
 	if (state == PORT_NEW || state == PORT_BROKEN) {
 		get_port(i);
 	} else if (state == PORT_LACKS) {
 		shop = SHOP_LACKS;
-	} else if (package_busy()) {
-		toast("Tem um download em andamento. Espere terminar ou cancele com X");
+	} else if ((package_busy() || ports_waiting()) && !(open_anyway == i && toast_frames > 0)) {
+		open_anyway = i;
+		toast("Abrir agora cancela os downloads. Aperte A de novo para abrir");
 	} else {
 		char path[256];
+		open_anyway = -1;
 		port_program(i, path, sizeof path);
 		launch(path);
 		toast("Não consegui abrir. Tente baixar de novo");
@@ -1443,13 +1447,12 @@ static void ask_remove(int i)
 		shop = SHOP_REMOVE;
 		return;
 	}
-	if (port_busy(i)) {
+	if (port_queued(i)) {
+		port_unqueue(i);
+		shop_pressed = 0;
+	} else if (port_busy(i)) {
 		package_cancel();
 	} else if (port_state(i) != PORT_NEW && !port_by_hand(i)) {
-		if (package_busy()) {
-			toast("Espere o download terminar para remover");
-			return;
-		}
 		shop_from = shop;
 		shop = SHOP_REMOVE;
 	}
@@ -1581,13 +1584,20 @@ static void shop_frame(void)
 		port_waits = 0;
 		snprintf(line, sizeof line, gone ? package_left_over() ? "%s removido. Os seus arquivos ficaram na pasta" : "%s removido" : "%s instalado", name);
 		package_seen();
-		// a tela do que falta já diz que instalou
-		if (!gone && now == PORT_LACKS && view == SHOP && i == shop_sel && shop != SHOP_REMOVE)
+		// a tela do que falta já diz que instalou; com mais gente na fila, não atrapalha quem está escolhendo
+		if (!gone && now == PORT_LACKS && view == SHOP && i == shop_sel && shop != SHOP_REMOVE && !ports_waiting()) {
 			shop = SHOP_LACKS;
-		else
+		} else {
+			if (!gone && now == PORT_LACKS)
+				snprintf(line, sizeof line, "%s instalado. Ainda falta copiar arquivos", name);
 			toast(line);
+		}
 	} else if (state == PACKAGE_FAILED || state == PACKAGE_CANCELLED) {
-		toast(state == PACKAGE_FAILED ? package_error() : "Download cancelado");
+		if (ports_retry())
+			snprintf(line, sizeof line, "A internet falhou. %s volta para a fila", name);
+		else
+			snprintf(line, sizeof line, "%s", state == PACKAGE_FAILED ? package_error() : "Download cancelado");
+		toast(line);
 		package_seen();
 		ports_look();
 	}

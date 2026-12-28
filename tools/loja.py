@@ -82,6 +82,12 @@ def nome_bom(nome):
                                        for p in nome.split('\\'))
 
 
+def sobra(nome):
+    """A mesma regra de leave_out em package.c: documento de nome longo demais fica fora."""
+    ultimo = nome.split('\\')[-1]
+    return len(ultimo.encode()) > 42 and ultimo.lower().endswith(('.txt', '.md', '.cache'))
+
+
 def problemas(i, dados):
     erros = ['falta ' + c for c in PRECISOS if not i.get(c)] + ['não conheço ' + c for c in i if c not in CONHECIDOS]
     erros += ['%s passa de %d letras' % (c, n) for c, n in CABE.items() if len(i.get(c, '').encode()) > n]
@@ -102,6 +108,7 @@ def problemas(i, dados):
     if i['endereco'].lower().endswith('.zip'):
         with zipfile.ZipFile(io.BytesIO(dados)) as z:
             lista = [(e.filename.replace('/', '\\'), e) for e in z.infolist()]
+            lista = [(n, e) for n, e in lista if not sobra(n)]
             for nome, e in lista:
                 if not nome_bom(nome.rstrip('\\')) or e.flag_bits & 1 or e.compress_type not in (0, 8):
                     erros.append('a dash não abre %s' % nome)

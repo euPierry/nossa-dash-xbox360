@@ -352,6 +352,19 @@ static bool keep_inside(Zip *z, const char *folder)
 	return kept > 0;
 }
 
+// Documento ou sobra de compilação com nome maior do que o HD do Xbox aceita: fica fora, sem recusar o pacote por isso.
+static bool leave_out(const char *name)
+{
+	static const char *const endings[] = { ".txt", ".md", ".cache" };
+	const char *last = strrchr(name, '\\'), *dot = strrchr(last ? last : name, '.');
+	if (!dot || strlen(last ? last + 1 : name) <= MAX_NAME)
+		return false;
+	for (size_t i = 0; i < sizeof endings / sizeof *endings; i++)
+		if (!strcasecmp(dot, endings[i]))
+			return true;
+	return false;
+}
+
 // Lê a lista do fim do zip e confere tudo antes de gravar qualquer coisa.
 static bool zip_open(Zip *z, const char *path)
 {
@@ -405,6 +418,8 @@ static bool zip_open(Zip *z, const char *path)
 		}
 		text += name + 1;
 		p += whole;
+		if (!e->folder && leave_out(e->name))
+			continue;
 		// senha, zip64 e outras compressões ficam de fora
 		if (!good_name(e->name) || le16(h + 8) & 1 || e->size > 0x7FFFFFFF || e->at >= z->bytes || (e->method != 0 && e->method != 8)
 			|| (e->method == 0 && e->packed != e->size))

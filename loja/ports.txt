@@ -6,7 +6,7 @@
 # tipo       port, emulador ou programa; grupo: a categoria na grade da loja
 # origem     descompilado: feito do código recuperado de um jogo; a dash ignora, serve para achar e tirar rápido
 # precisa    o que é da pessoa, completa a frase "Usa ..."; falta: o mesmo, mais curto, completa "Falta ..."
-# arquivo    como saber que já está no lugar: nomes separados por |; pasta\* aceita qualquer arquivo na pasta
+# arquivo    como saber que já está no lugar: nomes separados por |; pasta\* aceita qualquer arquivo na pasta, e *.iso qualquer um com esse fim
 # pasta      onde instalar no HD; programa: o que abrir, dentro dela
 # dentro     instala só esta pasta do zip, contando de dentro da pasta única da raiz
 # gravar     nome do arquivo quando o endereço não é um zip; criar: pastas a mais, separadas por |

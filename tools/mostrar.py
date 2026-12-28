@@ -13,6 +13,15 @@ if so is not None:
     for f in so:                       # imagens escolhidas, inteiras
         g = glob.glob(os.path.join(sys.argv[1], '*', f)) + glob.glob(os.path.join(sys.argv[1], f))
         solta(f, open(g[0], 'rb').read())
+    import urllib.request, zipfile
+    def pega(u): return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'loja-de-ports'}), timeout=90).read()
+    for r in 'becaring/3Shipsty HG-ERIK/gpu-player-360 everythings-gonna-be-alright/moonlight360 zuhagames/360AI mLoaDs/OpenBOR360 Akyla1337/ym360 DerfJagged/TimeFixer'.split():
+        for n in ('README.md', 'readme.md', '.github/README.md'):
+            try: solta(r.replace('/', '__') + '.md', pega('https://raw.githubusercontent.com/%s/HEAD/%s' % (r, n))); break
+            except Exception as e: print(r, n, e)
+    z = zipfile.ZipFile(io.BytesIO(pega('https://github.com/becaring/3Shipsty/releases/download/v1.0.8/3Shipsty-1.0.8.zip')))
+    t = ['%d %s' % (i.file_size, i.filename) for n in ('3Shipsty/assets.zip', '3Shipsty/soh.o2r') for i in zipfile.ZipFile(io.BytesIO(z.read(n))).infolist()]
+    solta('3shipsty.txt', '\n'.join(t).encode())
     sys.exit()
 for p in sorted(glob.glob(sys.argv[1] + '/**/dados.json', recursive=True)):
     P = os.path.dirname(p); n = os.path.basename(P)

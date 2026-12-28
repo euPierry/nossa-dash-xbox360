@@ -266,22 +266,26 @@ static bool has_own_files(const Port *p, const char *folder)
 	char names[sizeof p->check], path[256], *save = NULL;
 	snprintf(names, sizeof names, "%s", p->check);
 	for (char *name = strtok_r(names, "|", &save); name; name = strtok_r(NULL, "|", &save)) {
-		char *star = strstr(name, "\\*");
+		// roms\*: qualquer arquivo na pasta; *.iso: qualquer um com esse fim
+		char *star = strchr(name, '*');
 		if (!star) {
 			snprintf(path, sizeof path, "%s\\%s", folder, name);
 			if (here(path))
 				return true;
 			continue;
 		}
+		const char *ending = star + 1;
 		*star = 0;
 		snprintf(path, sizeof path, "%s\\%s", folder, name);
+		path[strlen(path) - 1] = 0; // sem a \ do fim
 		DIR *dir = opendir(path);
 		struct dirent *e;
 		bool found = false;
 		while (dir && !found && (e = readdir(dir)) != NULL) {
 			char inside[320];
-			snprintf(inside, sizeof inside, "%s\\%s", name, e->d_name);
-			found = e->d_name[0] != '.' && !package_owns(folder, inside);
+			snprintf(inside, sizeof inside, "%s%s", name, e->d_name);
+			const size_t n = strlen(e->d_name), m = strlen(ending);
+			found = e->d_name[0] != '.' && n >= m && !strcasecmp(e->d_name + n - m, ending) && !package_owns(folder, inside);
 		}
 		if (dir)
 			closedir(dir);

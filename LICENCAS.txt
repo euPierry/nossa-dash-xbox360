@@ -14,6 +14,8 @@ A Nossa Dash é MIT (arquivo LICENSE). Ela usa:
 - certificados raiz em roots.inc, da lista da Mozilla, MPL 2.0 (https://mozilla.org/MPL/2.0/); código em nossa-dash/roots.inc
 - plugins/plugin_t4.c: plugin.c do xsdk, MIT, com uma mudança
 - plugins/filtro: passo RCAS do FidelityFX Super Resolution 1, da AMD, MIT
+- a versão para Nintendo DS (nossa-dash-ds) usa as mesmas letras, os mesmos ícones e a stb_image.h, e mais: BlocksDS com libnds (Zlib),
+  picolibc (BSD e outras permissivas) e FatFs (BSD de uma cláusula). NossaDash/sistema/nomes.txt vem do libretro-database (CC BY-SA 4.0)
 - tools/mspack: trecho do libmspack, LGPL 2.1 (não faz parte da dash)
 
 ==================== ANTON ====================

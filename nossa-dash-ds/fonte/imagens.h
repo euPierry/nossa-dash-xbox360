@@ -1,0 +1,20 @@
+// Capas, fundos e prints: lidos do cartão, reduzidos uma vez e guardados prontos em NossaDash/cache.
+#pragma once
+#include "gfx.h"
+
+typedef struct {
+	Image image;
+	bool strip; // é uma caixa de DS, com a faixa branca da esquerda
+} Picture;
+
+typedef enum { ART_COVER, ART_BACK, ART_SHOT_TOP, ART_SHOT_LOW, ART_FILE, ART_TILE, ARTS } Art; // ART_FILE: qualquer imagem do cartão; ART_TILE: a mesma, pequena
+
+// A imagem do jogo, ou NULL enquanto não foi lida ou se não existe. key: o código do jogo; path: o caminho da ROM.
+const Picture *art_get(Art art, const char *key, const char *path);
+bool art_step(void);    // lê a próxima da fila; true se alguma coisa nova chegou
+bool art_waiting(void);
+void art_forget(void);  // joga tudo fora da memória (não do cartão)
+void art_clean(void);   // apaga as reduzidas do cartão, para ler de novo
+bool art_set(Art art, const char *key, const char *file); // troca a capa ou o fundo; NULL volta ao original
+bool art_shot(const char *key, const char *path, uint16_t *top, uint16_t *low); // o print inteiro, nas duas telas
+bool picture_load(const char *file, int max_w, int max_h, Picture *out);

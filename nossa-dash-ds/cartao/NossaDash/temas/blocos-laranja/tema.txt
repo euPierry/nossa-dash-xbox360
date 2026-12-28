@@ -1,0 +1,5 @@
+nome Blocos laranja
+autor Nossa Dash
+descricao Os blocos do Xbox 360 em laranja, sobre um fundo escuro.
+base xbox-360
+cores FF1E1612 FFFFFFFF FFD6C8BE FF3A2A20 1AFFFFFF FFD9660F FF281D17

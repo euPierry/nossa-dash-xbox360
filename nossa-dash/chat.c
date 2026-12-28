@@ -21,7 +21,6 @@ enum {
 	PEOPLE = 96,     // pessoas por sala
 	FRIENDS = 48,
 	BLOCKED = 64,
-	VOICES = 16,     // recados da voz ainda não lidos
 	OUT = 32,        // linhas esperando para sair
 	OUT_BYTES = 512, // o IRC aceita 512 com o \r\n
 	IN_BYTES = 8192,
@@ -65,9 +64,6 @@ static char blocked[BLOCKED][CHAT_NICK];
 static int blocked_count;
 static ChatInvite invite;
 static bool has_invite;
-static ChatVoice voices[VOICES];
-static int voice_first, voice_count;
-static bool voice_wanted;
 static ChatTalk talks[CHAT_TALKS];
 static int talk_count;
 static char message_from[CHAT_NICK]; // mensagem privada que a tela ainda não avisou
@@ -355,13 +351,6 @@ static void got_message(const char *from, const char *target, char *text, bool n
 				invite = in;
 				has_invite = true;
 				changed();
-			}
-		} else if (!strncmp(text, "NDVOZ ", 6)) {
-			if (voice_wanted && voice_count < VOICES) {
-				ChatVoice *v = &voices[(voice_first + voice_count++) % VOICES];
-				snprintf(v->from, sizeof v->from, "%s", from);
-				snprintf(v->room, sizeof v->room, "%s", is_room(target) ? target : "");
-				snprintf(v->text, sizeof v->text, "%s", text + 6);
 			}
 		} else if (!strncmp(text, "VERSION", 7) && !notice) {
 			send_line("NOTICE %s :\001VERSION Nossa Dash (Xbox 360)\001", from);
@@ -936,35 +925,6 @@ bool chat_take_invite(ChatInvite *to)
 	has_invite = false;
 	pthread_mutex_unlock(&lock);
 	return had;
-}
-
-void chat_listen_voice(bool on)
-{
-	pthread_mutex_lock(&lock);
-	voice_wanted = on;
-	voice_count = 0;
-	pthread_mutex_unlock(&lock);
-}
-
-bool chat_take_voice(ChatVoice *to)
-{
-	pthread_mutex_lock(&lock);
-	const bool had = voice_count > 0;
-	if (had) {
-		*to = voices[voice_first];
-		voice_first = (voice_first + 1) % VOICES;
-		voice_count--;
-	}
-	pthread_mutex_unlock(&lock);
-	return had;
-}
-
-void chat_voice(const char *target, const char *text)
-{
-	pthread_mutex_lock(&lock);
-	if (state == CHAT_ON)
-		send_line("PRIVMSG %s :\001NDVOZ %s\001", target, text);
-	pthread_mutex_unlock(&lock);
 }
 
 int chat_talks(ChatTalk *to, int max)

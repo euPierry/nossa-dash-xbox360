@@ -44,7 +44,7 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
 - Controles Bluetooth, se você tiver o plugin AnyLink 360 (até a 5.3) e um adaptador USB
 - Comunidade: servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
-  mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
+  mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
 - Loja, com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
   página oficial de cada projeto; a dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o
@@ -130,7 +130,6 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
-| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone, o fone do controle e a TV |
 | `shop.inc`, `ports.c` | A Loja: a tela, e a lista de ports e emuladores |
 | `themes.inc`, `styles.inc`, `looks.c` | Os temas da Loja: os estilos da dash e os da comunidade |
 | `package.c` | Baixa um zip ou xex para o HD, confere, instala e remove |
@@ -153,7 +152,6 @@ A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 |---|---|---|
 | `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
 | `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
-| `voz-ps5.xex` | Microfone e fone do controle de PS5 **por cabo USB** na voz da Comunidade. Ainda não testado num console: não está no zip nem no `plugins.txt`. Licença GPL-3.0 ([plugins/voz-ps5](plugins/voz-ps5)) | Não |
 
 Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
 no começo da linha. Para usar outro, acrescente o caminho dele.
@@ -180,8 +178,6 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.
-- Na voz os consoles se ligam direto: quem está na sala pode ver o endereço de internet de quem entra na voz. O som vai
-  cifrado e nada liga até você entrar. Um aviso fica na tela enquanto a voz está ligada.
 
 ## Aviso legal
 

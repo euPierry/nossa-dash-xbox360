@@ -40,45 +40,6 @@ Conversar não basta para jogar junto: o system link precisa de alguém que leve
   direto para o IP do outro (UPnP para abrir a porta). Sem servidor nenhum, mas cada jogador da sala vê o IP dos
   outros, e não funciona em toda rede (CGNAT).
 
-## 4. Voz nas salas e na party
-
-Y no Chat de uma sala ou party abre o menu da voz: entrar, fechar o microfone, sair. Só com a dash aberta; ao abrir um
-jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de internet, abaixo).
-
-- **Sem servidor nosso.** O som vai por UDP direto de um console para o outro, até oito pessoas. O chat serve só para
-  combinar: quem entra manda `NDVOZ ?` na sala, e os consoles trocam em mensagem privada o endereço, um número e uma senha
-  sorteada na hora. Nenhum som passa pelo IRC.
-- **Endereço.** Para saber como aparece na internet, o console pergunta a dois servidores públicos de STUN (Cloudflare e
-  Google). Eles não recebem som.
-- **Privacidade.** Cada pacote vai cifrado (AES-128-GCM) com a senha de quem fala. Quem está na sala pode ver o endereço de
-  internet de quem está na voz: a tela avisa antes de entrar. Bloqueados não recebem o endereço nem são ouvidos.
-- **Nem toda internet liga.** Os dois roteadores precisam deixar passar. Se um deles troca de porta a cada destino (comum em
-  algumas operadoras e no 4G/5G), a ligação com aquela pessoa pode não fechar: ela fica com o fone amarelo na lista. Resolver
-  todos os casos exigiria um servidor repassando o som.
-- **Som.** 16 kHz, um canal, IMA ADPCM em quadros de 20 ms (`sound.c`), uns 90 kbit/s para cada pessoa que ouve e só
-  enquanto alguém fala. Sai no headset ligado no controle pelo AnyLink 360 (abaixo); com outro headset, na TV.
-- **Microfone** (`headset.c`): pelas funções `XamVoice*` do console, no jeito que o xenia-edge descreve. **Falta conferir num
-  console.** O `dash.log` guarda o primeiro pacote e o formato que o microfone entregou.
-- **Headset em controle de Xbox One ou Series.** Com o plugin [AnyLink 360](https://github.com/Tupapa2712/AnyLink360) a partir
-  da 3.0, o controle ligado **por cabo USB** com um headset na entrada de 3,5 mm aparece para a dash como um headset de Xbox 360,
-  e a dash fala e ouve por ele. Pelo código do AnyLink 5.3 (dez/2026), o que não leva microfone até a dash:
-  - DualSense: só som, só por cabo, e desligado de fábrica no plugin; o microfone é pulado de propósito, porque derrubava o USB.
-  - Controle por Bluetooth: só os botões. O DualSense manda e recebe som por Bluetooth em pacotes Opus dentro dos relatórios
-    dele (0x31 e 0x36), e o AnyLink não os lê nem deixa outro programa usar a ligação.
-  - Fone Bluetooth: som sim. O código tem um lugar para o microfone (HFP), mas nada o liga: `OnScoRxPcm8k` nunca é chamada.
-  - Headset USB: som sim; o microfone fica só dentro do plugin.
-- **Controle de PS5 por cabo** (`plugins/voz-ps5`, **não testado num console**). Plugin nosso, GPL-3.0, que pede ao console só
-  as interfaces de som do DualSense; os botões continuam com o AnyLink. A dash e ele dividem uma memória (`canal.h`) em 16 kHz.
-  - O som do controle só liga com a voz aberta, e solta um segundo depois. Primeiro o microfone; o fone, só depois de meio
-    segundo de microfone bom.
-  - Com `ds4_audio_enabled=1` no AnyLink os dois disputam o som: deixar desligado, como vem de fábrica.
-  - Dúvida que só o console responde: o DualSense é USB 2.0 rápido e cai no controlador EHCI. O AmpJack só conferiu som pelo
-    OHCI. O AnyLink pede o som desse controle com intervalo 1, e o descritor dele diz 4 (1 ms); pode ser a causa das quedas
-    (#44 dele), mas é suposição. O plugin usa 4.
-  - Teste em duas etapas. Sem `NossaDash\voz-ps5-ligar.txt` ele só copia o trecho do kernel que cuida do USB para `voz-ps5-usb.bin` e
-    sai, para conferir a dúvida acima antes. Com o arquivo, atende o controle e anota tudo em `voz-ps5.log`.
-  - Para tirar: apagar a linha dele do `plugins.txt` e reiniciar. Nada é gravado na flash.
-
 ## Andamento
 
 1. Aba Comunidade: **feito** (`community.c`, `comunidade.txt`).
@@ -91,9 +52,6 @@ jogo a voz desliga. No Geral não tem, de propósito (veja o endereço de intern
      opção B precisa da mesma coisa: um plugin nosso que pega os pacotes da porta 3074 e manda para os outros.
    - Até lá, o XLink Kai (na lista) já leva o System Link do 360 pela internet, com um PC ou Raspberry Pi em casa.
      A sala no chat serve para combinar a partida.
-
-4. Voz: **escrita, falta o console** (`voice.c`, `sound.c`, `headset.c`). Testada no PC com três programas em duas redes
-   separadas por NAT; o microfone e o som da TV só o console responde.
 
 ## No GitHub
 

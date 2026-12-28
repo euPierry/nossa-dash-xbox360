@@ -3,7 +3,7 @@
 enum { CT_SERVERS, CT_ROOMS, CT_CHAT, CT_FRIENDS, COMMUNITY_TABS };
 static const char *const community_tab_names[COMMUNITY_TABS] = { "Servidores", "Salas", "Chat", "Amigos" };
 enum { KEYS_NAME, KEYS_CHAT, KEYS_ROOM, KEYS_FRIEND, KEYS_SHOP };
-enum { PERSON_ITEMS = 5, VOICE_ITEMS = 3, PEOPLE_SEEN = 96 };
+enum { PERSON_ITEMS = 5, PEOPLE_SEEN = 96 };
 
 static int ctab, csel[COMMUNITY_TABS];
 static char croom[CHAT_NAME];   // sala (ou pessoa) aberta no Chat
@@ -101,85 +101,6 @@ static void open_room(const char *room)
 	chat_scroll = 0;
 	people_focus = false;
 	ctab = CT_CHAT;
-}
-
-// ---- voz ----
-
-// Só em sala ou party em que se entrou: no Geral, qualquer desconhecido veria o endereço de internet de quem fala.
-static bool voice_fits(const char *room) { return room[0] == '#' && strcasecmp(room, community_chat()->lobby); }
-
-static bool voice_here(void) { return voice_room()[0] && !strcasecmp(voice_room(), croom); }
-
-static const VoicePerson *voice_of(const VoicePerson *list, int n, const char *nick)
-{
-	for (int i = 0; i < n; i++)
-		if (!strcasecmp(list[i].nick, nick))
-			return &list[i];
-	return NULL;
-}
-
-// Em qualquer tela, enquanto a voz está ligada: o microfone nunca fica aberto sem aviso.
-static void draw_voice(void)
-{
-	const int st = voice_state();
-	if (st != VOICE_ON && st != VOICE_STARTING)
-		return;
-	const char *text = st == VOICE_STARTING ? "Ligando a voz..." : !voice_headset() ? "Voz: sem microfone"
-		: voice_muted() ? "Voz: microfone mudo" : "Voz: microfone aberto";
-	const uint32_t dot = st == VOICE_STARTING ? YELLOW : !voice_headset() || voice_muted() ? RED : voice_speaking() ? GREEN : WHITE;
-	const float w = ui_width(UI_SMALLB, text) + 48, x = 640 - w / 2;
-	ui_round(x, 8, w, 28, 14, 0xE0101418, 0xE0101418);
-	ui_circle(x + 18, 22, 10, dot);
-	ui_text(x + 32, 13, UI_SMALLB, WHITE, 0, text);
-}
-
-static int voice_names(const char *names[VOICE_ITEMS])
-{
-	if (!voice_here()) {
-		names[0] = voice_room()[0] ? "Trocar para a voz desta sala" : "Entrar na voz";
-		names[1] = "Cancelar";
-		return 2;
-	}
-	names[0] = voice_muted() ? "Abrir o microfone" : "Fechar o microfone";
-	names[1] = "Sair da voz";
-	names[2] = "Cancelar";
-	return 3;
-}
-
-static char voice_next[CHAT_NAME]; // sala em que a voz entra assim que sair da outra
-
-static void voice_choice(int item)
-{
-	if (voice_here()) {
-		if (item == 0)
-			voice_mute(!voice_muted());
-		else if (item == 1)
-			voice_leave();
-	} else if (item == 0) {
-		snprintf(voice_next, sizeof voice_next, "%s", croom);
-		voice_leave();
-	}
-}
-
-static void voice_frame(void)
-{
-	static int before = VOICE_OFF;
-	const int st = voice_state();
-	if (chat_state() == CHAT_OFF)
-		voice_leave();
-	if (st != before) {
-		if (st == VOICE_FAILED)
-			toast(voice_error());
-		else if (st == VOICE_ON && !voice_headset())
-			toast("Na voz. Ligue um headset no controle para falar");
-		else if (st == VOICE_ON)
-			toast(voice_strict() ? "Na voz. Esta internet pode não ligar com todos" : "Você está na voz");
-		before = st;
-	}
-	if (voice_next[0] && (st == VOICE_OFF || st == VOICE_FAILED)) {
-		voice_join(voice_next);
-		voice_next[0] = 0;
-	}
 }
 
 // ---- salas na tela: o geral, as conversas, as abertas e as da lista ----
@@ -518,9 +439,6 @@ static void draw_chat(const Area *a, float y)
 	soft_card(sx, y, side, a->bottom - y);
 	if (people_sel >= pn)
 		people_sel = pn ? pn - 1 : 0;
-	const bool talking = voice_here() && voice_state() == VOICE_ON;
-	VoicePerson voices[VOICE_PEERS];
-	const int vn = talking ? voice_people(voices, VOICE_PEERS) : 0;
 	const float step = 40;
 	const int seen = (int)((a->bottom - y - 16) / step);
 	const int first = people_sel >= seen ? people_sel - seen + 1 : 0;
@@ -528,15 +446,9 @@ static void draw_chat(const Area *a, float y)
 		const float ry = y + 8 + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, sx + 6, ry, side - 12, step - 4, people_focus && i == people_sel, &ink, &dim);
-		const VoicePerson *v = voice_of(voices, vn, people[i]);
-		if (v || (talking && !strcasecmp(people[i], chat_nick()))) {
-			// verde: falando; cinza: na voz, calado; amarelo: ainda ligando
-			const bool on = v ? v->speaking : voice_speaking(), closed = v ? v->muted : voice_muted() || !voice_headset();
-			ui_icon(closed ? ICON_CLOSE : ICON_HEADPHONES, sx + side - 40, ry + 8, 20, on ? GREEN : v && !v->linked ? YELLOW : people_focus && i == people_sel ? ink : DIM);
-		}
 		const bool friend = chat_is_friend(people[i]);
 		ui_icon(friend ? ICON_STAR_FULL : ICON_USER, sx + 18, ry + 8, 20, people_focus && i == people_sel ? ink : friend ? YELLOW : DIM);
-		ui_text(sx + 48, ry + 9, UI_BODY, ink, side - 96, people[i]);
+		ui_text(sx + 48, ry + 9, UI_BODY, ink, side - 64, people[i]);
 	}
 	if (croom[0] != '#')
 		paragraph(sx + 16, y + 16, UI_SMALL, DIM, side - 32, 21, "Só vocês dois veem estas mensagens.", false);
@@ -590,9 +502,6 @@ static void draw_community(void)
 			{ "B", steam ? "VOLTAR" : "Voltar" } }, 4, NULL);
 	else if (ctab == CT_CHAT && people_focus)
 		hints((const Hint[]){ { "A", steam ? "OPÇÕES" : "Opções" }, { "ESQUERDA", steam ? "MENSAGENS" : "Mensagens" }, { "B", steam ? "VOLTAR" : "Voltar" } }, 3, NULL);
-	else if (ctab == CT_CHAT && voice_fits(croom))
-		hints((const Hint[]){ { "A", steam ? "ESCREVER" : "Escrever" }, { "Y", steam ? "VOZ" : "Voz" }, { "X", steam ? "SAIR DA SALA" : "Sair da sala" },
-			{ "DIREITA", steam ? "PESSOAS" : "Pessoas" }, { "B", steam ? "VOLTAR" : "Voltar" } }, 5, NULL);
 	else if (ctab == CT_CHAT)
 		hints((const Hint[]){ { "A", steam ? "ESCREVER" : "Escrever" }, { "X", steam ? "SAIR DA SALA" : "Sair da sala" }, { "DIREITA", steam ? "PESSOAS" : "Pessoas" },
 			{ "B", steam ? "VOLTAR" : "Voltar" } }, 4, NULL);
@@ -844,14 +753,7 @@ static void input_community(uint16_t pressed, int dx, int dy)
 			chat_scroll--;
 		if (pressed & INPUT_GAMEPAD_A)
 			open_keyboard(KEYS_CHAT, croom[0] == '#' ? "Mensagem para a sala" : "Mensagem", 240);
-		if ((pressed & INPUT_GAMEPAD_Y) && voice_fits(croom)) {
-			if (!voice_here())
-				toast("Na voz, os outros podem ver o endereço da sua internet");
-			open_over(VOICE_MENU);
-		}
 		if ((pressed & INPUT_GAMEPAD_X) && strcasecmp(croom, community_chat()->lobby)) {
-			if (voice_here())
-				voice_leave();
 			if (croom[0] == '#')
 				chat_part(croom);
 			if (!strcasecmp(croom, party_room))

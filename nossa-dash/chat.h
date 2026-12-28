@@ -38,12 +38,6 @@ typedef struct {
 	int unread; // mensagens que chegaram e ainda não foram vistas
 } ChatTalk;
 
-// recado de um console para o outro sobre a voz (voice.c): vem pelo chat, mas não aparece nas mensagens
-typedef struct {
-	char from[CHAT_NICK], room[CHAT_NAME]; // room vazia: mandado só para mim
-	char text[200];
-} ChatVoice;
-
 // host e porta da rede; nick: o nome do perfil (vira um apelido válido); lobby: o canal geral, que dá nome às salas
 void chat_start(const char *host, int port, const char *nick, const char *lobby);
 void chat_stop(void);
@@ -72,10 +66,6 @@ bool chat_take_invite(ChatInvite *out);
 int chat_talks(ChatTalk *out, int max);
 void chat_seen(const char *nick);              // a conversa está na tela
 bool chat_take_message(char out[CHAT_NICK]); // quem mandou a última mensagem privada, uma vez só
-
-void chat_listen_voice(bool on); // fora da voz os recados são descartados
-bool chat_take_voice(ChatVoice *out);
-void chat_voice(const char *target, const char *text);
 
 // amigos e bloqueados ficam em game:\amigos.txt e game:\bloqueados.txt
 int chat_friends(ChatFriend *out, int max);

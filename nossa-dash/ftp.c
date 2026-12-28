@@ -147,9 +147,19 @@ static bool is_drive_root(const char *v)
 #define is_drive_root(v) false
 #endif
 
-// Caminho virtual para o do console: Games/... vai para o HD; o resto, só arquivos soltos da pasta da dash.
+// loja/... é a pasta das capas da Loja, ao lado da dash
+static bool shop_path(const char *v) { return !strncasecmp(v, "loja", 4) && (!v[4] || v[4] == '/'); }
+
+// Caminho virtual para o do console: Games/... vai para o HD; o resto, as capas da Loja e os arquivos soltos da pasta da dash.
 static bool real_path(const char *v, char *path)
 {
+	if (shop_path(v)) {
+		snprintf(path, PATH_MAX_, "game:\\%s", v);
+		for (char *c = path; *c; c++)
+			if (*c == '/')
+				*c = '\\';
+		return true;
+	}
 	if (!strcasecmp(v, "Games")) {
 		snprintf(path, PATH_MAX_, "hdd:\\Games");
 		return true;
@@ -346,8 +356,8 @@ static void session(int fd)
 			}
 		} else if (!strcasecmp(command, "MKD") || !strcasecmp(command, "RMD")) {
 			const bool make = !strcasecmp(command, "MKD");
-			// só dentro de Games (e, na depuração, de Hdd e Usb)
-			const bool ok = join(cwd, arg, v) && (!strncasecmp(v, "Games/", 6) || (is_drive_root("Hdd") &&
+			// só dentro de Games e em loja (e, na depuração, de Hdd e Usb)
+			const bool ok = join(cwd, arg, v) && (!strncasecmp(v, "Games/", 6) || shop_path(v) || (is_drive_root("Hdd") &&
 				(!strncasecmp(v, "Hdd/", 4) || !strncasecmp(v, "Usb/", 4)))) && real_path(v, path) &&
 				(make ? mkdir(path, 0777) : rmdir(path)) == 0;
 			if (ok && make)

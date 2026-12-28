@@ -1,0 +1,2 @@
+versao 0.9
+arquivo dash.xex 4800512 4c2e5a32f2e274a9e1671da5ab8c2cab3c1465b9090d62cd352c547abc2781b4

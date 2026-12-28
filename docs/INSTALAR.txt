@@ -3,9 +3,9 @@ NOSSA DASH 0.3 - como instalar (Xbox 360 desbloqueado: exploit, RGH ou JTAG)
 1. Copie a pasta NossaDash inteira para a raiz do HD do Xbox (Hdd1:\NossaDash\dash.xex),
    por USB, FTP ou o gerenciador de arquivos que você já usa.
 2. Pelo seu gerenciador (Aurora, FSD, XeXMenu), abra Hdd1:\NossaDash\dash.xex.
-3. Na PRIMEIRA vez aparece um passo a passo: estilo (Tahoe, SteamOS, PS5, Xbox Series ou
-   Switch 2), baixar capas e prints, abrir ao ligar e tamanho da imagem. Tudo muda depois
-   em Configurações.
+3. Na PRIMEIRA vez aparece um passo a passo: estilo (Tahoe, SteamOS, PS5, Xbox Series,
+   Switch 2, Catálogo, Xbox 360, Painéis ou Estante), baixar capas e prints, abrir ao ligar e
+   tamanho da imagem. Tudo muda depois em Configurações.
 4. Jogos: coloque em Hdd1:\Games, cada um na sua pasta. Ela também procura no pendrive.
    Para usar outra pasta, abra Arquivos e aperte X em cima dela.
 5. Abrir ao ligar precisa do DashLaunch e da pasta em Hdd1:\NossaDash. A dash troca a linha

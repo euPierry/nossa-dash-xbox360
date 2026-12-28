@@ -1,0 +1,1875 @@
+# Lista da loja de ports da Nossa Dash. A dash baixa este arquivo; tools/loja.py confere cada item.
+# Suba o número da lista a cada mudança: a dash só troca a que tem por uma de número maior.
+# Entram só projetos de código aberto ou de distribuição livre, baixados da página oficial. Jogos comerciais, não:
+# quando o port precisa dos arquivos do jogo, a pessoa copia os dela.
+#
+# tipo       port, emulador ou programa; grupo: a categoria na grade da loja
+# origem     descompilado: feito do código recuperado de um jogo; a dash ignora, serve para achar e tirar rápido
+# precisa    o que é da pessoa, completa a frase "Usa ..."; falta: o mesmo, mais curto, completa "Falta ..."
+# arquivo    como saber que já está no lugar: nomes separados por |; pasta\* aceita qualquer arquivo na pasta, e *.iso qualquer um com esse fim
+# pasta      onde instalar no HD; programa: o que abrir, dentro dela
+# dentro     instala só esta pasta do zip, contando de dentro da pasta única da raiz
+# gravar     nome do arquivo quando o endereço não é um zip; criar: pastas a mais, separadas por |
+# tamanho    do arquivo baixado; aberto: depois de instalado, em bytes; arte: suba quando trocar as imagens em artes/
+lista = 3
+
+[balatro]
+nome = Balatro
+tipo = port
+grupo = Quebra-cabeça
+frase = O pôquer roguelike a 30 quadros por segundo, com os seus saves do PC.
+precisa = o seu Balatro.exe, da Steam
+falta = o Balatro.exe
+dica = Na Steam do PC, clique com o botão direito em Balatro, depois em Gerenciar e Explorar arquivos locais.
+arquivo = Balatro.exe|Balatro.love
+projeto = dougieprishpreed/balatro360
+autor = dougieprishpreed
+licenca = MIT
+versao = 1.0.4
+pasta = Games\Balatro360
+programa = default.xex
+endereco = https://github.com/dougieprishpreed/balatro360/releases/download/v1.0.4/Balatro360-Xbox360-1.0.4.0.zip
+tamanho = 2407350
+aberto = 5973606
+sha256 = 4da50e5a22e50f7e53ece2cb1696666e0e9c639c3b57c8580c4dc3c0eb21bd89
+arte = 1
+
+[deusex]
+nome = Deus Ex
+tipo = port
+grupo = Ação e aventura
+frase = O clássico de 2000 inteiro, com motor novo e controle completo.
+precisa = o seu Deus Ex, da GOG ou da Steam
+falta = os arquivos do jogo
+dica = Copie as pastas do jogo para dentro de Game. O instalador da GOG também serve, com o nome setup_deus_ex_goty.exe.
+arquivo = Game\*
+projeto = JuggyMcNutty/port-ex-machina
+autor = JuggyMcNutty
+licenca = zlib
+versao = 26/12/2026
+pasta = Games\DXLauncher
+programa = DXLauncher.xex
+criar = Game
+endereco = https://github.com/JuggyMcNutty/port-ex-machina/releases/download/2026.12.26-153541e0/DX-xbox360.zip
+tamanho = 13693793
+aberto = 48894290
+sha256 = ab41e4ca619a6167f75f53a5a3343438490ad2107aaa1c15dfa9dd0f801f4dad
+arte = 1
+
+[openarena]
+nome = Open Arena
+tipo = port
+grupo = Tiro
+frase = Tiro de arena com bots, rede local e servidores na internet.
+precisa = os arquivos grátis do Open Arena
+falta = os arquivos do Open Arena
+dica = O jogo é grátis: baixe em openarena.ws e copie os arquivos .pk3 da pasta baseoa.
+arquivo = baseoa\*
+projeto = Mayo1970/ioQuake360
+autor = Mayo1970
+licenca = GPL 2.0
+versao = 1.0
+pasta = Games\OpenArena
+programa = default.xex
+gravar = default.xex
+criar = baseoa
+endereco = https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360_oa.xex
+tamanho = 5763072
+aberto = 5763072
+sha256 = 7b49e805d8f3b720d800cb60c6187331bcb6dba47c21871f4c3be8b7ef63f044
+arte = 1
+
+[harissa64]
+nome = Harissa64
+tipo = emulador
+grupo = Nintendo
+frase = Nintendo 64 com até quatro controles e menus em português.
+precisa = os seus jogos de Nintendo 64
+falta = os seus jogos de N64
+dica = Use as cópias dos seus próprios cartuchos.
+arquivo = roms\*
+projeto = kernel64/Harissa64
+autor = kernel64
+licenca = GPL 2.0
+versao = 2.2.2
+pasta = Games\Harissa64
+programa = default.xex
+criar = roms
+endereco = https://github.com/kernel64/Harissa64/releases/download/v2.2.2/Harissa64-2.2.2.zip
+tamanho = 40064417
+aberto = 41297502
+sha256 = acc1108af8f73835f4b0712c7574b20b47582246b1bb657f3eceed5ae6f869ef
+arte = 1
+
+[anarch]
+nome = Anarch
+tipo = port
+grupo = Tiro
+frase = Tiro em primeira pessoa contra robôs, no estilo dos anos 90.
+projeto = Fhoughton/Anarch360
+autor = Fhoughton
+licenca = CC0, domínio público
+versao = 1.0.0
+pasta = Games\Anarch360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/Fhoughton/Anarch360/releases/download/v1.0.0/anarch360.xex
+tamanho = 3252224
+aberto = 3252224
+sha256 = 0652e4aaac97cbecf57ae8bbb1b87d812a80fd0595396d655b73f5c8fc01e23e
+arte = 1
+
+[swanstation]
+nome = SwanStation
+tipo = emulador
+grupo = PlayStation
+frase = PlayStation 1 com os seus próprios discos.
+precisa = os seus discos de PlayStation 1
+falta = os seus discos de PS1
+dica = Use as cópias dos seus próprios discos. A BIOS é opcional e fica ao lado do emulador.
+arquivo = games\*
+projeto = xenosworks/swanstation-xenon
+autor = xenosworks
+licenca = GPL 3.0
+versao = 0.1.2
+pasta = Games\SwanStation
+programa = swanstation.xex
+criar = games
+endereco = https://github.com/xenosworks/swanstation-xenon/releases/download/xenon-0.1.2.0/swanstation-0.1.2.0.zip
+tamanho = 2202752
+aberto = 5032381
+sha256 = 9eae76effddb10a1c1b4c7e5f852b64018842b01eea7c00a3c31c993a51a0d25
+arte = 1
+
+[360sweeper]
+nome = 360Sweeper
+tipo = port
+grupo = Quebra-cabeça
+frase = Campo minado com estatísticas, tutorial e controles à sua escolha.
+projeto = XenonWojtan/360sweeper
+autor = XenonWojtan
+licenca = MIT
+versao = 1.0.1
+pasta = Content\0000000000000000\65656565
+programa = 00080000\360sweeper.xex
+endereco = https://github.com/XenonWojtan/360sweeper/releases/download/v1_0_1/360sweeperv1.0.1.zip
+tamanho = 4269370
+aberto = 4471955
+sha256 = 264dff423b5f33104db7909a54fe168f4d5de7d845d1705ee70bf2f50580c61c
+arte = 1
+
+[harissads]
+nome = HarissaDS
+tipo = emulador
+grupo = Nintendo
+frase = Nintendo DS, com as duas telas na TV.
+precisa = os seus jogos de Nintendo DS
+falta = os seus jogos de DS
+dica = Use as cópias dos seus próprios jogos. Com a BIOS do seu DS na pasta bios, mais jogos abrem.
+arquivo = roms\*
+projeto = kernel64/HarissaDS
+autor = kernel64
+licenca = GPL 2.0
+versao = 0.2.0
+pasta = Games\HarissaDS
+programa = default.xex
+criar = roms
+endereco = https://github.com/kernel64/HarissaDS/releases/download/v0.2.0/HarissaDS-0.2.0.zip
+tamanho = 32577318
+aberto = 32604481
+sha256 = 27b1cc6ec1d4205ffc50438607db6f8dc9c2badfbf74a21b5f54810b168460e2
+arte = 1
+
+# ---- varredura do GitHub, dezembro de 2026 ----
+
+[oot]
+nome = Zelda: Ocarina of Time
+tipo = port
+origem = descompilado
+grupo = Ação e aventura
+frase = Ocarina of Time com as melhorias do Ship of Harkinian, pelo port 3Shipsty.
+precisa = a sua ROM de Ocarina of Time
+falta = a ROM do jogo
+dica = Copie a sua ROM do Nintendo 64, em .z64, para a pasta do port. Na primeira vez ele prepara o jogo.
+arquivo = *.z64
+projeto = becaring/3Shipsty
+autor = becaring
+licenca = ver a página do projeto
+versao = 1.0.8
+pasta = Games\3Shipsty
+programa = 3Shipsty.xex
+dentro = 3Shipsty
+endereco = https://github.com/becaring/3Shipsty/releases/download/v1.0.8/3Shipsty-1.0.8.zip
+tamanho = 63474409
+aberto = 110178733
+sha256 = 0cd2f5a412b7757ddf8f58ad0b7f2330d73506f20db1a1978d75ac2a0020e980
+arte = 1
+
+[smash64]
+nome = Super Smash Bros. 64
+tipo = port
+origem = descompilado
+grupo = Luta
+frase = A primeira briga da Nintendo, em 1080p e 60 quadros, pelo port Warwing.
+precisa = a sua ROM americana de Smash 64
+falta = a ROM do jogo
+dica = Só serve a versão americana 1.0, em .z64, .n64 ou .v64. Copie para a pasta do port.
+arquivo = *.z64|*.n64|*.v64
+projeto = becaring/Warwing
+autor = becaring
+licenca = MIT
+versao = 1.0.6
+pasta = Games\Warwing
+programa = Warwing.xex
+dentro = Warwing
+endereco = https://github.com/becaring/Warwing/releases/download/v1.0.6/Warwing-1.0.6.zip
+tamanho = 9171870
+aberto = 9994770
+sha256 = a7a7803e3c23788281c875fc8b44822d4c3af038d1867e3b16aaddcf557856da
+arte = 1
+
+[halo]
+nome = Halo: Combat Evolved
+tipo = port
+origem = descompilado
+grupo = Tiro
+frase = O primeiro Halo, com partidas pela internet contra PCs e outros consoles.
+precisa = os mapas do seu Halo do Xbox
+falta = os mapas do Halo
+dica = Copie os arquivos da pasta maps do seu Halo original para a pasta maps. O ui.map é obrigatório.
+arquivo = maps\*.map
+projeto = ChupathingyCE/warthog-360
+autor = ChupathingyCE
+licenca = GPL 3.0
+versao = test-20261222
+pasta = Games\Warthog
+programa = default.xex
+criar = maps
+endereco = https://github.com/ChupathingyCE/warthog-360/releases/download/test-20261222/chupathingy-360-test-20261222.zip
+tamanho = 11429647
+aberto = 44042099
+sha256 = 78db0c962d191bd7820ae1951c937f102b49b28979f84dda7a82fe316621463e
+arte = 1
+
+[re4]
+nome = Resident Evil 4
+tipo = port
+origem = descompilado
+grupo = Ação e aventura
+frase = A versão de GameCube em 720p e tela larga, direto no Xbox.
+precisa = o seu disco 1 de GameCube, em .iso
+falta = o .iso do disco 1
+dica = Tem que ser um .iso inteiro, sem compactar, da versão americana. O nome pode ser qualquer um.
+arquivo = *.iso
+projeto = dougieprishpreed/leon360
+autor = dougieprishpreed
+licenca = ver a página do projeto
+versao = 1.0.0
+pasta = Games\leon360
+programa = default.xex
+endereco = https://github.com/dougieprishpreed/leon360/releases/download/v1.0.0/leon360.zip
+tamanho = 12181444
+aberto = 39703760
+sha256 = 575df54b3ab3770c3884300582ea7970113c192be030f14c5cc2dddd9d04ce08
+arte = 1
+
+[smas]
+nome = Super Mario All-Stars
+tipo = port
+origem = descompilado
+grupo = Plataforma
+frase = Os quatro clássicos do Mario refeitos para o Super Nintendo.
+precisa = a sua ROM de Super Mario All-Stars
+falta = a ROM do jogo
+dica = Serve a versão americana, em .sfc ou .smc. A que vem com Super Mario World não funciona.
+arquivo = roms\*
+projeto = oktanon/SMAS-Xbox-360
+autor = oktanon
+licenca = ver a página do projeto
+versao = 1.0
+pasta = Games\SuperMarioAllStars
+programa = default.xex
+gravar = default.xex
+criar = roms
+endereco = https://github.com/oktanon/SMAS-Xbox-360/releases/download/v1.0/SuperMarioAllStars.xex
+tamanho = 7221248
+aberto = 7221248
+sha256 = ccb2a2362933ffd7c9dc2932e051233d3de9fdb6eb05c017135ce40038e10354
+arte = 1
+
+[goldeneye]
+nome = GoldenEye 007
+tipo = port
+origem = descompilado
+grupo = Tiro
+frase = O 007 do Nintendo 64 em versão nativa, pelo ProjectMidas.
+precisa = a sua ROM americana de GoldenEye
+falta = a ROM do jogo
+dica = É a ROM americana de 12 MB, em .z64, .v64 ou .n64, com qualquer nome, na pasta do port.
+arquivo = *.z64|*.v64|*.n64
+projeto = SrPereira117/ProjectMidas-360
+autor = SrPereira117
+licenca = não informada
+versao = 1.0.0
+pasta = Games\ProjectMidas360
+programa = ProjectMidas360.xex
+endereco = https://github.com/SrPereira117/ProjectMidas-360/releases/download/v1.0.0/ProjectMidas360.zip
+tamanho = 3234700
+aberto = 7939769
+sha256 = 396adcb8c66b22b06dcfa52d7261d0c6cdb3af4c673364b1779f641904faa472
+arte = 1
+
+[minish]
+nome = Zelda: The Minish Cap
+tipo = port
+origem = descompilado
+grupo = Ação e aventura
+frase = A aventura do Game Boy Advance com tela larga. Ainda experimental.
+precisa = a sua ROM europeia de Minish Cap
+falta = o arquivo tmc.gba
+dica = Só serve a versão europeia. Mude o nome da ROM para tmc.gba e copie para a pasta do port.
+arquivo = tmc.gba
+projeto = maes773/TalkingCap-xenon
+autor = maes773
+licenca = não informada
+versao = 0.0.1-alpha
+pasta = Games\tmc
+programa = tmc.xex
+endereco = https://github.com/maes773/TalkingCap-xenon/releases/download/0.0.1-aplha/MinishCap360-xbox360.zip
+tamanho = 8235964
+aberto = 21684910
+sha256 = d2ed0ed35164aecc18802b631206bcc9211a5b307cf75cf1c44a2dea0e720891
+arte = 1
+
+[sonic3air]
+nome = Sonic 3 A.I.R.
+tipo = port
+origem = descompilado
+grupo = Plataforma
+frase = Sonic 3 & Knuckles refeito por fãs, em tela larga e 60 quadros.
+precisa = a sua ROM de Sonic 3 & Knuckles
+falta = a ROM do jogo
+dica = O arquivo se chama Sonic_Knuckles_wSonic3.bin e vem com o jogo comprado na Steam.
+arquivo = Sonic_Knuckles_wSonic3.bin
+projeto = MDashK/sonic3air-xbox360
+autor = MDashK
+licenca = GPL 3.0
+versao = 1.1
+pasta = Games\Sonic 3 AIR
+programa = default.xex
+endereco = https://github.com/MDashK/sonic3air-xbox360/releases/download/v1.1/sonic3air_xbox360_v1.1.zip
+tamanho = 6842550
+aberto = 14542567
+sha256 = fd644a562f6a7f0dcff7fa90cec618d2fa5da1d51933370d8d480d38d83ac06a
+arte = 1
+
+[starfox64]
+nome = Star Fox 64
+tipo = port
+origem = descompilado
+grupo = Tiro
+frase = O clássico do Nintendo 64 em versão nativa, pelo port Starship.
+precisa = a sua ROM americana de Star Fox 64
+falta = a ROM do jogo
+dica = Serve a versão americana 1.0 ou 1.1, em .z64. Copie para a pasta do port.
+arquivo = *.z64
+projeto = xenosworks/starship-xenon
+autor = xenosworks
+licenca = CC0
+versao = 0.2.1.0
+pasta = Games\starship
+programa = starship.xex
+endereco = https://github.com/xenosworks/starship-xenon/releases/download/xenon-0.2.1.0/starship-0.2.1.0.zip
+tamanho = 6793785
+aberto = 16628348
+sha256 = b41c2d8ce53ad5d8386b47c5042114c8b14cc04d0ebd922fb4799c514244eed6
+arte = 1
+
+[twilight]
+nome = Zelda: Twilight Princess
+tipo = port
+origem = descompilado
+grupo = Ação e aventura
+frase = A aventura do GameCube em 720p, pelo port Dusklight. Ainda em teste.
+precisa = o seu disco de GameCube, em .iso
+falta = o arquivo dusklight.iso
+dica = É a versão americana, em .iso inteiro, sem compactar. Mude o nome para dusklight.iso.
+arquivo = dusklight.iso
+projeto = xenosworks/dusklight-xenon
+autor = xenosworks
+licenca = CC0
+versao = 0.1.2.0
+pasta = Games\dusklight
+programa = dusklight.xex
+endereco = https://github.com/xenosworks/dusklight-xenon/releases/download/xenon-0.1.2.0/dusklight-0.1.2.0.zip
+tamanho = 21383805
+aberto = 44488749
+sha256 = 8d74eacc232e3bb21ce7776e1d58eb4fccdb27cedff9ea1f55b40c38ca0a70cf
+arte = 1
+
+[ctr]
+nome = Crash Team Racing
+tipo = port
+origem = descompilado
+grupo = Corrida
+frase = A corrida do Crash inteira, em 720p, tela larga e 60 quadros.
+precisa = o seu disco de PS1, em .bin
+falta = o .bin do disco
+dica = Copie o .bin e o .cue da versão americana. Na primeira vez ele converte e precisa de 610 MB livres.
+arquivo = *.bin|assets\ctr-u.bin
+projeto = dougieprishpreed/ctr360
+autor = dougieprishpreed
+licenca = GPL 3.0
+versao = 1.0.5
+pasta = Games\ctr360
+programa = default.xex
+endereco = https://github.com/dougieprishpreed/ctr360/releases/download/v1.0.5/CTR360-Xbox360-1.0.5.0.zip
+tamanho = 1419558
+aberto = 5209778
+sha256 = 7c0d0936ff82f42cb4e1ddb3ce449d6392113ece2cf95fb5face4b507eeb2f3f
+arte = 1
+
+[dinoblock]
+nome = Dino Block Stacker
+tipo = port
+grupo = Quebra-cabeça
+frase = Blocos de combinar em até quatro controles, na rede de casa e na internet.
+precisa = a sua ROM de Tetris Attack
+falta = o arquivo game.sfc
+dica = É a ROM do Super Nintendo, de 1 MB e sem cabeçalho. Mude o nome para game.sfc.
+arquivo = game.sfc
+projeto = sirdankz/Dino-Block-Stacker
+autor = sirdankz
+licenca = GPL 3.0
+versao = 1.3.0
+pasta = Games\DinoBlockStacker
+programa = default.xex
+endereco = https://github.com/sirdankz/Dino-Block-Stacker/releases/download/v1.3.0/DinoBlockStacker-v1.2.9-Xbox360.zip
+tamanho = 32128560
+aberto = 57746167
+sha256 = 007774bfbc31bbdab7aa3854fee26776d0399987ef3c1f49dc1edb517a3a63fd
+arte = 1
+
+[tsukihime]
+nome = Tsukihime
+tipo = port
+grupo = Ação e aventura
+frase = A visual novel da TYPE-MOON, na tradução para o inglês da Mirror Moon.
+precisa = o seu Tsukihime da Mirror Moon
+falta = os arquivos do jogo
+dica = Copie tudo da pasta do jogo, como nscript.dat e arc.sar, para a pasta do port.
+arquivo = nscript.dat
+projeto = Scrazeloppe/tsukihime-x360
+autor = Scrazeloppe
+licenca = GPL 2.0
+versao = 1.0
+pasta = Games\Tsukihime
+programa = default.xex
+endereco = https://github.com/Scrazeloppe/tsukihime-x360/releases/download/v1.0/Tsukihime-360-GOD-Kit.zip
+tamanho = 2325669
+aberto = 4993899
+sha256 = 89c3a0779c656eb0228459ae61f93bc96fe3a6fd726ea5b8283afa613f77689d
+arte = 1
+
+[xvy]
+nome = XvY
+tipo = port
+grupo = Tiro
+frase = Combate aéreo para dois jogadores, com a tela dividida que se mexe.
+projeto = louvenarde/xvy
+autor = louvenarde
+licenca = MIT
+versao = 1.4.1
+pasta = Games\XvY
+programa = default.xex
+endereco = https://github.com/louvenarde/xvy/releases/download/v1.4.1/BUILD_X360.zip
+tamanho = 117959379
+aberto = 179517736
+sha256 = c7dacafb72d0a576bcff26b596136bb1c2eaedbf03bdad03afa109989afd7dae
+arte = 1
+
+[mugen]
+nome = MUGEN360
+tipo = port
+grupo = Luta
+frase = Motor de luta que lê personagens de MUGEN. Já vem com o Kung Fu Man.
+projeto = jfernan123/IKEMEN-GO-360
+autor = jfernan123
+licenca = não informada
+versao = 2026.10.19-1025
+pasta = Games\MUGEN360
+programa = default.xex
+endereco = https://github.com/jfernan123/IKEMEN-GO-360/releases/download/xbox-2026.10.19-1025/mugen360_360.zip
+tamanho = 21429680
+aberto = 26638081
+sha256 = f318eef730641988cb3bc4dd5d5646211d2044dd0526d5885b55b3ad1a983fb7
+arte = 1
+
+[sonicr]
+nome = Sonic R
+tipo = port
+origem = descompilado
+grupo = Corrida
+frase = A corrida a pé do Sonic, da versão de PC de 1998.
+precisa = os arquivos do seu Sonic R de PC
+falta = os arquivos do jogo
+dica = Converta antes no PC: o conversor vem no pacote, na página MDashK/sonic-r-xbox360 do GitHub.
+arquivo = DATA\*
+projeto = MDashK/sonic-r-xbox360
+autor = MDashK
+licenca = ver a página do projeto
+versao = 1.0
+pasta = Games\SonicR
+programa = default.xex
+dentro = Xbox360
+endereco = https://github.com/MDashK/sonic-r-xbox360/releases/download/v1.0/SonicR_X360-v1.0.zip
+tamanho = 5780294
+aberto = 1613824
+sha256 = 44865d1b58e9aea23a7388f306fed4d3ad11b628a1974d090c1ebc20651697a9
+arte = 1
+
+[cvs2]
+nome = Capcom vs. SNK 2
+tipo = port
+origem = descompilado
+grupo = Luta
+frase = O encontro dos lutadores da Capcom e da SNK, da versão de Dreamcast.
+precisa = o seu disco japonês de Dreamcast
+falta = a pasta disc
+dica = Extraia no PC com o cvs2-extract, da página MDashK/cvs2-naomi-dc do GitHub, e copie a pasta disc.
+arquivo = disc\*
+projeto = MDashK/cvs2-naomi-dc
+autor = MDashK
+licenca = AGPL 3.0
+versao = 1.10
+pasta = Games\CVS2
+programa = default.xex
+dentro = CVS2
+endereco = https://github.com/MDashK/cvs2-naomi-dc/releases/download/v1.10/CvS2-X360-v1.00.zip
+tamanho = 7878986
+aberto = 6533120
+sha256 = 668e5b414c7372eb29c06d83a4bba2abc2579e815921282358e0f69bff5616a4
+arte = 1
+
+[budokai3]
+nome = DBZ: Budokai Tenkaichi 3
+tipo = port
+origem = descompilado
+grupo = Luta
+frase = O jogo de luta do Goku no Xbox, com até quatro jogadores na mesma tela.
+precisa = o seu disco americano de PS2, em .iso
+falta = o .iso do jogo
+dica = É a versão SLUS-21678. Copie o .iso para a pasta do port, que prepara o jogo na primeira vez.
+arquivo = *.iso|data\*
+projeto = Lucas-Tito/bt3xbx
+autor = Lucas-Tito
+licenca = AGPL 3.0
+versao = 1.2.3
+pasta = Games\bt3-x360
+programa = default.xex
+dentro = bt3-x360
+endereco = https://github.com/Lucas-Tito/bt3xbx/releases/download/bt3-x360-v1.2.3/bt3-x360-1.2.3.zip
+tamanho = 15275110
+aberto = 2019848
+sha256 = 9da0acf29be2a357c9f435a955f704acf6382d96792076ab4d9ba2b473a4946e
+arte = 1
+
+[killer]
+nome = Killer Instinct 1 e 2
+tipo = port
+grupo = Luta
+frase = Os dois fliperamas no mesmo programa, com treino e golpes finais.
+precisa = as suas ROMs e discos do fliperama
+falta = os arquivos do jogo
+dica = Copie kinst.zip e kinst\kinst.chd para a pasta do port. Para o segundo, kinst2.zip e o disco dele.
+arquivo = kinst.zip|kinst2.zip
+projeto = Matherzinho/Killer-Box-360
+autor = Matherzinho
+licenca = MIT
+versao = 1.0
+pasta = Games\KillerInstinct
+programa = default.xex
+gravar = default.xex
+criar = kinst
+endereco = https://github.com/Matherzinho/Killer-Box-360/releases/download/teste23/KillerInstinct.xex
+tamanho = 21377024
+aberto = 21377024
+sha256 = c2427be0cbc96840dfd0dc6e7005f23373b9a7d6e12f9e7566685c1e2370ced2
+arte = 1
+
+[segarally]
+nome = Sega Rally 1995
+tipo = port
+origem = descompilado
+grupo = Corrida
+frase = O rali do fliperama em versão nativa, com partidas pela internet.
+precisa = a sua ROM do fliperama, srallyc.zip
+falta = o arquivo srallyc.zip
+dica = Copie o srallyc.zip para a pasta do port, ao lado do default.xex.
+arquivo = srallyc.zip
+projeto = wanszai/Sega-Rally-Championship-1995
+autor = wanszai
+licenca = não informada
+versao = 0.0.6
+pasta = Games\SegaRally
+programa = default.xex
+endereco = https://github.com/wanszai/Sega-Rally-Championship-1995/releases/download/0.0.6/SegaRally-x360-0.0.6.zip
+tamanho = 8581095
+aberto = 10494863
+sha256 = cf802e97c3018450f5f48cc01b9d517fc1e40f0c9462fefbd9e3442cf667bda9
+arte = 1
+
+[ridge]
+nome = Ridge Racer Collection
+tipo = port
+grupo = Corrida
+frase = Ridge Racer 1 e 2 e Rave Racer, com até 8 pessoas pela internet.
+precisa = as suas ROMs dos três fliperamas
+falta = as ROMs do jogo
+dica = Em roms: namcoc71, namcoc74, raverace, ridgera2, ridgerac e ridgeracb, todos em .zip.
+arquivo = roms\*
+projeto = wanszai/Ridge-Racer-Collection
+autor = wanszai
+licenca = não informada
+versao = 1.1.1
+pasta = Games\RidgeRacerCollection
+programa = default.xex
+endereco = https://github.com/wanszai/Ridge-Racer-Collection/releases/download/1.1.1/RidgeRacerCollectionX360_1.1.1.zip
+tamanho = 9885130
+aberto = 37149971
+sha256 = ca58bfa1ae8517e5971c1429a21a2e957444f6e238963617054d03874fa22f8b
+arte = 1
+
+[daytona2]
+nome = Daytona USA 2
+tipo = port
+origem = descompilado
+grupo = Corrida
+frase = A Power Edition do fliperama, em tela larga e com partidas pela internet.
+precisa = a sua ROM do fliperama, dayto2pe.zip
+falta = o arquivo dayto2pe.zip
+dica = Copie o dayto2pe.zip para a pasta do port. O daytona2.zip e o scud.zip são opcionais.
+arquivo = dayto2pe.zip
+projeto = wanszai/DaytonaUSA2
+autor = wanszai
+licenca = não informada
+versao = 0.0.18
+pasta = Games\DaytonaUSA2
+programa = default.xex
+endereco = https://github.com/wanszai/DaytonaUSA2/releases/download/0.0.18/DaytonaUSA2-0.0.18-X360.zip
+tamanho = 10037815
+aberto = 10325031
+sha256 = c89209bf11b544352215c37e083e1a9ce7e45bc72a9c930e58c24199692f778a
+arte = 1
+
+[scud]
+nome = Scud Race
+tipo = port
+origem = descompilado
+grupo = Corrida
+frase = A corrida de GT da Sega que nunca saiu do fliperama.
+precisa = a sua ROM do fliperama, scud.zip
+falta = o arquivo scud.zip
+dica = Copie o scud.zip para a pasta do port, ao lado do default.xex.
+arquivo = scud.zip
+projeto = wanszai/Scud-Race
+autor = wanszai
+licenca = não informada
+versao = 0.0.17
+pasta = Games\ScudRace
+programa = default.xex
+endereco = https://github.com/wanszai/Scud-Race/releases/download/0.0.17/ScudRace-X360.zip
+tamanho = 7650481
+aberto = 9994768
+sha256 = 63670afa8715b3a82c2b7f3f45e817ce1dfac9584060965bf90526b7047a0a68
+arte = 1
+
+[vfighter]
+nome = Virtua Fighter
+tipo = port
+grupo = Luta
+frase = O primeiro jogo de luta em 3D, em tela larga e 60 quadros.
+precisa = a sua ROM do fliperama, vf.zip
+falta = o arquivo vf.zip
+dica = Copie o vf.zip para a pasta roms. Na primeira vez, escolha o HD para salvar.
+arquivo = roms\vf.zip
+projeto = wanszai/Virtua-Fighter---Xbox360
+autor = wanszai
+licenca = não informada
+versao = 1.0.2
+pasta = Games\VirtuaFighter
+programa = default.xex
+criar = roms
+endereco = https://github.com/wanszai/Virtua-Fighter---Xbox360/releases/download/1.0.2/VirtuaFighter.zip
+tamanho = 7528893
+aberto = 17794278
+sha256 = c0fa4a9b6850a7b56de837dec6c4316385458c5a2868c6e54c596d82e5243e6e
+arte = 1
+
+[vracing]
+nome = Virtua Racing
+tipo = port
+grupo = Corrida
+frase = A corrida em polígonos da Sega, em tela larga, com volante e vibração.
+precisa = a sua ROM do fliperama, vr.zip
+falta = o arquivo vr.zip
+dica = Copie o vr.zip para a pasta roms, dentro da pasta do port.
+arquivo = roms\vr.zip
+projeto = wanszai/Virtua-Racing---Xbox360
+autor = wanszai
+licenca = não informada
+versao = 1.0.3
+pasta = Games\VirtuaRacing
+programa = default.xex
+criar = roms
+endereco = https://github.com/wanszai/Virtua-Racing---Xbox360/releases/download/1.0.3/XBOX360-VirtuaRacing103.zip
+tamanho = 7957840
+aberto = 18282059
+sha256 = 2404ab574ed49a0279f2537b4fe801c1f96d18e211903387cf6d41206b678c47
+arte = 1
+
+[neonklein]
+nome = Neon Klein
+tipo = port
+grupo = Tiro
+frase = Nave, formas psicodélicas e música eletrônica, em português.
+projeto = kleindream/NeonKlein
+autor = kleindream
+licenca = MIT
+versao = 5.0
+pasta = Games\NeonKlein
+programa = default.xex
+endereco = https://github.com/kleindream/NeonKlein/releases/download/v5.0/NeonKlein1.0FULL-XBOX360andPC.zip
+tamanho = 98477712
+aberto = 105577939
+sha256 = bf777d06553f2035bd772799b19e9fde1b5c15f7a9329000ed091ea4e5f0f82a
+arte = 1
+
+[360rdle]
+nome = 360rdle
+tipo = port
+grupo = Quebra-cabeça
+frase = Uma palavra em inglês por dia, em seis tentativas.
+projeto = radmanplays/360rdle
+autor = radmanplays
+licenca = GPL 3.0
+versao = nightly-cd32eef
+pasta = Games\360rdle
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/radmanplays/360rdle/releases/download/nightly-cd32eef/360rdle.xex
+tamanho = 765952
+aberto = 765952
+sha256 = fdca53d234aff562290a54fc5d740726168346f35864d9fafa19e51606863517
+arte = 1
+
+[quake3]
+nome = Quake III Arena
+tipo = port
+grupo = Tiro
+frase = O tiro de arena com bots, rede local e servidores na internet.
+precisa = os arquivos do seu Quake III
+falta = os arquivos do Quake III
+dica = Copie os arquivos .pk3 da pasta baseq3 do seu jogo para a pasta baseq3.
+arquivo = baseq3\*.pk3
+projeto = Mayo1970/ioQuake360
+autor = Mayo1970
+licenca = GPL 2.0
+versao = 1.0
+pasta = Games\ioquake360
+programa = default.xex
+gravar = default.xex
+criar = baseq3
+endereco = https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360.xex
+tamanho = 5218304
+aberto = 5218304
+sha256 = 7c74acb3b812461286711c259470892beda4209caa96b526040a30444fd30126
+arte = 1
+
+[harissadc]
+nome = HarissaDC
+tipo = emulador
+grupo = Sega
+frase = Dreamcast e os fliperamas NAOMI e Atomiswave. Não precisa de BIOS.
+precisa = os seus jogos de Dreamcast
+falta = os seus jogos de Dreamcast
+dica = Use as cópias dos seus discos, em .gdi, .cue ou .chd, na pasta games.
+arquivo = games\*
+projeto = kernel64/HarissaDC
+autor = kernel64
+licenca = ver a página do projeto
+versao = 0.5.3
+pasta = Games\HarissaDC
+programa = default.xex
+criar = games
+dentro = HarissaDC
+endereco = https://github.com/kernel64/HarissaDC/releases/download/v0.5.3/HarissaDC-0.5.3.zip
+tamanho = 36512300
+aberto = 36958877
+sha256 = ead76e36688e2fa71d4c9805479b9d562a5975eb3dcc7e72578aafa420232105
+arte = 1
+
+[harissacube]
+nome = HarissaCube
+tipo = emulador
+grupo = Nintendo
+frase = GameCube, e alguns jogos de Wii. Ainda no começo: vários ficam lentos.
+precisa = os seus jogos de GameCube e Wii
+falta = os seus jogos de GameCube
+dica = Use as cópias dos seus discos, em .iso, .rvz ou .wbfs, na pasta games.
+arquivo = games\*
+projeto = kernel64/HarissaCube
+autor = kernel64
+licenca = GPL 2.0
+versao = 0.2.2-beta
+pasta = Games\HarissaCube
+programa = default.xex
+criar = games
+endereco = https://github.com/kernel64/HarissaCube/releases/download/v0.2.2-beta/HarissaCube-0.2.2-beta.zip
+tamanho = 5930314
+aberto = 6021855
+sha256 = 9b3b6a8822dbf2ee47ffc777323aae1102f4998a250d0fcdf694e2dd09bd3c45
+arte = 1
+
+[salvia]
+nome = Salvia
+tipo = emulador
+grupo = Vários consoles
+frase = Mais de 30 sistemas num lugar só, do Atari ao PlayStation. Use os seus jogos.
+projeto = danibiker/Salvia
+autor = danibiker
+licenca = AGPL 3.0
+versao = 1.1.3
+pasta = Games\Salvia
+programa = default.xex
+endereco = https://github.com/danibiker/Salvia/releases/download/v1.1.3/Salvia-360.zip
+tamanho = 222690138
+aberto = 248368945
+sha256 = f787e2a8f711d20e4289caf48b9df6896948a1dff7f79d35a52f5cd5fbc8f3a4
+arte = 1
+
+[laika64]
+nome = LAIKA 64
+tipo = emulador
+grupo = Nintendo
+frase = Nintendo 64 com capas, texturas em HD, salas na internet e menus em português.
+precisa = os seus jogos de Nintendo 64
+falta = os seus jogos de N64
+dica = Use as cópias dos seus próprios cartuchos, na pasta roms.
+arquivo = roms\*
+projeto = ErickaguirreD/Laika64
+autor = ErickaguirreD
+licenca = GPL 2.0
+versao = 3.8
+pasta = Games\LAIKA 64
+programa = default.xex
+criar = roms
+endereco = https://github.com/ErickaguirreD/Laika64/releases/download/v3.8/LAIKA.64-3.8.zip
+tamanho = 79248089
+aberto = 80495274
+sha256 = b3bb4fe7f216e49d0f951032ccac2ae00dfb6096d7e7db43db9e412fcba50651
+arte = 1
+
+[fce360]
+nome = FCE360 Enhanced
+tipo = emulador
+grupo = Nintendo
+frase = Nintendinho com busca, favoritos, voltar no tempo e scripts em Lua.
+precisa = os seus jogos de NES
+falta = os seus jogos de NES
+dica = Use as cópias dos seus próprios cartuchos, na pasta roms.
+arquivo = roms\*
+projeto = frankischilling/fce360-enhanced
+autor = frankischilling
+licenca = GPL 3.0
+versao = 0.8.11
+pasta = Games\fceux
+programa = fceux.xex
+criar = roms
+endereco = https://github.com/frankischilling/fce360-enhanced/releases/download/fce360-enhanced0-8-11/FCE360-Enhanced-0.8.11-xex.zip
+tamanho = 11989783
+aberto = 14283398
+sha256 = 67bf6567bb267934fa5463b23a462c48a6a096da7e973ab10ba1c09a2b579956
+arte = 1
+
+[snes360]
+nome = Snes360 Enhanced
+tipo = emulador
+grupo = Nintendo
+frase = Super Nintendo com busca, favoritos e códigos de Game Genie.
+precisa = os seus jogos de Super Nintendo
+falta = os seus jogos de SNES
+dica = Use as cópias dos seus próprios cartuchos, na pasta Roms.
+arquivo = Roms\*
+projeto = frankischilling/snes360-enhanced
+autor = frankischilling
+licenca = GPL 3.0
+versao = 0.40
+pasta = Games\Snes360
+programa = Snes360.xex
+criar = Roms
+endereco = https://github.com/frankischilling/snes360-enhanced/releases/download/0.40/snes360-enhanced.v0.40.zip
+tamanho = 11748757
+aberto = 13067777
+sha256 = 2274cac8826182fc9eaf6ef9fd49b96148159363aae89ea96e72e54e50da15be
+arte = 1
+
+[mypsp]
+nome = PPSSPP 360
+tipo = emulador
+grupo = PlayStation
+frase = O emulador de PSP mais conhecido, na versão 2.0.1 para o Xbox 360.
+precisa = os seus jogos de PSP
+falta = os seus jogos de PSP
+dica = Copie os .iso ou .cso dos seus jogos para ppsspp, data, PSP, GAME.
+arquivo = ppsspp\data\PSP\GAME\*
+projeto = dev-Ali2008/my-psp360
+autor = dev-Ali2008
+licenca = GPL 2.0
+versao = 2.0.1
+pasta = Games\my-psp360
+programa = default.xex
+criar = ppsspp\data\PSP\GAME
+endereco = https://github.com/dev-Ali2008/my-psp360/releases/download/2.0.1/my-psp360.zip
+tamanho = 22317424
+aberto = 44794484
+sha256 = 9b35ccec913c98b309b8e0988dcf1d61e218053e250e79033943574ef2a1756a
+arte = 1
+
+[advanxe]
+nome = AdvanXe360
+tipo = emulador
+grupo = Nintendo
+frase = Game Boy, Color e Advance, com capas baixadas sozinhas.
+precisa = os seus jogos de Game Boy
+falta = os seus jogos de Game Boy
+dica = Use as cópias dos seus próprios cartuchos, na pasta carts.
+arquivo = carts\*
+projeto = ZenithUzu/AdvanXe360
+autor = ZenithUzu
+licenca = GPL 2.0
+versao = 1.0.0
+pasta = Games\vbam
+programa = vbam.xex
+criar = carts
+endereco = https://github.com/ZenithUzu/AdvanXe360/releases/download/AdvanXe360v1.0.0/AdvanXe360-v1.0.0.zip
+tamanho = 6983086
+aberto = 7000959
+sha256 = f463265232309e23e27438bab8ec15a7dfa7a7c408f2c0a33440e195d3b50d56
+arte = 1
+
+[amiga360]
+nome = Amiga360
+tipo = emulador
+grupo = Computadores
+frase = O computador Amiga completo, com teclado, mouse e disquetes.
+precisa = o Kickstart e os disquetes do seu Amiga
+falta = o arquivo kick.rom
+dica = Copie o Kickstart do seu Amiga, com o nome kick.rom, para a pasta Kickstart. Os disquetes vão em Roms.
+arquivo = Kickstart\kick.rom
+projeto = mLoaDs/Amiga360
+autor = mLoaDs
+licenca = não informada
+versao = 1.0
+pasta = Games\Amiga360
+programa = Amiga360.xex
+criar = Roms
+endereco = https://github.com/mLoaDs/Amiga360/releases/download/Amiga360/Amiga360-v1.0.zip
+tamanho = 23488506
+aberto = 24033173
+sha256 = 872cfa1084dbd5c6b95c5663de4cbe1cb6b2d2c6cc3d559b3cf9b41c14d948e4
+arte = 1
+
+[dosbox]
+nome = DOSBox
+tipo = emulador
+grupo = Computadores
+frase = Programas e jogos de MS-DOS, com teclado USB ou chatpad.
+precisa = os seus jogos de MS-DOS
+falta = os seus jogos de DOS
+dica = Cada jogo vai numa pasta dentro de DOS.
+arquivo = DOS\*
+projeto = mLoaDs/DOSXBox360
+autor = mLoaDs
+licenca = não informada
+versao = 0.74
+pasta = Games\DOSBox
+programa = DOSBox.xex
+criar = DOS
+endereco = https://github.com/mLoaDs/DOSXBox360/releases/download/DOSXBox360/DOSXBox360-0.74-v1.zip
+tamanho = 10191231
+aberto = 10200389
+sha256 = 263de1c96274fd5a1c3fe0acb1ae418fbbc4aa1b817d370e14a1a1946c598c6f
+arte = 1
+
+[fbanext]
+nome = FBANext
+tipo = emulador
+grupo = Fliperama
+frase = Fliperamas da Capcom, SNK, Sega, Cave e muitos outros.
+precisa = as suas ROMs de fliperama
+falta = as suas ROMs
+dica = Use as ROMs do conjunto 0.2.97 na pasta roms. As de Neo Geo pedem o neogeo.zip.
+arquivo = roms\*
+projeto = mLoaDs/FBANext360
+autor = mLoaDs
+licenca = não informada
+versao = 0.2.97.31
+pasta = Games\FBANext
+programa = FBANext.xex
+criar = roms
+dentro = FBANext360
+endereco = https://github.com/mLoaDs/FBANext360/releases/download/v0.2.97.31/FBANext.v0.2.97.31.zip
+tamanho = 25612218
+aberto = 27899744
+sha256 = 33a9b8f5f198b9757f46ee0a24879b38060704a23c968da3accc19d85d05578b
+arte = 1
+
+[mame]
+nome = MAME 0.72
+tipo = emulador
+grupo = Fliperama
+frase = Milhares de fliperamas antigos, com até quatro jogadores e trapaças.
+precisa = as suas ROMs de fliperama
+falta = as suas ROMs
+dica = Só funcionam as ROMs do conjunto 0.72, na pasta roms.
+arquivo = roms\*
+projeto = mLoaDs/MAME360
+autor = mLoaDs
+licenca = não informada
+versao = 11
+pasta = Games\mame_0.72
+programa = mame_0.72.xex
+criar = roms
+endereco = https://github.com/mLoaDs/MAME360/releases/download/MAME%2CMAME0.72%2CXBox360%2CMAME360/MAME72_Release11.zip
+tamanho = 38603743
+aberto = 58046392
+sha256 = 8981a09a951cc66a19a93eab57921278d26f5923e9f25735421e96e3b5b0a686
+arte = 1
+
+[openbor]
+nome = OpenBOR
+tipo = emulador
+grupo = Fliperama
+frase = Jogos de briga de rua feitos por fãs, de até quatro jogadores.
+precisa = os jogos de OpenBOR, em .pak
+falta = os jogos em .pak
+dica = Muitos são grátis em chronocrash.com. Copie os .pak para a pasta Paks.
+arquivo = Paks\*.pak
+projeto = mLoaDs/OpenBOR360
+autor = mLoaDs
+licenca = BSD
+versao = 3.0
+pasta = Games\OpenBOR360
+programa = default.xex
+criar = Paks
+endereco = https://github.com/mLoaDs/OpenBOR360/releases/download/OpenBORv3.0/OpenBOR360.zip
+tamanho = 10464472
+aberto = 10485214
+sha256 = cb26f0b0e9e12fea5ff917c26770e5c029191c341d0903cda334bab5fbf166eb
+arte = 1
+
+[scummvm]
+nome = ScummVM
+tipo = emulador
+grupo = Computadores
+frase = Aventuras de apontar e clicar, como Monkey Island e Day of the Tentacle.
+precisa = as suas aventuras de PC
+falta = os arquivos dos jogos
+dica = Cada jogo vai numa pasta dentro de games. Há jogos grátis em scummvm.org.
+arquivo = games\*
+projeto = mLoaDs/ScummVM360
+autor = mLoaDs
+licenca = GPL 2.0
+versao = 1.4.1
+pasta = Games\ScummVM
+programa = default.xex
+criar = games
+endereco = https://github.com/mLoaDs/ScummVM360/releases/download/ScummVM/ScummVM-1.4.1.zip
+tamanho = 26010968
+aberto = 35925586
+sha256 = c2025a4c5d816f34999ddca465fa7d47cade823db75127699bf3a500e9603655
+arte = 1
+
+[multiplex]
+nome = Multiplex 360
+tipo = programa
+grupo = Vídeo e TV
+frase = Os seus filmes e séries do Plex, em até 1080p e com perfis.
+projeto = HG-ERIK/multiplex360
+autor = HG-ERIK
+licenca = GPL 3.0
+versao = 0.5
+pasta = Apps\Multiplex360
+programa = default.xex
+endereco = https://github.com/HG-ERIK/multiplex360/releases/download/v0.5/Multiplex360-0.5.zip
+tamanho = 10203519
+aberto = 12243158
+sha256 = dcae3c63618c55afacad01da310bb2b64a7ff2af520658f06a9195b223dd0172
+arte = 1
+
+[plexbox]
+nome = PlexBOX
+tipo = programa
+grupo = Vídeo e TV
+frase = Outro cliente de Plex, ainda no começo.
+projeto = chrisdlb1/PlexBOX-Releases
+autor = chrisdlb1
+licenca = GPL 3.0
+versao = 0.8.1
+pasta = Apps\PlexBOX
+programa = PlexBOX.xex
+endereco = https://github.com/chrisdlb1/PlexBOX-Releases/releases/download/v0.8.1/PlexBOX-0.8.1.zip
+tamanho = 6477616
+aberto = 6646715
+sha256 = dbc436772a649572206faa94fa8ba86187069f9832841b6b0b31cc495a910368
+arte = 1
+
+[jelly]
+nome = JellyX360
+tipo = programa
+grupo = Vídeo e TV
+frase = Os vídeos do seu servidor Jellyfin, em português.
+projeto = WillAcris/JellyX360
+autor = WillAcris
+licenca = MIT
+versao = 0.2.0
+pasta = Apps\JellyX360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/WillAcris/JellyX360/releases/download/v0.2.0/jellyx360.xex
+tamanho = 651264
+aberto = 651264
+sha256 = 93f243ae6327ae6125dc0770c849656ad6dc1f3c1fc028ea14cdb9671689d993
+arte = 1
+
+[nuvio]
+nome = NUVIO
+tipo = programa
+grupo = Vídeo e TV
+frase = Catálogo de filmes e séries com a sua conta Nuvio. Experimental.
+projeto = heltindev/NuvioXbox360
+autor = heltindev
+licenca = Apache 2.0
+versao = 1.0.0
+pasta = Apps\NUVIO
+programa = NUVIO.xex
+endereco = https://github.com/heltindev/NuvioXbox360/releases/download/v1.0.0/NUVIO-v1.0.0-Xbox360.zip
+tamanho = 10791366
+aberto = 10837970
+sha256 = 43ffa66783b6a748216f00d74edfe750994d0faaabb101df8678cc3e30c7e3a5
+arte = 1
+
+[tubebox]
+nome = TubeBox360
+tipo = programa
+grupo = Vídeo e TV
+frase = YouTube em até 1080p, sem PC e sem conta.
+projeto = deadplayerssuportt-glitch/TubeBox360
+autor = deadplayerssuportt-glitch
+licenca = GPL 3.0
+versao = 1.3
+pasta = Apps\TubeBox360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/deadplayerssuportt-glitch/TubeBox360/releases/download/v1.3/default.xex
+tamanho = 8892416
+aberto = 8892416
+sha256 = 665bcc526650e60a70b0882248856c110d392b33019facc3d284c016456b9d0b
+arte = 1
+
+[replay]
+nome = Replay 360 Ultra
+tipo = programa
+grupo = Vídeo e TV
+frase = YouTube e YouTube Music com a sua conta, Shorts e controle pelo celular.
+projeto = samueljoseramosgomez/tube360-ultra
+autor = samueljoseramosgomez
+licenca = PolyForm Strict
+versao = 9.0.0
+pasta = Apps\Replay360
+programa = default.xex
+endereco = https://github.com/samueljoseramosgomez/tube360-ultra/releases/download/v9.0.0/Replay360-Ultra-Ver-9.0.0.zip
+tamanho = 23528191
+aberto = 41430978
+sha256 = 2bc780b9907e301dce5a67dc24c1b75dcb3894f646f9414b38782db24ec613af
+arte = 1
+
+[iptv]
+nome = IPTV360 Player
+tipo = programa
+grupo = Vídeo e TV
+frase = TV ao vivo, filmes e séries da sua própria lista M3U ou Xtream.
+projeto = reinaldorocha/IPTV360Player
+autor = reinaldorocha
+licenca = não informada
+versao = 0.1.2
+pasta = Apps\IPTV360Player
+programa = default.xex
+dentro = IPTV360Player
+endereco = https://github.com/reinaldorocha/IPTV360Player/releases/download/v0.1.2/IPTV360Player-v0.1.2-Xbox360-install.zip
+tamanho = 9942474
+aberto = 17979637
+sha256 = 44abbb58a10626c1230331135605d6a3f8ccee2157c88910fa35dd807bac17fd
+arte = 1
+
+[shmees]
+nome = Shmees Media Center
+tipo = programa
+grupo = Vídeo e TV
+frase = Os seus vídeos do HD e do pendrive com pôsteres. Procura em Movies e TV Shows.
+projeto = ShmeeMcgee/ShmeesMediaCenter
+autor = ShmeeMcgee
+licenca = ver a página do projeto
+versao = 0.5.0
+pasta = Apps\ShmeesMediaCenter
+programa = ShmeesMediaCenter.xex
+dentro = Homebrew\ShmeesMediaCenter
+endereco = https://github.com/ShmeeMcgee/ShmeesMediaCenter/releases/download/v0.5.0/ShmeesMediaCenter-0.5.0.zip
+tamanho = 2916506
+aberto = 5975764
+sha256 = c71f8536e8f4d70fe7c6ce64e395dde67aba3bb57616d5a011abcb9260ad11b2
+arte = 1
+
+[gpuplayer]
+nome = GPU Player 360
+tipo = programa
+grupo = Vídeo e TV
+frase = Toca vídeos do HD e do pendrive usando a placa de vídeo do Xbox.
+projeto = HG-ERIK/gpu-player-360
+autor = HG-ERIK
+licenca = GPL 3.0
+versao = 1.0
+pasta = Apps\GPUPlayer360
+programa = default.xex
+endereco = https://github.com/HG-ERIK/gpu-player-360/releases/download/v1.0/GPUPlayer360-1.0.zip
+tamanho = 9055094
+aberto = 11095224
+sha256 = 7df7805ca1b590fc68a4ec1c99d6c40cd48575ca858f809ea748c06ee2700ea3
+arte = 1
+
+[360dvd]
+nome = 360DVD
+tipo = programa
+grupo = Vídeo e TV
+frase = Toca DVDs de filme e CDs de música, com os menus do disco.
+projeto = GOffrier-DEV/360DVD
+autor = GOffrier-DEV
+licenca = GPL 2.0
+versao = 1.7.0
+pasta = Apps\360DVD
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/GOffrier-DEV/360DVD/releases/download/v1.7.0/360DVD.xex
+tamanho = 11608064
+aberto = 11608064
+sha256 = c45029f73d8ced6844a7ff2f24899924e92b15a89861670075abe1b3e5f203ca
+arte = 1
+
+[xenonnow]
+nome = XenonNow
+tipo = programa
+grupo = Streaming
+frase = GeForce NOW no Xbox. A NVIDIA não autoriza programas assim: use uma conta reserva.
+projeto = PrincessGhostface/XenonNow
+autor = PrincessGhostface
+licenca = MIT
+versao = 0.1.9
+pasta = Apps\XenonNow
+programa = default.xex
+endereco = https://github.com/PrincessGhostface/XenonNow/releases/download/v0.1.9/XenonNow-v0.1.9.zip
+tamanho = 2337483
+aberto = 2342912
+sha256 = e4be4852b3f8747828945d2f27dd558c5ae27ae4bab2b82f24352725f498f05a
+arte = 1
+
+[opennow]
+nome = OpenNOW
+tipo = programa
+grupo = Streaming
+frase = GeForce NOW em 720p e 30 quadros. A NVIDIA não autoriza: use uma conta reserva.
+projeto = ArchUserDesu/opennow360
+autor = ArchUserDesu
+licenca = não informada
+versao = 0.1.0
+pasta = Apps\OpenNOW
+programa = default.xex
+endereco = https://github.com/ArchUserDesu/opennow360/releases/download/v0.1.0/OpenNOW-Xbox360.zip
+tamanho = 5061698
+aberto = 5145060
+sha256 = 1dd1bf4f041d84cab69616f94eaea6f5c26500475a9574c0b73d1aafd5be88ab
+arte = 1
+
+[moonlight]
+nome = Moonlight 360
+tipo = programa
+grupo = Streaming
+frase = Os jogos do seu PC na TV, pela rede de casa. Precisa do Sunshine no PC.
+projeto = everythings-gonna-be-alright/moonlight360
+autor = everythings-gonna-be-alright
+licenca = GPL 3.0
+versao = 0.6.1
+pasta = Apps\Moonlight360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/everythings-gonna-be-alright/moonlight360/releases/download/v0.6.1/moonlight360.xex
+tamanho = 7593984
+aberto = 7593984
+sha256 = 9692342f3e857aaffa3508a7ace9a8b67f2e10808148323bbcfad951c59119ca
+arte = 1
+
+[moonx]
+nome = MoonX360 GPU
+tipo = programa
+grupo = Streaming
+frase = Os jogos do seu PC a 60 quadros, com pouca demora. Precisa do Sunshine no PC.
+projeto = HG-ERIK/MoonX360-GPU
+autor = HG-ERIK
+licenca = GPL 3.0
+versao = 0.1-beta
+pasta = Apps\MoonX360
+programa = default.xex
+dentro = MoonX360
+endereco = https://github.com/HG-ERIK/MoonX360-GPU/releases/download/v0.1-beta/MoonX360-GPU-v0.1-beta.zip
+tamanho = 6948650
+aberto = 6942226
+sha256 = 9587402ce01c87c8afa92e5c498f873b8f4f5ee5ecae24cc8888463bdf655c70
+arte = 1
+
+[som360]
+nome = Som360
+tipo = programa
+grupo = Música
+frase = Música por streaming, em português, com controle pelo celular.
+projeto = Novasdarthhz/Som360
+autor = Novasdarthhz
+licenca = não informada
+versao = 0.4.121
+pasta = Apps\Som360
+programa = default.xex
+endereco = https://github.com/Novasdarthhz/Som360/releases/download/v0.4.121/Som360-0.4.121-instalacao.zip
+tamanho = 4452630
+aberto = 11676999
+sha256 = 11f4f34fc934115fdbd2aae6b8d13db97b3c0849df967c32e6776ad27ddbd788
+arte = 1
+
+[celestri]
+nome = Celestri Music
+tipo = programa
+grupo = Música
+frase = As suas músicas do pendrive, DLNA e karaokê pelo celular, em português.
+projeto = josotr33-cmyk/Celestrino360
+autor = josotr33-cmyk
+licenca = não informada
+versao = 1.6.28
+pasta = Apps\Celestrino360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/josotr33-cmyk/Celestrino360/releases/download/v1.6.28/Celestrino360.xex
+tamanho = 1421312
+aberto = 1421312
+sha256 = 95871bd8da867f78c47d5aba22a630f5133766359abcb787dc8db7a1edfa911b
+arte = 1
+
+[xtune]
+nome = Xtune360
+tipo = programa
+grupo = Música
+frase = As suas músicas, com capas e efeitos. O plugin incluído toca durante os jogos.
+projeto = FreshLabs-Interactive/Xtune360
+autor = FreshLabs-Interactive
+licenca = GPL 3.0
+versao = 2.4
+pasta = Apps\Xtune360
+programa = default.xex
+endereco = https://github.com/FreshLabs-Interactive/Xtune360/releases/download/v2.4/Xtune360v2.4.zip
+tamanho = 2653721
+aberto = 6595450
+sha256 = 45ee3681f0a3827f1490ac02151b2613c4d020a0f3bc542da6e3224dd4e30fd0
+arte = 1
+
+[yandex]
+nome = Yandex Música
+tipo = programa
+grupo = Música
+frase = Cliente do Yandex Música, em russo, com a sua conta.
+projeto = Akyla1337/ym360
+autor = Akyla1337
+licenca = MIT
+versao = 0.1.12.8-fix
+pasta = Apps\ymusic
+programa = ymusic.xex
+endereco = https://github.com/Akyla1337/ym360/releases/download/v0.1.12.8-fix/ym360-fix.zip
+tamanho = 1507686
+aberto = 2888164
+sha256 = 37f062ed32bca8f32dfaa7845341a74d8197810609b2621cca801f504e6f0a84
+arte = 1
+
+[telegram]
+nome = X360Gram
+tipo = programa
+grupo = Internet
+frase = Telegram no Xbox. Pede um api_id, que se cria em my.telegram.org.
+projeto = hrdcoreee/X360Gram
+autor = hrdcoreee
+licenca = GPL 3.0
+versao = 1.0.0-rc1
+pasta = Apps\X360Gram
+programa = default.xex
+endereco = https://github.com/hrdcoreee/X360Gram/releases/download/v1.0.0-rc1/x360gram-1.0.0-rc1.zip
+tamanho = 25261973
+aberto = 58419347
+sha256 = e9bf265e8a6e6d3c91894045b20160913f6539ef1879fb4d29a9652a0b335e27
+arte = 1
+
+[netsurf]
+nome = NetSurf
+tipo = programa
+grupo = Internet
+frase = Navegador com abas, para páginas simples. Experimental.
+projeto = dfsf2151/xenon-netsurf
+autor = dfsf2151
+licenca = GPL 2.0
+versao = 0.2.0
+pasta = Apps\NetSurf
+programa = default.xex
+endereco = https://github.com/dfsf2151/xenon-netsurf/releases/download/v0.2.0/ns360.zip
+tamanho = 5464105
+aberto = 19473663
+sha256 = 0be02ad738c09576d15d9bc4e2a7ace09056e137fdb81958b90aca754e0e64be
+arte = 1
+
+[xqbit]
+nome = xqBittorrent
+tipo = programa
+grupo = Internet
+frase = O qBittorrent no Xbox, controlado pela TV, pelo celular ou pelo PC.
+projeto = JuggyMcNutty/xqbittorrent
+autor = JuggyMcNutty
+licenca = GPL 3.0
+versao = 0.1.1
+pasta = Apps\xqbittorrent
+programa = xqbittorrent.xex
+endereco = https://github.com/JuggyMcNutty/xqbittorrent/releases/download/v0.1.1/xqbittorrent-v0.1.1.zip
+tamanho = 11544280
+aberto = 23012554
+sha256 = 62815c6dc87e61ab738bbba7f82523c48b408ed9113550d7bf4634c169782fa0
+arte = 1
+
+[xsync]
+nome = xSyncthing
+tipo = programa
+grupo = Arquivos
+frase = Mantém pastas do Xbox iguais às do PC e do celular, pela rede.
+projeto = JuggyMcNutty/xsyncthing
+autor = JuggyMcNutty
+licenca = GPL 3.0
+versao = 0.1.0
+pasta = Apps\xsyncthing
+programa = xsyncthing.xex
+endereco = https://github.com/JuggyMcNutty/xsyncthing/releases/download/v0.1.0/xsyncthing-v0.1.0.zip
+tamanho = 5409321
+aberto = 13204737
+sha256 = e7084e927c3778ddc98c2eeb74ae528b76e9f287b1f4e4a1ae6d966cc9f23de7
+arte = 1
+
+[fastftp]
+nome = FastFTP360
+tipo = programa
+grupo = Arquivos
+frase = Envie arquivos do PC para o Xbox mais rápido, com teste de rede e de disco.
+projeto = marcusisdahl/FastFTP360
+autor = marcusisdahl
+licenca = GPL 3.0
+versao = 0.5.0
+pasta = Apps\FastFTP360
+programa = FastFTP360.xex
+endereco = https://github.com/marcusisdahl/FastFTP360/releases/download/0.5.0/FastFTP360-0.5.0.zip
+tamanho = 1199308
+aberto = 1247801
+sha256 = 9ba1613608a754388fb426bc2777af18d187eac135e3abe29b01dc10c19664e4
+arte = 1
+
+[xeftp]
+nome = XeFTP
+tipo = programa
+grupo = Arquivos
+frase = Servidor de FTP simples: abriu, está funcionando na porta 21.
+projeto = GOffrier-DEV/XeFTP
+autor = GOffrier-DEV
+licenca = não informada
+versao = 1.0.2
+pasta = Apps\XeFTP
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/GOffrier-DEV/XeFTP/releases/download/v1.0.2/XeFTP.xex
+tamanho = 5283840
+aberto = 5283840
+sha256 = 6ed937b4ca0a47e325877621aacd3b54385807b7acca3323892432cb4ec08dd1
+arte = 1
+
+[se7enzip]
+nome = Se7enZip
+tipo = programa
+grupo = Arquivos
+frase = Abre ZIP, 7z, RAR e TAR no próprio Xbox, com senha e em partes.
+projeto = FreshLabs-Interactive/Se7enZip
+autor = FreshLabs-Interactive
+licenca = GPL 3.0
+versao = 1.0
+pasta = Apps\Se7enZip
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/FreshLabs-Interactive/Se7enZip/releases/download/v1.0/Se7enZip.xex
+tamanho = 3055616
+aberto = 3055616
+sha256 = f3d288c3a347f7fa6eb74337b52c4df566be588c17c69dcf17155d48ade4f859
+arte = 1
+
+[omni]
+nome = OmniConvert360
+tipo = programa
+grupo = Arquivos
+frase = Converte os seus jogos entre GOD, ISO e pasta, e copia discos.
+projeto = MickeeDee495/OmniConvert360
+autor = MickeeDee495
+licenca = não informada
+versao = 3.5
+pasta = Apps\OmniConvert360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/MickeeDee495/OmniConvert360/releases/download/v3.5/OmniConvert360.xex
+tamanho = 4169728
+aberto = 4169728
+sha256 = 705068df2cc9e92c36c0c7e4b2e98c6c3ecc4d746de6da992fd92073669f241e
+arte = 1
+
+[godify]
+nome = GODify
+tipo = programa
+grupo = Arquivos
+frase = Transforma jogos e programas do HD em atalhos da dashboard original.
+projeto = Nitrozity/GODify
+autor = Nitrozity
+licenca = não informada
+versao = 1.0
+pasta = Apps\GODify
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/Nitrozity/GODify/releases/download/GODify/GODify.xex
+tamanho = 851968
+aberto = 851968
+sha256 = d4869d553ae74ba8b35b9aa752e61b012ddac0e505bbe858e014f1367811e050
+arte = 1
+
+[hx360]
+nome = HX-Editor 360
+tipo = programa
+grupo = Arquivos
+frase = Editor hexadecimal para ver e mudar arquivos por dentro.
+projeto = kleindream/hxeditor-xbox360
+autor = kleindream
+licenca = MIT
+versao = 1.0.2
+pasta = Apps\HX360
+programa = HX360.xex
+endereco = https://github.com/kleindream/hxeditor-xbox360/releases/download/V1.0.2/HX-360-v1.0.2.zip
+tamanho = 4628481
+aberto = 4636013
+sha256 = f38190c0b65bda670e3e4c64d7f6a491ac54f49e6bc7c1fdb984548443efadc3
+arte = 1
+
+[kilo]
+nome = Kilo 360
+tipo = programa
+grupo = Arquivos
+frase = Editor de texto leve, com teclado USB ou o teclado do Xbox.
+projeto = kleindream/kilo-360
+autor = kleindream
+licenca = MIT
+versao = 1.1
+pasta = Apps\Kilo360
+programa = Kilo360.xex
+endereco = https://github.com/kleindream/kilo-360/releases/download/v1.1/Kilo-360-1.0.1.zip
+tamanho = 4694031
+aberto = 4701549
+sha256 = 52fbc96b3c5e7e9c40a57aaebec477d3a8c9afece52263286c0c7b659fb6c743
+arte = 1
+
+[paynt]
+nome = Klein Paynt 360
+tipo = programa
+grupo = Criação
+frase = Desenhe com o controle: pincel, balde, formas e camadas de seleção.
+projeto = kleindream/kleinpaynt360
+autor = kleindream
+licenca = MIT
+versao = 2.0
+pasta = Apps\KleinPaynt360
+programa = KleinPaynt360.xex
+endereco = https://github.com/kleindream/kleinpaynt360/releases/download/v2.0/Klein.Paynt.360.2.0.zip
+tamanho = 5086220
+aberto = 5092559
+sha256 = 11ce8fb7c07e0f0fa00bad1214ad8a1532ae447178f77844baf2ac265bd52fcd
+arte = 1
+
+[blender]
+nome = Blender 2.26
+tipo = programa
+grupo = Criação
+frase = O Blender de 2003 no Xbox: modele e abra arquivos .blend. Ainda em teste.
+projeto = LeonHard0s/blender-2.26-xbox360
+autor = LeonHard0s
+licenca = GPL 2.0
+versao = 0.0.1
+pasta = Apps\Blender
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/LeonHard0s/blender-2.26-xbox360/releases/download/0.0.1/blender360.xex
+tamanho = 6156288
+aberto = 6156288
+sha256 = 5f7feffbd1543006918ca4f0b606fd1a0d7d41c3261b0def76b7b0a695dae6e2
+arte = 1
+
+[xenosplat]
+nome = XenoSplat
+tipo = programa
+grupo = Criação
+frase = Voe por cenas reais em 3D feitas de milhões de pontos.
+projeto = boswall/XenoSplat
+autor = boswall
+licenca = MIT
+versao = 1.0.0
+pasta = Apps\XenoSplat
+programa = default.xex
+endereco = https://github.com/boswall/XenoSplat/releases/download/v1.0.0/XenoSplat-1.0.0.zip
+tamanho = 8879588
+aberto = 11079569
+sha256 = 70d89e0f4035a3fa1e9ce4028619da54e86118b1830e8373d66a22e25ba726c1
+arte = 1
+
+[health]
+nome = 360Health
+tipo = programa
+grupo = Ajustes e testes
+frase = Saúde do HD e temperaturas do Xbox numa tela só. Não muda nada no console.
+projeto = belomaxorka/360Health
+autor = belomaxorka
+licenca = MIT
+versao = 0.6.0
+pasta = Apps\360Health
+programa = 360Health.xex
+endereco = https://github.com/belomaxorka/360Health/releases/download/v0.6.0/360Health-0.6.0.zip
+tamanho = 248641
+aberto = 585631
+sha256 = 2d3e5ad21477548b6afa28a06374ffbc41aeb6c89d20e5bcbd733ca8ea9a0ee3
+arte = 1
+
+[discscan]
+nome = 360DiscScan
+tipo = programa
+grupo = Ajustes e testes
+frase = Mostra se o DVD tem riscos e mede a velocidade do leitor.
+projeto = belomaxorka/360DiscScan
+autor = belomaxorka
+licenca = ver a página do projeto
+versao = 1.0.1
+pasta = Apps\360DiskScan
+programa = 360DiskScan.xex
+endereco = https://github.com/belomaxorka/360DiscScan/releases/download/v1.0.1/360DiscScan-v1.0.1.zip
+tamanho = 259551
+aberto = 659083
+sha256 = e8d4b1d7bc247d31090c496b332095fb1b48725bbdbbffbb755f97b3318d1248
+arte = 1
+
+[timefixer]
+nome = TimeFixer
+tipo = programa
+grupo = Ajustes e testes
+frase = Acerta o relógio do Xbox para depois de 2025, o que o menu original não deixa.
+projeto = DerfJagged/TimeFixer
+autor = DerfJagged
+licenca = CC0
+versao = 1
+pasta = Apps\TimeFixer
+programa = TimeFixer.xex
+endereco = https://github.com/DerfJagged/TimeFixer/releases/download/v1/TimeFixer_by_Derf.zip
+tamanho = 3339724
+aberto = 4242574
+sha256 = c9d2eff8bf6e0244f2636c02b64399ef1a1f33aa5d0b69ce2f423ec12011ecc2
+arte = 1
+
+[padtest]
+nome = Controller Workshop
+tipo = programa
+grupo = Ajustes e testes
+frase = Testa botões, gatilhos, analógicos e vibração do controle.
+projeto = Mr-Joshh/Xbox-360-Controller-Workshop
+autor = Mr-Joshh
+licenca = MIT
+versao = 1.4.0
+pasta = Apps\ControllerWorkshop
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/Mr-Joshh/Xbox-360-Controller-Workshop/releases/download/v1.4.0/default.xex
+tamanho = 3776512
+aberto = 3776512
+sha256 = 7e961d05b9dcb93575afdbd2cac4f91439b23cfc376d0295c675f09432fc21d7
+arte = 1
+
+[olympus]
+nome = Olympus 360
+tipo = programa
+grupo = Ajustes e testes
+frase = Copia, conserta e guarda os seus saves, e assina para o seu perfil.
+projeto = VEXN0IR/Olympus360
+autor = VEXN0IR
+licenca = não informada
+versao = 1.5.1
+pasta = Apps\Olympus360
+programa = default.xex
+dentro = Olympus360
+endereco = https://github.com/VEXN0IR/Olympus360/releases/download/v1.5.1/Olympus360_v1.5.1.zip
+tamanho = 12136158
+aberto = 3543040
+sha256 = 553ffff144faac447c4fca964cf5f54a919dae5cd04c5f146526fe0448540a68
+arte = 1
+
+[thermal]
+nome = Thermal Manager
+tipo = programa
+grupo = Ajustes e testes
+frase = Temperaturas ao vivo. O controle da ventoinha pede o plugin do projeto.
+projeto = X431DC/xbox-360-thermal-manager
+autor = X431DC
+licenca = ver a página do projeto
+versao = 2.0.1
+pasta = Apps\ThermalManagerGUI
+programa = ThermalManagerGUI.xex
+endereco = https://github.com/X431DC/xbox-360-thermal-manager/releases/download/v2.0.1/ThermalManagerGUI.zip
+tamanho = 4075427
+aberto = 4172820
+sha256 = e34cd7e98b69831d993435ff440ae1f484cff6d1277f1c9e2e933d679d1f2db7
+arte = 1
+
+[lightshow]
+nome = Lightshow 3
+tipo = programa
+grupo = Ajustes e testes
+frase = Crie shows de luz no anel do botão de ligar.
+projeto = FreshLabs-Interactive/Lightshow-v3
+autor = FreshLabs-Interactive
+licenca = GPL 3.0
+versao = 3.0
+pasta = Apps\Lightshow
+programa = default.xex
+endereco = https://github.com/FreshLabs-Interactive/Lightshow-v3/releases/download/v3.0/Lightshow.zip
+tamanho = 3327188
+aberto = 3334144
+sha256 = 72171c26b9bd37e560a96230778f3e01f38805c3da3285abdfc839fcc26db1c8
+arte = 1
+
+[xnotify]
+nome = XNotify Tweaks
+tipo = programa
+grupo = Ajustes e testes
+frase = Muda lugar, cor e ícone dos avisos do Xbox. Pede o plugin incluído no launch.ini.
+projeto = FreshLabs-Interactive/XNotify-Tweaks
+autor = FreshLabs-Interactive
+licenca = GPL 3.0
+versao = 1.0.0
+pasta = Apps\XNotifyTweaks
+programa = default.xex
+endereco = https://github.com/FreshLabs-Interactive/XNotify-Tweaks/releases/download/v1.0.0/XNotifyTweaks.zip
+tamanho = 1097916
+aberto = 1105920
+sha256 = f5bb3e9dbeae78913ba448fd19ff83aae83cb191e56e4feca48e868c91de4a76
+arte = 1
+
+[blue360]
+nome = Blue360
+tipo = programa
+grupo = Controles e áudio
+frase = Controles e fones Bluetooth no Xbox, com um adaptador USB barato. Em teste.
+projeto = sebastian09781/Blue360
+autor = sebastian09781
+licenca = ver a página do projeto
+versao = 3.4.2
+pasta = Apps\Blue360
+programa = default.xex
+dentro = Apps\Blue360
+endereco = https://github.com/sebastian09781/Blue360/releases/download/v3.4.2/Blue360_v3.4.2.zip
+tamanho = 7974861
+aberto = 7288899
+sha256 = bec3d65368f9788a2107f97cdade083196f20a245b3eae52b288b4f4f6a16ecc
+arte = 1
+
+[anylink]
+nome = AnyLink 360
+tipo = programa
+grupo = Controles e áudio
+frase = Controles de Xbox One, PS4 e PS5, fones Bluetooth e USB, teclado e mouse.
+projeto = Tupapa2712/AnyLink360
+autor = Tupapa2712
+licenca = não informada
+versao = 5.3.0
+pasta = Apps\AnyLink 360 Manager
+programa = default.xex
+dentro = AnyLink 360 Manager
+endereco = https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_Manager_v5.3.zip
+tamanho = 2269976
+aberto = 4306944
+sha256 = 0325e76f60c7a95f4b6e392a72a27fc2594542c1973a9ec6214b7d67d6886ddd
+arte = 1
+
+[collection]
+nome = CollectionUI
+tipo = programa
+grupo = Personalizar
+frase = Coleções de jogos montadas por você. Lê a biblioteca do FreeStyle Dash.
+projeto = Lucas-Tito/CollectionUi-Xbox360
+autor = Lucas-Tito
+licenca = não informada
+versao = 2.2.0
+pasta = Apps\collectionui
+programa = collectionui.xex
+endereco = https://github.com/Lucas-Tito/CollectionUi-Xbox360/releases/download/v2.2.0/CollectionUI-v2.2.0.zip
+tamanho = 4364384
+aberto = 4475348
+sha256 = ff1a6a039982b66ab77bb5dc357428165fd477f9948b4605156a421ca87149a2
+arte = 1
+
+[ascii]
+nome = AsciiScreensaver360
+tipo = programa
+grupo = Personalizar
+frase = 46 descansos de tela em letras e pixels, que protegem a TV.
+projeto = MickeeDee495/AsciiScreensaver360
+autor = MickeeDee495
+licenca = não informada
+versao = 1.1
+pasta = Apps\AsciiScreensaver360
+programa = default.xex
+gravar = default.xex
+endereco = https://github.com/MickeeDee495/AsciiScreensaver360/releases/download/v1.1/AsciiScreensaver360.xex
+tamanho = 3121152
+aberto = 3121152
+sha256 = a570b365a1ec94580e0edc7bef3ade81c86036cd76b8930a1ad1a8a70ecc2f9e
+arte = 1
+
+[aurovexel]
+nome = Aurovexel
+tipo = programa
+grupo = Personalizar
+frase = Cria e troca temas da dashboard Aurora, com cores e papel de parede.
+projeto = niuanli/Aurovexel
+autor = niuanli
+licenca = MIT
+versao = 0.2.1-preview
+pasta = Apps\Aurovexel
+programa = default.xex
+endereco = https://github.com/niuanli/Aurovexel/releases/download/v0.2.1-preview/Aurovexel-0.2.1-preview.zip
+tamanho = 770968
+aberto = 807495
+sha256 = 96a32b1087a8273a3d9db1a66fd672d5e34b00494e639983bc565c214500272f
+arte = 1

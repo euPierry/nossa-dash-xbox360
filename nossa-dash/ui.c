@@ -38,6 +38,28 @@ void ui_set_scale(int percent)
 	scale = (float)percent / 100.0f;
 }
 
+float ui_margin(void)
+{
+	return 640 / scale - 640;
+}
+
+// Com a imagem reduzida, o que encosta na beirada da área continua até a beirada da TV; o fundo não vira uma moldura.
+static void bleed(float *x0, float *y0, float *x1, float *y1)
+{
+	if (scale >= 1)
+		return;
+	const float across = 640 / scale, down = 360 / scale;
+	const bool wide = *x0 <= 0 && *x1 >= 1280, tall = *y0 <= 0 && *y1 >= 720;
+	if (wide || *x0 == 0)
+		*x0 = 640 - across;
+	if (wide || *x1 == 1280)
+		*x1 = 640 + across;
+	if (tall || *y0 == 0)
+		*y0 = 360 - down;
+	if (tall || *y1 == 720)
+		*y1 = 360 + down;
+}
+
 // trechos seguidos do lote que usam a mesma textura (NULL = atlas) e o mesmo recorte
 enum { MAX_RUNS = 768 };
 static struct {
@@ -62,8 +84,12 @@ static void use(const XsdkTexture *image)
 
 void ui_clip(float x, float y, float w, float h)
 {
-	const float x0 = 640 + (x - 640) * scale, y0 = 360 + (y - 360) * scale;
-	const float x1 = 640 + (x + w - 640) * scale, y1 = 360 + (y + h - 360) * scale;
+	float x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+	bleed(&x0, &y0, &x1, &y1);
+	x0 = 640 + (x0 - 640) * scale;
+	y0 = 360 + (y0 - 360) * scale;
+	x1 = 640 + (x1 - 640) * scale;
+	y1 = 360 + (y1 - 360) * scale;
 	clip[0] = (uint16_t)(x0 < 0 ? 0 : x0);
 	clip[1] = (uint16_t)(y0 < 0 ? 0 : y0);
 	clip[2] = (uint16_t)((x1 > 1280 ? 1280 : x1) - clip[0]);
@@ -156,6 +182,7 @@ typedef struct {
 	uint32_t corner[4];                   // cor: alto-esquerda, alto-direita, baixo-esquerda, baixo-direita
 	float lx0, ly0, lx1, ly1;             // posição a partir do centro nos cantos
 	float half_w, half_h, radius, soft, thick;
+	bool turned;                          // a textura deitada, um quarto de volta para a direita
 } Quad;
 
 static void put(float x0, float y0, float x1, float y1, const Quad *q)
@@ -173,8 +200,8 @@ static void put(float x0, float y0, float x1, float y1, const Quad *q)
 		p[3] = (float)(c >> 8 & 255) / 255.0f;
 		p[4] = (float)(c & 255) / 255.0f;
 		p[5] = (float)(c >> 24) / 255.0f;
-		p[6] = cx ? q->u1 : q->u0;
-		p[7] = cy ? q->v1 : q->v0;
+		p[6] = (q->turned ? cy : cx) ? q->u1 : q->u0;
+		p[7] = (q->turned ? !cx : cy) ? q->v1 : q->v0;
 		p[8] = cx ? q->lx1 : q->lx0;
 		p[9] = cy ? q->ly1 : q->ly0;
 		p[10] = q->half_w;
@@ -196,7 +223,7 @@ static void shape(float x, float y, float w, float h, float radius, float soft, 
 	const float pad = soft / 2 + 0.5f, m = (w < h ? w : h) / 2;
 	use(NULL);
 	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { top, top, bottom, bottom },
-		-w / 2 - pad, -h / 2 - pad, w / 2 + pad, h / 2 + pad, w / 2, h / 2, radius < m ? radius : m, soft, thick };
+		-w / 2 - pad, -h / 2 - pad, w / 2 + pad, h / 2 + pad, w / 2, h / 2, radius < m ? radius : m, soft, thick, false };
 	put(x - pad, y - pad, x + w + pad, y + h + pad, &q);
 }
 
@@ -204,7 +231,7 @@ static void shape(float x, float y, float w, float h, float radius, float soft, 
 static void flat(float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t tl, uint32_t tr,
 	uint32_t bl, uint32_t br)
 {
-	const Quad q = { u0, v0, u1, v1, { tl, tr, bl, br }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED };
+	const Quad q = { u0, v0, u1, v1, { tl, tr, bl, br }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED, false };
 	put(x, y, x + w, y + h, &q);
 }
 
@@ -215,14 +242,18 @@ void ui_rect(float x, float y, float w, float h, uint32_t argb)
 
 void ui_gradient(float x, float y, float w, float h, uint32_t top, uint32_t bottom)
 {
+	float x1 = x + w, y1 = y + h;
+	bleed(&x, &y, &x1, &y1);
 	use(NULL);
-	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, top, top, bottom, bottom);
+	flat(x, y, x1 - x, y1 - y, WHITE_U, WHITE_V, WHITE_U, WHITE_V, top, top, bottom, bottom);
 }
 
 void ui_hgradient(float x, float y, float w, float h, uint32_t left, uint32_t right)
 {
+	float x1 = x + w, y1 = y + h;
+	bleed(&x, &y, &x1, &y1);
 	use(NULL);
-	flat(x, y, w, h, WHITE_U, WHITE_V, WHITE_U, WHITE_V, left, right, left, right);
+	flat(x, y, x1 - x, y1 - y, WHITE_U, WHITE_V, WHITE_U, WHITE_V, left, right, left, right);
 }
 
 void ui_round(float x, float y, float w, float h, float radius, uint32_t top, uint32_t bottom)
@@ -256,7 +287,7 @@ void ui_glow(float cx, float cy, float rx, float ry, uint32_t argb)
 	// a distância é medida num círculo de raio 1000, esticado para o tamanho pedido
 	use(NULL);
 	const Quad q = { WHITE_U, WHITE_V, WHITE_U, WHITE_V, { argb, argb, argb, argb }, -1000, -1000, 1000, 1000, 500, 500, 500, 1000,
-		FILLED };
+		FILLED, false };
 	put(cx - rx, cy - ry, cx + rx, cy + ry, &q);
 }
 
@@ -265,12 +296,15 @@ void ui_image(const XsdkTexture *image, float x, float y, float w, float h, floa
 {
 	use(image);
 	if (radius <= 0) {
-		flat(x, y, w, h, u0, v0, u1, v1, argb, argb, argb, argb);
+		float x1 = x + w, y1 = y + h;
+		if (x <= 0 && x1 >= 1280)
+			bleed(&x, &y, &x1, &y1);
+		flat(x, y, x1 - x, y1 - y, u0, v0, u1, v1, argb, argb, argb, argb);
 		return;
 	}
 	const float du = (u1 - u0) / w, dv = (v1 - v0) / h, m = (w < h ? w : h) / 2;
 	const Quad q = { u0 - du, v0 - dv, u1 + du, v1 + dv, { argb, argb, argb, argb }, -w / 2 - 1, -h / 2 - 1, w / 2 + 1, h / 2 + 1,
-		w / 2, h / 2, radius < m ? radius : m, 1, FILLED };
+		w / 2, h / 2, radius < m ? radius : m, 1, FILLED, false };
 	put(x - 1, y - 1, x + w + 1, y + h + 1, &q);
 }
 
@@ -283,7 +317,8 @@ void ui_glass(float x, float y, float w, float h, float radius)
 {
 	ui_shadow(x, y + 14, w, h, radius, 40, 0x3006305A);
 	if (glass)
-		ui_image(glass, x, y, w, h, x / 1280, y / 720, (x + w) / 1280, (y + h) / 720, radius, 0xFFFFFFFF);
+		ui_image(glass, x, y, w, h, 0.5f + (x - 640) * scale / 1280, 0.5f + (y - 360) * scale / 720, 0.5f + (x + w - 640) * scale / 1280,
+			0.5f + (y + h - 360) * scale / 720, radius, 0xFFFFFFFF);
 	ui_round(x, y, w, h, radius, 0x8CFFFFFF, 0x52FFFFFF);
 	ui_border(x, y, w, h, radius, 1, 0x70FFFFFF);
 	// brilho que corre pela borda de cima
@@ -301,7 +336,7 @@ static void sprite(float x, float y, float w, float h, int sx, int sy, int sw, i
 
 void ui_icon(UiIcon icon, float x, float y, float size, uint32_t argb)
 {
-	const Sprite s = size > 36 ? atlas_icons_56[icon] : atlas_icons_28[icon];
+	const Sprite s = size > 72 && atlas_icons_144[icon].w ? atlas_icons_144[icon] : size > 36 ? atlas_icons_56[icon] : atlas_icons_28[icon];
 	sprite(x, y, size, size, s.x, s.y, s.w, s.h, argb);
 }
 
@@ -342,20 +377,55 @@ float ui_width(UiFont font, const char *s)
 	return w / 64.0f;
 }
 
-float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
+float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s)
 {
-	const bool cut = max > 0 && ui_width(font, s) > max;
-	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f : 0;
+	const bool cut = max > 0 && ui_width(font, s) * size > max;
+	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f * size : 0;
 	float pen = 0;
 	while (*s) {
 		const Glyph *g = glyph(font, next(&s));
-		const float advance = g->advance / 64.0f;
+		const float advance = g->advance / 64.0f * size;
 		const bool stop = cut && pen + advance > limit;
 		if (stop)
 			g = glyph(font, 0x2026);
-		if (g->w)
+		// no tamanho original cada letra cai num pixel inteiro e fica nítida
+		if (g->w && size == 1)
 			sprite((float)(int)(x + pen + 0.5f) + g->ox, (float)(int)(y + 0.5f) + g->oy, g->w, g->h, g->x, g->y, g->w, g->h, argb);
-		pen += stop ? g->advance / 64.0f : advance;
+		else if (g->w)
+			sprite(x + pen + g->ox * size, y + g->oy * size, g->w * size, g->h * size, g->x, g->y, g->w, g->h, argb);
+		pen += stop ? g->advance / 64.0f * size : advance;
+		if (stop)
+			break;
+	}
+	return pen;
+}
+
+float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s)
+{
+	return ui_text_sized(x, y, font, 1, argb, max, s);
+}
+
+float ui_text_down(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s)
+{
+	const bool cut = max > 0 && ui_width(font, s) * size > max;
+	const float limit = cut ? max - glyph(font, 0x2026)->advance / 64.0f * size : 0;
+	// altura de uma linha: as letras deitadas são medidas a partir da direita
+	const float tall = (glyph(font, 'g')->oy + glyph(font, 'g')->h) * size;
+	float pen = 0;
+	use(NULL);
+	while (*s) {
+		const Glyph *g = glyph(font, next(&s));
+		const float advance = g->advance / 64.0f * size;
+		const bool stop = cut && pen + advance > limit;
+		if (stop)
+			g = glyph(font, 0x2026);
+		if (g->w) {
+			const Quad q = { (float)g->x / ATLAS_W, (float)g->y / ATLAS_H, (float)(g->x + g->w) / ATLAS_W, (float)(g->y + g->h) / ATLAS_H,
+				{ argb, argb, argb, argb }, 0, 0, 0, 0, 1000, 1000, 0, 1, FILLED, true };
+			const float right = x + tall - g->oy * size, top = y + pen + g->ox * size;
+			put(right - g->h * size, top, right, top + g->w * size, &q);
+		}
+		pen += stop ? g->advance / 64.0f * size : advance;
 		if (stop)
 			break;
 	}

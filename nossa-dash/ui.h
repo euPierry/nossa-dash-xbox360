@@ -20,11 +20,19 @@ typedef enum {
 	UI_LIGHT,  // 36 fina
 	UI_HUGE,   // 60 fina
 	UI_CLOCK,  // 64, só números
+	// letras de pôster (Anton), só maiúsculas: aqui o y é o topo das letras
+	UI_POSTER,       // 84
+	UI_POSTER_SMALL, // 40
+	UI_RANK,         // 200, só números
+	UI_RANK_LINE,    // o contorno de UI_RANK
+	UI_BIG,          // 66 forte e apertada: nomes do estilo Painéis
+	UI_WIDE,         // 96, letras largas (Archivo) dos títulos da Estante, só maiúsculas; y é o topo das letras
 } UiFont;
 
 bool ui_init(void);
 // Tamanho da imagem na tela, em %, encolhida em direção ao centro (para TVs que cortam as bordas).
 void ui_set_scale(int percent);
+float ui_margin(void); // quanto sobra de cada lado até a beirada da TV com a imagem reduzida; em cima e embaixo, 9/16 disso
 void ui_begin(void);
 void ui_end(void);
 // O que vier depois só aparece dentro deste retângulo; ui_noclip volta à tela inteira.
@@ -54,5 +62,9 @@ void ui_icon(UiIcon icon, float x, float y, float size, uint32_t argb);
 float ui_width(UiFont font, const char *s);
 // y é o topo da linha; corta com "…" se passar de max (0 = sem limite). Devolve a largura.
 float ui_text(float x, float y, UiFont font, uint32_t argb, float max, const char *s);
+// o mesmo com a letra em outro tamanho: 0.5 é a metade
+float ui_text_sized(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s);
+// Texto de cima para baixo, como numa lombada; x é o lado esquerdo da coluna e y, o começo.
+float ui_text_down(float x, float y, UiFont font, float size, uint32_t argb, float max, const char *s);
 
 #endif

@@ -1,19 +1,35 @@
 # Nossa Dash — um launcher próprio para Xbox 360
 
 Launcher (dashboard) para Xbox 360 desbloqueado, escrito em C com o SDK aberto xsdk (xenosworks), **sem XDK da
-Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
+Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 
 | Tahoe | SteamOS |
 |---|---|
 | ![Tahoe](docs/telas/tahoe.jpg) | ![SteamOS](docs/telas/steamos.jpg) |
 | **PS5** | **Xbox Series** |
 | ![PS5](docs/telas/ps5.jpg) | ![Xbox Series](docs/telas/xbox-series.jpg) |
-| **Switch 2** | **Configurações** |
-| ![Switch 2](docs/telas/switch-2.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
+| **Switch 2** | **Catálogo** |
+| ![Switch 2](docs/telas/switch-2.jpg) | ![Catálogo](docs/telas/catalogo.jpg) |
+| **Catálogo, mais abertos e coleções** | **Configurações** |
+| ![Mais abertos e coleções](docs/telas/catalogo-colecoes.jpg) | ![Configurações](docs/telas/configuracoes.jpg) |
+| **Xbox 360** | **Xbox 360, aba de jogos** |
+| ![Xbox 360](docs/telas/xbox-360.jpg) | ![Aba de jogos](docs/telas/xbox-360-jogos.jpg) |
+| **Painéis** | **Painéis, biblioteca** |
+| ![Painéis](docs/telas/paineis.jpg) | ![Biblioteca](docs/telas/paineis-biblioteca.jpg) |
+| **Estante** | **Estante inteira** |
+| ![Estante](docs/telas/estante.jpg) | ![Estante inteira](docs/telas/estante-inteira.jpg) |
 
 ## O que tem
 
-- Cinco estilos: Tahoe, SteamOS, PS5, Xbox Series e Switch 2, cada um com início, biblioteca e configurações próprios
+- Nove estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2, Catálogo, Xbox 360, Painéis e Estante, cada um com início e biblioteca próprios
+- A Loja, a Comunidade e os atalhos na tela inicial de todos os estilos, e uma página de detalhes para cada jogo (Y)
+- LB e RB trocam de área (Início, Biblioteca, Programas). Dentro da biblioteca, Todos, Recentes, Favoritos, Mais abertos, HD e
+  Pendrive são escolhidos com o direcional
+- Os programas ficam numa área só deles, sem se misturar com os jogos
+- No estilo Catálogo, os 10 jogos que você mais abre e coleções
+- No estilo Xbox 360, as abas e os blocos da última dash oficial, redesenhados; LB e RB trocam de aba
+- No estilo Painéis, a arte de cada jogo em painéis que abrem; para cima e para baixo trocam entre recentes, favoritos e mais abertos
+- No estilo Estante, os jogos são caixas numa prateleira e a parede toma a cor da capa escolhida
 - Passo a passo na primeira vez: estilo, capas, abrir ao ligar e tamanho da imagem
 - Capas, fundos e prints dos jogos baixados do servidor de imagens do Xbox (dá para desligar)
 - Prints do jogo selecionado na tela inicial, nos estilos SteamOS e Xbox Series
@@ -21,14 +37,19 @@ Microsoft**. Vem com cinco estilos completos, e a troca acontece na hora.
 - Trocar o nome, a capa, o fundo e a categoria (Jogos ou Programas) de qualquer item, e voltar ao original quando quiser
 - Até três pendrives ao mesmo tempo, além do HD, da memória interna e dos cartões de memória
 - Perfis: escolher com qual entrar ao ligar e quais aparecem na lista (vem desligado)
-- Atualização pela internet, direto daqui do GitHub, em Configurações > Sobre
+- Atualização pela internet, direto daqui do GitHub: quando sai uma versão nova, a dash avisa na tela e um botão baixa,
+  instala e abre de novo. Também fica em Configurações > Sobre
 - Copiar jogo do disco para o HD e ver as pastas do HD e do pendrive
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
-- Controles Bluetooth, se você tiver o plugin AnyLink 360 e um adaptador USB
-- Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
-  mensagens privadas, amigos online e bloqueio. O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
+- Controles Bluetooth, se você tiver o plugin AnyLink 360 (até a 5.3) e um adaptador USB
+- Comunidade: servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
+  mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
+- Loja, com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
+  página oficial de cada projeto; a dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o
+  que copiar e para onde. Os temas são os nove estilos da dash e os da comunidade, e dá para experimentar antes. As
+  listas ficam em [loja/ports.txt](loja/ports.txt) e [temas/](temas/LEIA-ME.md)
 
 ## Instalar
 
@@ -91,7 +112,11 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | Arquivo | O que faz |
 |---|---|
 | `main.c` | Lista de jogos, ajustes e controle |
-| `screens.inc` | Início e biblioteca dos cinco estilos |
+| `screens.inc` | Início e biblioteca dos estilos |
+| `catalog.inc` | Início, biblioteca e detalhes do estilo Catálogo |
+| `blocks.inc` | O mesmo do estilo Xbox 360 |
+| `panels.inc` | O mesmo do estilo Painéis |
+| `shelf.inc` | O mesmo do estilo Estante |
 | `settings.inc` | Configurações, menus, arquivos, cópia de disco e primeira vez |
 | `ui.c`, `ui.vert`, `ui.frag` | Desenho na placa de vídeo |
 | `covers.c` | Capas, fundos e prints |
@@ -100,13 +125,22 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 | `edits.inc` | Nome, capa, fundo e categoria trocados pelo usuário |
 | `profiles.inc`, `people.inc` | Perfis do console e a tela de escolha |
 | `update.c`, `roots.inc` | Atualização pelo GitHub e os certificados que ela aceita |
+| `notice.inc` | O aviso de versão nova por cima da tela |
 | `work.c` | Para as tarefas em segundo plano antes de abrir um jogo |
 | `tls.c` | Conexão segura usada pela atualização e pelo chat |
 | `community.c` | Lista da Comunidade (`comunidade.txt`, baixada do GitHub) |
 | `chat.c`, `community.inc` | Chat, salas, parties e amigos, e a tela Comunidade |
+| `voice.c`, `sound.c`, `headset.c` | Voz: a ligação direta entre os consoles, o som, e o microfone, o fone do controle e a TV |
+| `shop.inc`, `ports.c` | A Loja: a tela, e a lista de ports e emuladores |
+| `themes.inc`, `styles.inc`, `looks.c` | Os temas da Loja: os estilos da dash e os da comunidade |
+| `package.c` | Baixa um zip ou xex para o HD, confere, instala e remove |
 
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.3` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
+
+Sem esses dois arquivos o aviso de versão nova não aparece para ninguém. Para ensaiar o aviso sem publicar nada, crie `NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em
+`/` (por exemplo, um ramo de teste em `raw.githubusercontent.com`) que tenha uma `dash.xex` e um `atualizar.txt` com um
+número maior. A dash só aceita endereços do GitHub e apaga o arquivo depois de instalar.
 
 Fora da pasta `nossa-dash/`: `servidor/serve.py` é um servidor HTTP somente leitura de jogos extraídos, `tools/` tem
 utilitários para pacotes `.xzp` de skins e `index.html` é o primeiro protótipo da interface. A dash não usa nenhum deles.
@@ -119,6 +153,7 @@ A pasta do zip já traz dois plugins, com o código em [plugins/](plugins):
 |---|---|---|
 | `fsr-forza.xex` | Forza Horizon (o primeiro) com imagem mais nítida, bordas mais lisas e sem o limite de 30 quadros por segundo. BACK + LB liga e desliga o filtro. Nos menus chega a 60; nas corridas fica perto de 30, porque o processador não dá conta | Sim |
 | `menu-xbox.xex` | Troca as telas do menu do botão Xbox pelas que você colocar em `NossaDash\sys`. As telas não vêm junto, porque as do sistema são da Microsoft | Não |
+| `voz-ps5.xex` | Microfone e fone do controle de PS5 **por cabo USB** na voz da Comunidade. Ainda não testado num console: não está no zip nem no `plugins.txt`. Licença GPL-3.0 ([plugins/voz-ps5](plugins/voz-ps5)) | Não |
 
 Quem manda é o arquivo `NossaDash\plugins.txt`: uma linha por plugin, com o caminho completo. Para desligar um, ponha `#`
 no começo da linha. Para usar outro, acrescente o caminho dele.
@@ -140,10 +175,13 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - Os comandos de depuração (ler e gravar memória, copiar qualquer arquivo, carregar plugin) **só existem** se compilar
   com `-DNOSSA_DEBUG=ON`. Nunca distribua um build assim.
 - As imagens são baixadas por HTTP simples de `download.xbox.com`.
-- A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. Só acontece quando você manda.
+- A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. A dash procura
+  versão nova sozinha, ao abrir e a cada meia hora, mas só baixa e instala quando você manda.
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.
+- Na voz os consoles se ligam direto: quem está na sala pode ver o endereço de internet de quem entra na voz. O som vai
+  cifrado e nada liga até você entrar. Um aviso fica na tela enquanto a voz está ligada.
 
 ## Aviso legal
 

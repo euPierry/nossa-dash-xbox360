@@ -1,4 +1,4 @@
-// Nossa Dash: dashboard própria para Xbox 360, em cinco estilos. Start abre o menu.
+// Nossa Dash: dashboard própria para Xbox 360, em seis estilos. Start abre o menu.
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -19,9 +19,13 @@
 #include "community.h"
 #include "covers.h"
 #include "ftp.h"
+#include "looks.h"
+#include "package.h"
+#include "ports.h"
 #include "system.h"
 #include "transfer.h"
 #include "update.h"
+#include "voice.h"
 #include "work.h"
 #include "ui.h"
 #include "xsdk/gpu.h"
@@ -35,7 +39,7 @@
 
 #define VERSION "0.3"
 
-enum { MAX_ITEMS = 256, TABS = 5, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16 };
+enum { MAX_ITEMS = 256, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16, MAX_TOP = 10 };
 
 typedef struct {
 	char name[64];
@@ -61,8 +65,13 @@ static char favs[MAX_ITEMS][256];
 static int fav_count;
 static char recents[MAX_RECENT][256];
 static int recent_count;
+// quantas vezes cada um foi aberto, para os mais abertos do estilo Catálogo
+static struct {
+	char path[256];
+	int times;
+} opens[MAX_ITEMS];
+static int open_count;
 static bool reverse_order;
-static int theme;
 static bool download_covers = true;
 static bool ftp_allowed = true;
 static bool show_stats;
@@ -74,6 +83,7 @@ static int folder_count;
 static char hidden[MAX_ITEMS][256];
 static int hidden_count;
 
+#include "styles.inc"
 #include "drives.inc"
 #include "profiles.inc"
 
@@ -92,6 +102,9 @@ static void save_data(void)
 		return;
 	fprintf(f, "O %d\n", reverse_order);
 	fprintf(f, "E %d\n", theme);
+	fprintf(f, "I %X\n", (unsigned)owned);
+	if (skin[0])
+		fprintf(f, "S %s\n", skin);
 	fprintf(f, "C %d\n", download_covers);
 	fprintf(f, "N %d\n", ftp_allowed);
 	fprintf(f, "D %d\n", show_stats);
@@ -104,6 +117,8 @@ static void save_data(void)
 		fprintf(f, "F %s\n", favs[i]);
 	for (int i = 0; i < recent_count; i++)
 		fprintf(f, "R %s\n", recents[i]);
+	for (int i = 0; i < open_count; i++)
+		fprintf(f, "A %d %s\n", opens[i].times, opens[i].path);
 	for (int i = 0; i < folder_count; i++)
 		fprintf(f, "P %s\n", folders[i]);
 	for (int i = 0; i < hidden_count; i++)
@@ -116,6 +131,7 @@ static void load_data(void)
 	FILE *f = fopen("game:\\dados.txt", "rb");
 	if (!f)
 		return;
+	bool had_store = false, first_version = true;
 	char line[300];
 	while (fgets(line, sizeof line, f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -135,12 +151,18 @@ static void load_data(void)
 			hidden_profiles[hidden_profile_count++] = strtoull(line + 2, NULL, 16);
 		else if (line[0] == 'D')
 			show_stats = line[2] == '1';
-		else if (line[0] == 'K')
+		else if (line[0] == 'K') {
 			chat_auto = line[2] == '1';
+			first_version = false; // a 0.2 ainda não guardava esta linha
+		} else if (line[0] == 'I') {
+			owned = (uint32_t)strtoul(line + 2, NULL, 16);
+			had_store = true;
+		} else if (line[0] == 'S')
+			snprintf(skin, sizeof skin, "%.31s", line + 2);
 		else if (line[0] == 'N')
 			ftp_allowed = line[2] != '0';
 		else if (line[0] == 'E')
-			theme = line[2] >= '0' && line[2] < '5' ? line[2] - '0' : 0;
+			theme = line[2] >= '0' && line[2] < '0' + THEMES ? line[2] - '0' : STYLE_STEAM;
 		else if (line[0] == 'T' && line[2] >= '0' && line[2] <= '7')
 			// número dos temas nas primeiras versões: SteamOS (3), Xbox, Switch, PS4, PS5, Tahoe
 			theme = "11134220"[line[2] - '0'] - '0';
@@ -148,12 +170,20 @@ static void load_data(void)
 			snprintf(favs[fav_count++], 256, "%.255s", line + 2);
 		else if (line[0] == 'R' && recent_count < MAX_RECENT)
 			snprintf(recents[recent_count++], 256, "%.255s", line + 2);
-		else if (line[0] == 'P' && folder_count < MAX_FOLDERS)
+		else if (line[0] == 'A' && open_count < MAX_ITEMS) {
+			char *path;
+			const long times = strtol(line + 2, &path, 10);
+			if (times > 0 && *path == ' ' && path[1]) {
+				opens[open_count].times = (int)times;
+				snprintf(opens[open_count++].path, 256, "%.255s", path + 1);
+			}
+		} else if (line[0] == 'P' && folder_count < MAX_FOLDERS)
 			snprintf(folders[folder_count++], 256, "%.255s", line + 2);
 		else if (line[0] == 'H' && hidden_count < MAX_ITEMS)
 			snprintf(hidden[hidden_count++], 256, "%.255s", line + 2);
 	}
 	fclose(f);
+	open_styles(had_store, first_version);
 }
 
 static void toggle_favorite(const char *path)
@@ -173,6 +203,9 @@ uint32_t XamContentOpenFile(uint32_t user_index, const char *root, const char *p
 // Pacote GOD/Arcade: o arquivo sem extensão dentro de 00007000, 000D0000 ou 00080000.
 static bool is_package(const char *path)
 {
+	const char *dot = strrchr(path, '.');
+	if (dot && !strcasecmp(dot, ".xex")) // programa solto ao lado do pacote
+		return false;
 	return strstr(path, "\\00007000\\") || strstr(path, "\\000D0000\\") || strstr(path, "\\00080000\\");
 }
 
@@ -213,6 +246,39 @@ static void launch_package(const char *path)
 	XamContentClose("\\??\\godpkg", NULL);
 }
 
+static int times_opened(const char *path)
+{
+	for (int i = 0; i < open_count; i++)
+		if (same_path(opens[i].path, path))
+			return opens[i].times;
+	return 0;
+}
+
+static void count_open(const char *path)
+{
+	// todo disco tem o mesmo caminho: contar juntaria jogos diferentes
+	if (!strncmp(path, "dvd:", 4))
+		return;
+	// os mais abertos são só de jogos
+	for (int i = 0; i < count; i++)
+		if (!items[i].game && same_path(items[i].path, path))
+			return;
+	int at = 0;
+	while (at < open_count && !same_path(opens[at].path, path))
+		at++;
+	if (at == open_count && open_count < MAX_ITEMS) {
+		opens[open_count++].times = 0;
+	} else if (at == open_count) {
+		// lista cheia: sai o menos aberto
+		at = 0;
+		for (int i = 1; i < open_count; i++)
+			at = opens[i].times < opens[at].times ? i : at;
+		opens[at].times = 0;
+	}
+	snprintf(opens[at].path, sizeof opens[at].path, "%s", path);
+	opens[at].times++;
+}
+
 // Anota nos recentes e abre; só volta se não conseguir.
 static void launch(const char *path)
 {
@@ -223,6 +289,7 @@ static void launch(const char *path)
 		i = recent_count < MAX_RECENT ? recent_count++ : MAX_RECENT - 1;
 	memmove(recents[1], recents[0], (size_t)i * 256);
 	memcpy(recents[0], copy, 256);
+	count_open(copy);
 	save_data();
 	if (is_package(copy)) {
 		launch_package(copy);
@@ -305,7 +372,8 @@ static bool add_if_title(const char *folder, const char *name)
 		for (int k = 0; k < hidden_count; k++)
 			skip |= same_path(hidden[k], path);
 		if (!skip && found_count < MAX_ITEMS) {
-			pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
+			if (!package_title(folder, found[found_count].first_name, sizeof found[found_count].first_name))
+				pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
 			// tudo das pastas de jogos é jogo (ports e indies não têm TitleID de editora), menos os programas conhecidos
 			found[found_count].first_game = scanning_games && !is_program(name);
 			snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
@@ -604,29 +672,68 @@ static bool save_screen(uint32_t address)
 	return ok;
 }
 
-static const char *const tab_names[TABS] = { "Jogos", "Programas", "Favoritos", "Recentes", "Tudo" };
 
 // Listas da tela inicial, com o que foi aberto por último na frente. No Tahoe e no PS5 as abas Jogos e Programas têm
-// cada uma a sua; nos outros estilos não há abas e aparece tudo.
-enum { EVERYTHING = TABS, HOME_GAMES, HOME_PROGRAMS };
+// cada uma a sua; no Catálogo aparecem só os jogos; nos outros estilos não há abas e aparece tudo.
+// ON_DISK e ON_STICK são abas a mais, da biblioteca do Catálogo em diante; RANKED, os mais abertos.
+enum { PROGRAMS = 1, FAVORITES, RECENTS, ALL_GAMES, HOME_GAMES, HOME_PROGRAMS, ON_DISK, ON_STICK, RANKED };
+
+// Os programas ficam só na lista deles.
+static bool in_tab(int t, int i)
+{
+	const char *path = items[i].path;
+	if ((t == PROGRAMS) == items[i].game)
+		return false;
+	return t == RECENTS ? find(recents, recent_count, path) >= 0 : t == FAVORITES ? find(favs, fav_count, path) >= 0
+		: t == ON_DISK ? drive_of(path) == 0 : t == ON_STICK ? on_stick(path) : true;
+}
+
+// Os jogos mais abertos, do primeiro ao décimo. Quem está nos recentes foi aberto ao menos uma vez, mesmo antes de haver contagem;
+// no empate, vem antes o aberto por último.
+static int rank_items(int out[MAX_TOP])
+{
+	int n = 0, times[MAX_TOP], age[MAX_TOP];
+	for (int i = 0; i < count; i++) {
+		if (!items[i].game || !strncmp(items[i].path, "dvd:", 4))
+			continue;
+		const int r = find(recents, recent_count, items[i].path), a = r < 0 ? MAX_RECENT : r;
+		int t = times_opened(items[i].path);
+		t = !t && r >= 0 ? 1 : t;
+		int at = n;
+		while (at > 0 && (t > times[at - 1] || (t == times[at - 1] && a < age[at - 1])))
+			at--;
+		if (!t || at == MAX_TOP)
+			continue;
+		for (int k = n < MAX_TOP ? n++ : MAX_TOP - 1; k > at; k--) {
+			out[k] = out[k - 1];
+			times[k] = times[k - 1];
+			age[k] = age[k - 1];
+		}
+		out[at] = i;
+		times[at] = t;
+		age[at] = a;
+	}
+	return n;
+}
 
 static void filter(int list)
 {
-	const bool home = list >= EVERYTHING;
+	const bool home = list == HOME_GAMES || list == HOME_PROGRAMS, games = list != HOME_PROGRAMS;
 	shown_count = 0;
-	if (list == 3 || home)
+	if (list == RANKED) {
+		shown_count = rank_items(shown);
+		return;
+	}
+	// os abertos por último na frente, do mais novo ao mais velho
+	if (list == RECENTS || home)
 		for (int r = 0; r < recent_count; r++)
 			for (int i = 0; i < count; i++)
-				if (same_path(items[i].path, recents[r]) && shown_count < MAX_ITEMS && (list != HOME_GAMES || items[i].game) && (list != HOME_PROGRAMS || !items[i].game))
+				if (same_path(items[i].path, recents[r]) && shown_count < MAX_ITEMS && items[i].game == games)
 					shown[shown_count++] = i;
-	if (list == 3)
+	if (list == RECENTS)
 		return;
-	for (int kind = 1; kind >= 0 && home; kind--)
-		for (int i = 0; i < count; i++)
-			if (items[i].game == kind && list != (kind ? HOME_PROGRAMS : HOME_GAMES) && find(recents, recent_count, items[i].path) < 0)
-				shown[shown_count++] = i;
-	for (int i = 0; i < count && !home; i++)
-		if (list == 4 || (list == 2 ? find(favs, fav_count, items[i].path) >= 0 : (list == 0) == items[i].game))
+	for (int i = 0; i < count; i++)
+		if (home ? items[i].game == games && find(recents, recent_count, items[i].path) < 0 : in_tab(list, i))
 			shown[shown_count++] = i;
 }
 
@@ -768,18 +875,29 @@ static bool exists(const char *path)
 	return f != NULL;
 }
 
+static void arrange_blocks(void);
+static bool on_programs(void);
+static int home_panel_list(void);
+
+// a tela de agora, ou a de baixo dos menus e dos detalhes, é a biblioteca
+static bool in_library(void)
+{
+	const int top = view >= MENU ? under : view;
+	return (top == DETAILS ? detail_from : top) == LIBRARY;
+}
+
 static int wanted_list(void)
 {
-	const int at = view >= MENU ? under : view;
-	const bool tabs = STYLE == STYLE_TAHOE || STYLE == STYLE_PS5;
-	return at == LIBRARY || (tabs && tab > 1) ? tab : tabs ? HOME_GAMES + tab : EVERYTHING;
+	return in_library() ? tab : STYLE == STYLE_BLOCKS ? (on_programs() ? HOME_PROGRAMS : HOME_GAMES) : PAGED ? home_panel_list() : HOME_GAMES;
 }
 
 // Refaz a lista da tela com a seleção no caminho pedido, ou no primeiro.
 static void relist_at(const char *path)
 {
 	listed = wanted_list();
+	arrange_blocks();
 	filter(listed);
+	arrange_catalog();
 	selected = 0;
 	for (int i = 0; path[0] && i < shown_count; i++)
 		if (!strcmp(items[shown[i]].path, path))
@@ -835,21 +953,25 @@ static void open_who(void)
 }
 
 static void open_community(void);
+static void open_shop(int from);
+static void input_home(uint16_t pressed, int dx, int dy);
+
 
 static void go(int target)
 {
-	zone = Z_GAMES;
-	card = 0;
 	pick = 0;
 	switch (target) {
 	case GO_HOME:
+		zone = Z_GAMES;
+		card = 0;
+		home_page = AT_START;
 		view = HOME;
 		break;
 	case GO_FAVORITES:
-		tab = 2;
-		view = LIBRARY;
-		break;
 	case GO_LIBRARY:
+	case GO_PROGRAMS:
+		tab = target == GO_FAVORITES ? FAVORITES : target == GO_PROGRAMS ? PROGRAMS : tab == PROGRAMS ? ALL_GAMES : tab;
+		on_lists = false;
 		view = LIBRARY;
 		break;
 	case GO_DISC:
@@ -870,6 +992,9 @@ static void go(int target)
 		break;
 	case GO_COMMUNITY:
 		open_community();
+		break;
+	case GO_SHOP:
+		open_shop(HOME);
 		break;
 	case GO_SETTINGS:
 		open_settings(SEC_LOOK, false);
@@ -895,11 +1020,24 @@ static void open_options(void)
 	confirm = -1;
 }
 
+// look: um tema da comunidade feito sobre esse estilo, ou NULL. Quem chama guarda os ajustes, se for para ficar.
+static void set_look(int style, const Look *look)
+{
+	wear(style, look);
+	zone = Z_GAMES;
+	card = 0;
+	home_page = AT_START;
+	on_lists = false;
+	listed = -1; // a tela inicial de cada estilo tem a sua lista
+}
+
+static void set_theme(int to) { set_look(to, NULL); }
+
 static void input_setup(uint16_t pressed, int dx)
 {
 	const bool ok = pressed & INPUT_GAMEPAD_A;
 	if (setup_step == SETUP_STYLE && dx)
-		theme = (theme + dx + THEMES) % THEMES;
+		set_theme((theme + dx + THEMES) % THEMES);
 	if (setup_step == SETUP_COVERS && dx)
 		setup_covers = !setup_covers;
 	if (setup_step == SETUP_BOOT && dx)
@@ -916,6 +1054,8 @@ static void input_setup(uint16_t pressed, int dx)
 		covers_retry();
 		if (setup_boot != system_autoboot())
 			message = system_set_autoboot(setup_boot);
+		if (!skin[0])
+			owned |= BIT(theme); // o escolhido já fica instalado
 		save_data();
 		// só marca como feito aqui, no último passo
 		FILE *mark = fopen("game:\\primeira-vez.txt", "wb");
@@ -938,6 +1078,14 @@ static void open_panel(int which)
 }
 
 #include "community.inc"
+#include "notice.inc"
+// as abas da Loja, que os estilos abaixo abrem direto
+enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_APPS, TAB_THEMES, TAB_MINE, SHOP_TABS };
+#include "blocks.inc"
+#include "panels.inc"
+#include "shelf.inc"
+#include "themes.inc"
+#include "shop.inc"
 
 static void edit_choice(int item)
 {
@@ -1051,7 +1199,8 @@ static void who_frame(void)
 
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
+	const char *voice_lines[VOICE_ITEMS];
+	const int n = view == VOICE_MENU ? voice_names(voice_lines) : view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -1064,11 +1213,14 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
 		view = under;
 		person_choice(menu_sel);
+	} else if (view == VOICE_MENU) {
+		view = under;
+		voice_choice(menu_sel);
 	} else if (view == POWER) {
 		if (menu_sel == 2) {
 			view = under;
@@ -1109,6 +1261,356 @@ static void input_panel(uint16_t pressed, int dy)
 	}
 }
 
+// ---- loja ----
+
+// from: HOME, ou SETTINGS, que abre já nos temas
+static void open_shop(int from)
+{
+	view = under = SHOP;
+	shop = shop_home = SHOP_LIST;
+	shop_query[0] = 0;
+	group_reset();
+	shop_back = from;
+	on_mine = false;
+	still = 0;
+	ports_frame(true);
+	ports_look();
+	looks_refresh();
+	shop_fill();
+	if (from == SETTINGS) {
+		shop_tab = TAB_THEMES;
+		if (shop_sel < THEME_AT)
+			shop_pick(THEME_AT);
+	}
+}
+
+static void show_shop_tab(int to)
+{
+	int row[SHOP_MAX];
+	shop_tab = to;
+	if (!shop_in_tab(shop_sel) && shop_shown(row))
+		shop_pick(row[0]);
+}
+
+// De outra tela, direto na página de um item de shop_picks.
+static void open_shop_at(int pick)
+{
+	const int from = view;
+	open_shop(HOME);
+	shop_back = from;
+	if (pick >= 0 && pick < ports_count()) {
+		shop_tab = TAB_ALL;
+		shop_pick(pick);
+		shop = SHOP_DETAILS;
+		shop_pressed = 0;
+	}
+}
+
+static void show_grid(void)
+{
+	shop = shop_home = SHOP_GRID;
+	on_mine = false;
+	group_reset();
+}
+
+static void shop_search(const char *text)
+{
+	snprintf(shop_query, sizeof shop_query, "%s", text);
+	show_grid();
+	// o que não está nesta aba pode estar em outra
+	int found[SHOP_MAX];
+	if (!grid_shown(found))
+		shop_tab = TAB_ALL;
+}
+
+static void ask_remove(int i);
+
+static void get_port(int i)
+{
+	char line[96];
+	if (port_install(i) || !port_place(i))
+		return;
+	snprintf(line, sizeof line, port_place(i) == 1 ? "%s é o próximo da fila" : "%s entrou na fila, em %dº", port_at(i)->name, port_place(i));
+	toast(line);
+}
+
+static void input_grid(uint16_t pressed, int dx, int dy)
+{
+	int all[SHOP_MAX], total;
+	Group groups[GROUPS];
+	const int n = grid_shown(all), at = place_of(all, n, shop_sel), columns = grid_columns(), m = shop_groups(groups, &total) + 2;
+	const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+	if (pressed & INPUT_GAMEPAD_B) {
+		if (shop_query[0]) {
+			shop_query[0] = 0;
+			group_reset();
+		} else {
+			shop = shop_home = SHOP_LIST;
+		}
+		return;
+	}
+	if (pressed & INPUT_GAMEPAD_START) {
+		open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+		return;
+	}
+	if (turn) {
+		shop_tab = (shop_tab + turn + SHOP_TABS) % SHOP_TABS;
+		group_reset();
+		if (looks_failed())
+			looks_refresh();
+		if (grid_shown(all))
+			shop_pick(all[0]);
+		return;
+	}
+	if (on_groups) {
+		if (dy && group_at + dy >= 0 && group_at + dy < m) {
+			group_at += dy;
+			if (group_at)
+				snprintf(group_name, sizeof group_name, "%s", group_at > 1 ? groups[group_at - 2].name : "");
+			if (group_at && grid_shown(all))
+				shop_pick(all[0]);
+		} else if ((pressed & INPUT_GAMEPAD_A) && !group_at) {
+			open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+		} else if ((dx > 0 || (pressed & INPUT_GAMEPAD_A)) && n) {
+			on_groups = false;
+		}
+		return;
+	}
+	if (at < 0 || (dx < 0 && at % columns == 0)) {
+		on_groups = on_groups || dx < 0;
+		return;
+	}
+	if (dx && at % columns + dx < columns && at + dx < n)
+		shop_pick(all[at + dx]);
+	else if (dy < 0 && at >= columns)
+		shop_pick(all[at - columns]);
+	else if (dy > 0 && at / columns < (n - 1) / columns)
+		shop_pick(all[at + columns < n ? at + columns : n - 1]); // a última linha pode ser mais curta
+	if (pressed & (INPUT_GAMEPAD_A | INPUT_GAMEPAD_Y)) {
+		shop = SHOP_DETAILS;
+		shop_pressed = 0;
+	} else if (pressed & INPUT_GAMEPAD_X) {
+		const ThemeItem *t = theme_of(shop_sel);
+		// um atrás do outro, sem sair da grade
+		if (!t && port_state(shop_sel) == PORT_NEW && !port_busy(shop_sel) && !port_queued(shop_sel))
+			get_port(shop_sel);
+		else if (!t || t->have)
+			ask_remove(shop_sel);
+	}
+}
+
+static int open_anyway = -1; // o item que já avisou que abrir cancela os downloads
+
+static void shop_do(int i)
+{
+	const ThemeItem *t = theme_of(i);
+	if (t) {
+		if (theme_loading(t))
+			return;
+		if (!t->have || t->newer)
+			theme_get(t, false);
+		else if (!theme_in_use(t))
+			theme_use(t);
+		return;
+	}
+	if (port_busy(i) || port_queued(i))
+		return;
+	const int state = port_state(i);
+	if (state == PORT_NEW || state == PORT_BROKEN) {
+		get_port(i);
+	} else if (state == PORT_LACKS) {
+		shop = SHOP_LACKS;
+	} else if ((package_busy() || ports_waiting()) && !(open_anyway == i && toast_frames > 0)) {
+		open_anyway = i;
+		toast("Abrir agora cancela os downloads. Aperte A de novo para abrir");
+	} else {
+		char path[256];
+		open_anyway = -1;
+		port_program(i, path, sizeof path);
+		launch(path);
+		toast("Não consegui abrir. Tente baixar de novo");
+	}
+}
+
+// O X: remover, cancelar o que está baixando, ou experimentar um tema que ainda não está aqui.
+static void ask_remove(int i)
+{
+	const ThemeItem *t = theme_of(i);
+	if (t) {
+		if (theme_loading(t) || (t->have && theme_fixed(t)))
+			return;
+		if (!t->have) {
+			start_trial(t);
+			return;
+		}
+		shop_from = shop;
+		shop = SHOP_REMOVE;
+		return;
+	}
+	if (port_queued(i)) {
+		port_unqueue(i);
+		shop_pressed = 0;
+	} else if (port_busy(i)) {
+		package_cancel();
+	} else if (port_state(i) != PORT_NEW && !port_by_hand(i)) {
+		shop_from = shop;
+		shop = SHOP_REMOVE;
+	}
+}
+
+static void input_shop(uint16_t pressed, int dx, int dy)
+{
+	shop_settle();
+	const int i = shop_sel;
+	if (shop == SHOP_GRID && !shop_empty()) {
+		input_grid(pressed, dx, dy);
+	} else if (shop_empty() || shop == SHOP_LIST) {
+		int row[SHOP_MAX], mine[SHOP_MAX];
+		const int n = shop_shown(row), m = shop_mine(mine);
+		if (pressed & INPUT_GAMEPAD_B) {
+			view = under = shop_back;
+			return;
+		}
+		if (shop_empty())
+			return;
+		if (pressed & INPUT_GAMEPAD_START) {
+			open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
+			return;
+		}
+		if (!on_mine && dy > 0) {
+			show_grid();
+			return;
+		}
+		const int turn = (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+		if (turn) {
+			shop_tab = (shop_tab + turn + SHOP_TABS) % SHOP_TABS;
+			on_mine = false;
+			if (looks_failed())
+				looks_refresh();
+			if (!shop_in_tab(shop_sel) && shop_shown(row))
+				shop_pick(row[0]);
+			return;
+		}
+		const int at = place_of(row, n, i), spot = place_of(mine, m, i);
+		if (on_mine) {
+			if (dy && spot + dy >= 0 && spot + dy < m)
+				shop_pick(mine[spot + dy]);
+			if (dx > 0 || !m) {
+				on_mine = false;
+				// da outra aba: mostra a fila em que ele está
+				if (!shop_in_tab(shop_sel))
+					shop_tab = 0;
+			}
+		} else if (dx < 0 && at <= 0) {
+			if (m) {
+				on_mine = true;
+				shop_pick(spot >= 0 ? i : mine[0]);
+			}
+		} else if (dx && at + dx < n) {
+			shop_pick(row[at + dx]);
+		}
+		if (pressed & INPUT_GAMEPAD_A)
+			shop_do(shop_sel);
+		else if (pressed & INPUT_GAMEPAD_Y) {
+			shop = SHOP_DETAILS;
+			shop_pressed = 0;
+		} else if (pressed & INPUT_GAMEPAD_X)
+			ask_remove(shop_sel);
+	} else if (shop == SHOP_DETAILS) {
+		int buttons[3];
+		const int n = shop_buttons(i, buttons);
+		if (dx && shop_pressed + dx >= 0 && shop_pressed + dx < n)
+			shop_pressed += dx;
+		if (pressed & INPUT_GAMEPAD_B)
+			shop = shop_home;
+		else if (pressed & INPUT_GAMEPAD_X)
+			ask_remove(i);
+		else if ((pressed & INPUT_GAMEPAD_A) && shop_pressed < n) {
+			if (buttons[shop_pressed] == PB_MAIN)
+				shop_do(i);
+			else if (buttons[shop_pressed] == PB_UPDATE)
+				get_port(i);
+			else
+				ask_remove(i);
+		}
+	} else if (shop == SHOP_LACKS) {
+		if (pressed & INPUT_GAMEPAD_B)
+			shop = shop_home;
+		else if ((pressed & INPUT_GAMEPAD_A) && !port_asked) {
+			ports_look();
+			port_asked = 45;
+		}
+	} else if (pressed & INPUT_GAMEPAD_B) {
+		shop = shop_from;
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		shop = shop_from;
+		shop_pressed = 0;
+		if (theme_of(i))
+			theme_drop(theme_of(i));
+		else
+			port_remove(i);
+	}
+}
+
+// O que terminou em segundo plano, uma vez por quadro, com a loja aberta ou não.
+static void shop_frame(void)
+{
+	char kept[16] = "", line[96];
+	themes_frame();
+	const bool on_port = shop_sel < THEME_AT;
+	if (on_port && shop_sel < ports_count())
+		snprintf(kept, sizeof kept, "%s", port_at(shop_sel)->id);
+	if (ports_frame(view == SHOP || (view >= MENU && under == SHOP)) && on_port) {
+		// a lista nova pode estar em outra ordem
+		shop_sel = 0;
+		for (int i = 0; i < ports_count(); i++)
+			if (!strcmp(port_at(i)->id, kept))
+				shop_sel = i;
+		if (!ports_count() || strcmp(port_at(shop_sel)->id, kept))
+			shop = shop_home;
+	}
+	const int state = package_state(), i = port_working();
+	const char *name = i >= 0 ? port_at(i)->name : "";
+	if (state == PACKAGE_READY || state == PACKAGE_REMOVED) {
+		const bool gone = state == PACKAGE_REMOVED;
+		if (!port_waits++) {
+			ports_look();
+			scan_wanted = true;
+		}
+		// espera olhar o HD antes de contar, para a tela não voltar a "Baixar" por um instante
+		const int now = i < 0 ? -1 : port_state(i);
+		if (i >= 0 && port_waits < 180 && (gone ? now != PORT_NEW : now != PORT_LACKS && (now != PORT_DONE || port_old(i))))
+			return;
+		port_waits = 0;
+		snprintf(line, sizeof line, gone ? package_left_over() ? "%s removido. Os seus arquivos ficaram na pasta" : "%s removido" : "%s instalado", name);
+		package_seen();
+		// a tela do que falta já diz que instalou; com mais gente na fila, não atrapalha quem está escolhendo
+		if (!gone && now == PORT_LACKS && view == SHOP && i == shop_sel && shop != SHOP_REMOVE && !ports_waiting()) {
+			shop = SHOP_LACKS;
+		} else {
+			if (!gone && now == PORT_LACKS)
+				snprintf(line, sizeof line, "%s instalado. Ainda falta copiar arquivos", name);
+			toast(line);
+		}
+	} else if (state == PACKAGE_FAILED || state == PACKAGE_CANCELLED) {
+		if (ports_retry())
+			snprintf(line, sizeof line, "A internet falhou. %s volta para a fila", name);
+		else
+			snprintf(line, sizeof line, "%s", state == PACKAGE_FAILED ? package_error() : "Download cancelado");
+		toast(line);
+		package_seen();
+		ports_look();
+	}
+	if (view == SHOP && shop == SHOP_LACKS && shop_sel < THEME_AT && port_state(shop_sel) == PORT_DONE) {
+		shop = shop_home;
+		port_asked = 0;
+		toast("Achei os arquivos. É só jogar");
+	} else if (port_asked > 0 && --port_asked == 0 && view == SHOP && shop == SHOP_LACKS) {
+		snprintf(line, sizeof line, "Ainda não achei %s nessa pasta", port_at(shop_sel)->lacks);
+		toast(line);
+	}
+}
+
 static void act(const Row *r)
 {
 	// o que mexe no boot ou derruba a tela pede um segundo A
@@ -1120,10 +1622,18 @@ static void act(const Row *r)
 	confirm = -1;
 	message = "";
 	switch (r->action) {
-	case DO_THEME:
-		theme = r->arg;
+	case DO_THEME: {
+		const Look *mine;
+		const int look = r->arg - LOOK_ROW;
+		if (look < 0)
+			set_theme(r->arg);
+		else if (look < looks_installed(&mine))
+			set_look(mine[look].base, &mine[look]);
 		save_data();
-		listed = -1;
+		break;
+	}
+	case DO_SHOP:
+		open_shop(SETTINGS);
 		break;
 	case DO_STATS:
 		show_stats = !show_stats;
@@ -1155,11 +1665,11 @@ static void act(const Row *r)
 		break;
 	case DO_UPDATE:
 		if (update_state() != UPDATE_FOUND)
-			update_check(VERSION);
-		else if (transfer_busy())
-			message = "Espere a cópia do disco acabar para atualizar.";
+			notice_check();
+		else if (notice_busy())
+			message = "Espere a cópia dos jogos acabar para atualizar.";
 		else
-			update_install();
+			notice_install();
 		break;
 	case DO_PROFILE:
 		toggle_profile(r->arg);
@@ -1255,7 +1765,7 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 		}
 		if ((pressed & INPUT_GAMEPAD_A) || dx > 0) {
 			in_rows = true;
-			row_sel = section == SEC_LOOK ? theme : 0;
+			row_sel = section == SEC_LOOK ? look_row() : 0;
 		} else if (pressed & INPUT_GAMEPAD_B) {
 			if (section == SEC_PADS)
 				link_leave();
@@ -1318,25 +1828,158 @@ static void input_files(uint16_t pressed, int dx, int dy)
 	}
 }
 
-static void change_tab(int to)
-{
-	tab = to;
-	relist(false);
-}
-
 static void refresh_all(void)
 {
 	scan_wanted = true;
 	covers_retry();
 }
 
+// ---- estilo Catálogo ----
+
+static char detail_path[256]; // o jogo que está aberto nos detalhes
+
+static void open_details(void)
+{
+	snprintf(detail_path, sizeof detail_path, "%s", items[shown[selected]].path);
+	detail_from = view;
+	detail_sel = 0;
+	view = under = DETAILS;
+}
+
+static void close_details(void)
+{
+	view = under = detail_from;
+}
+
+// A lista pode mudar por baixo dos detalhes (escondido, fora da aba, pendrive tirado): acha o jogo de novo ou volta.
+static void check_details(void)
+{
+	if (view != DETAILS || (selected < shown_count && !strcmp(items[shown[selected]].path, detail_path)))
+		return;
+	relist_at(detail_path);
+	if (selected >= shown_count || strcmp(items[shown[selected]].path, detail_path))
+		close_details();
+}
+
+static void move_details(int dx, int dy)
+{
+	if (STYLE == STYLE_PANELS) {
+		// o botão de jogar à esquerda e as opções à direita
+		if (dx)
+			detail_sel = dx < 0 ? DETAIL_PLAY : detail_sel ? detail_sel : DETAIL_STAR;
+		else if (detail_sel + dy >= 0 && detail_sel + dy < DETAIL_ITEMS)
+			detail_sel += dy;
+	} else if (STYLE != STYLE_BLOCKS) {
+		detail_sel = (detail_sel + dy + DETAIL_ITEMS) % DETAIL_ITEMS;
+	} else if (detail_sel <= DETAIL_NAME) {
+		// a coluna da esquerda; o último dela também começa a fileira de baixo
+		const int to = detail_sel + dy;
+		detail_sel = dx > 0 ? DETAIL_COVER : to >= 0 && to <= DETAIL_NAME ? to : detail_sel;
+	} else {
+		detail_sel = dy < 0 ? DETAIL_STAR : detail_sel + dx < DETAIL_ITEMS ? detail_sel + dx : detail_sel;
+	}
+}
+
+static void input_details(uint16_t pressed, int dx, int dy)
+{
+	if (selected >= shown_count)
+		return;
+	const int item = shown[selected];
+	move_details(dx, dy);
+	if (pressed & INPUT_GAMEPAD_B) {
+		close_details();
+		return;
+	}
+	if ((pressed & INPUT_GAMEPAD_X) || ((pressed & INPUT_GAMEPAD_A) && detail_sel == DETAIL_STAR)) {
+		toggle_favorite(items[item].path);
+		relist(true);
+	} else if (!(pressed & INPUT_GAMEPAD_A)) {
+		return;
+	} else if (detail_sel == DETAIL_PLAY) {
+		launch(items[item].path);
+	} else if (detail_sel == DETAIL_MORE) {
+		open_panel(OPTIONS);
+		confirm = -1;
+	} else if (!strncmp(items[item].path, "dvd:", 4)) {
+		toast("Copie o jogo para o HD para poder editar");
+	} else {
+		// as três primeiras opções de Editar são o nome, a capa e o fundo
+		menu_sel = detail_sel - DETAIL_NAME;
+		edit_choice(item);
+	}
+}
+
+static void change_tab(int to)
+{
+	tab = to;
+	relist(false);
+}
+
+// LB e RB passam pelas áreas da dash. As listas de jogos ficam dentro da biblioteca, no direcional.
+static void turn_area(int by)
+{
+	int to = area_now();
+	do
+		to = (to + by + AREAS) % AREAS;
+	while (!area_shown(to));
+	zone = Z_GAMES;
+	card = 0;
+	on_lists = false;
+	home_page = areas[to].page;
+	view = under = areas[to].tab ? LIBRARY : HOME;
+	if (areas[to].tab)
+		tab = areas[to].tab;
+	relist(false);
+}
+
+static int turn_of(uint16_t pressed)
+{
+	return (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : 0) - (pressed & INPUT_GAMEPAD_LEFT_SHOULDER ? 1 : 0);
+}
+
+// O foco está nas listas da biblioteca: o direcional anda entre elas, e na direção dos jogos volta para eles.
+static void input_lists(uint16_t pressed, int dx, int dy)
+{
+	const bool aside = LISTS_ASIDE;
+	const int by = aside ? dy : dx;
+	int k = list_now();
+	for (k += by; by && k >= 0 && k < LISTS; k += by)
+		if (list_shown(k)) {
+			change_tab(lists[k].tab);
+			break;
+		}
+	if (shown_count && ((aside ? dx : dy) > 0 || (pressed & INPUT_GAMEPAD_A)))
+		on_lists = false;
+	if (pressed & INPUT_GAMEPAD_Y)
+		refresh_all();
+	if (pressed & INPUT_GAMEPAD_B)
+		view = under = HOME;
+}
+
 static void input_library(uint16_t pressed, int dx, int dy)
 {
-	const int columns = grids[theme].columns;
-	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
-		change_tab((tab + TABS - 1) % TABS);
-	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
-		change_tab((tab + 1) % TABS);
+	const bool programs = tab == PROGRAMS;
+	const int columns = PAGED && programs ? MAX_ITEMS : grids[theme].columns, side = turn_of(pressed);
+	if (side && STYLE != STYLE_BLOCKS) {
+		turn_area(side);
+		return;
+	}
+	on_lists = !programs && (on_lists || !shown_count);
+	if (on_lists) {
+		input_lists(pressed, dx, dy);
+		return;
+	}
+	if (!programs && (LISTS_ASIDE ? dx < 0 && selected % columns == 0 : dy < 0 && (STYLE == STYLE_BLOCKS ? selected % 2 == 0 : selected < columns))) {
+		on_lists = true;
+		return;
+	}
+	if (STYLE == STYLE_BLOCKS) {
+		// duas fileiras: de cima para baixo e depois para o lado
+		const int to = selected + dx * 2 + dy;
+		if (dy ? selected / 2 == to / 2 && to >= 0 && to < shown_count : dx < 0 ? to >= 0 : dx > 0 && selected / 2 < (shown_count - 1) / 2)
+			selected = to < shown_count ? to : shown_count - 1;
+		dx = dy = 0;
+	}
 	if (dx && selected + dx >= 0 && selected + dx < shown_count && selected / columns == (selected + dx) / columns)
 		selected += dx;
 	if (dy < 0 && selected >= columns)
@@ -1345,10 +1988,15 @@ static void input_library(uint16_t pressed, int dx, int dy)
 		selected = selected + columns < shown_count ? selected + columns : shown_count - 1;
 	if (pressed & INPUT_GAMEPAD_B)
 		view = under = HOME;
-	if (pressed & INPUT_GAMEPAD_Y)
+	// o Y abre os detalhes; com a lista vazia, procura de novo
+	if ((pressed & INPUT_GAMEPAD_Y) && selected >= shown_count)
 		refresh_all();
-	if (selected >= shown_count)
+	if (selected >= shown_count || view != LIBRARY)
 		return;
+	if (pressed & INPUT_GAMEPAD_Y) {
+		open_details();
+		return;
+	}
 	if (pressed & INPUT_GAMEPAD_X) {
 		toggle_favorite(items[shown[selected]].path);
 		relist(true);
@@ -1357,61 +2005,230 @@ static void input_library(uint16_t pressed, int dx, int dy)
 		launch(items[shown[selected]].path);
 }
 
-static void input_home(uint16_t pressed, int dx, int dy)
+// ---- estilo Xbox 360 ----
+
+// põe em selected o jogo que não está escolhido, como nos blocos; false se ele não está na lista
+static bool select_item(int item)
 {
-	int total;
-	const uint8_t *k = keys(&total);
-	// a ordem das fileiras de cima para baixo muda com o estilo
-	const bool above = STYLE == STYLE_PS5 || STYLE == STYLE_XBOX;
-	const int old = zone;
-	if (dy && zone == Z_GAMES) {
-		if (total && (above ? dy < 0 : dy > 0))
-			zone = Z_KEYS;
-		else if (STYLE == STYLE_PS5 && dy > 0 && selected < shown_count)
-			zone = Z_PLAY;
-	} else if (dy && ((zone == Z_KEYS && (above ? dy > 0 : dy < 0)) || (zone == Z_PLAY && dy < 0))) {
-		zone = Z_GAMES;
-	}
-	if (zone != old)
-		card = 0;
-	if (STYLE == STYLE_PS5) {
-		// Jogos e Programas; as outras listas ficam na biblioteca
-		if (pressed & (INPUT_GAMEPAD_LEFT_SHOULDER | INPUT_GAMEPAD_RIGHT_SHOULDER))
-			change_tab(tab == 0 ? 1 : 0);
-	} else if (STYLE == STYLE_TAHOE) {
-		if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
-			change_tab((tab + TABS - 1) % TABS);
-		if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
-			change_tab((tab + 1) % TABS);
-	}
-	if (zone == Z_GAMES && dx && selected + dx >= 0 && selected + dx < home_count()) {
-		selected += dx;
-		slide = dx;
-		still = 0;
-	} else if (zone != Z_GAMES && dx) {
-		const int n = zone == Z_KEYS ? total : 3;
-		if (card + dx >= 0 && card + dx < n)
-			card += dx;
-	}
-	if (pressed & INPUT_GAMEPAD_Y)
+	for (int i = 0; i < shown_count; i++)
+		if (shown[i] == item) {
+			selected = i;
+			return true;
+		}
+	return false;
+}
+
+// step: pelo direcional, que entra pelo bloco do lado; LB e RB voltam ao que estava escolhido na aba
+static void turn_page(int by, bool step)
+{
+	if (block_page + by < 0 || block_page + by >= PAGES)
+		return;
+	if (step)
+		enter_page(block_page + by, by > 0);
+	else
+		block_page += by;
+	fix_block(block_page);
+	relist(false); // os programas têm uma lista só deles
+}
+
+static void open_door(int act, int arg)
+{
+	if (act == TO_LIBRARY) {
+		tab = arg;
+		on_lists = false;
+		selected = 0;
+		view = under = LIBRARY;
+	} else if (act == TO_SHOP) {
+		open_shop(HOME);
+		show_shop_tab(arg);
+	} else if (act == TO_COMMUNITY) {
+		open_community();
+		ctab = arg;
+	} else if (act == TO_SECTION) {
+		open_settings(arg, true);
+		row_sel = arg == SEC_LOOK ? look_row() : 0;
+	} else if (act == TO_RESCAN) {
 		refresh_all();
-	const bool has = selected < shown_count;
-	if ((pressed & INPUT_GAMEPAD_X) && has && zone != Z_KEYS) {
+	} else {
+		go(arg);
+	}
+}
+
+static void input_blocks(uint16_t pressed, int dx, int dy)
+{
+	fix_block(block_page);
+	if (dx || dy) {
+		const int to = near_block(dx, dx ? 0 : dy);
+		if (to >= 0)
+			block_sel[block_page] = to;
+		else if (dx)
+			turn_page(dx, true);
+	}
+	if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+		turn_page(-1, false);
+	if (pressed & INPUT_GAMEPAD_RIGHT_SHOULDER)
+		turn_page(1, false);
+	if ((pressed & INPUT_GAMEPAD_B) && block_page != PAGE_HOME) {
+		block_page = PAGE_HOME;
+		relist(false);
+	}
+	const Block b = *block_now();
+	if (b.item < 0) {
+		if ((pressed & INPUT_GAMEPAD_A) && b.kind != B_EMPTY)
+			open_door(b.act, b.arg);
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		launch(items[b.item].path);
+	} else if (pressed & INPUT_GAMEPAD_X) {
+		toggle_favorite(items[b.item].path);
+		relist(true);
+	} else if ((pressed & INPUT_GAMEPAD_Y) && select_item(b.item)) {
+		open_details();
+	}
+}
+
+// ---- estilos Painéis e Estante ----
+
+static void input_panels(uint16_t pressed, int dx, int dy)
+{
+	const int side = turn_of(pressed);
+	if (side) {
+		turn_area(side);
+		return;
+	}
+	if (home_page) {
+		int n;
+		const Door *doors = page_doors(&n);
+		int *sel = &door_sel[home_page];
+		if (dx && *sel + dx >= 0 && *sel + dx < n)
+			*sel += dx;
+		if (pressed & INPUT_GAMEPAD_B)
+			home_page = AT_START;
+		else if (pressed & INPUT_GAMEPAD_A)
+			open_door(doors[*sel].act, doors[*sel].arg);
+		return;
+	}
+	if (dy) {
+		do
+			panel_list = (panel_list + dy + PANEL_LISTS) % PANEL_LISTS;
+		while (!panel_list_shown(panel_list));
+		relist(false);
+	}
+	if ((pressed & INPUT_GAMEPAD_B) && panel_list) {
+		panel_list = 0;
+		relist(false);
+	}
+	const bool wraps = STYLE == STYLE_SHELF && shelf_wraps();
+	if (dx && (wraps || (selected + dx >= 0 && selected + dx < shown_count))) {
+		selected = (selected + dx + shown_count) % shown_count;
+		slide = dx;
+	}
+	if (selected >= shown_count) {
+		if (pressed & INPUT_GAMEPAD_Y)
+			refresh_all();
+	} else if (pressed & INPUT_GAMEPAD_A) {
+		launch(items[shown[selected]].path);
+	} else if (pressed & INPUT_GAMEPAD_Y) {
+		open_details();
+	} else if (pressed & INPUT_GAMEPAD_X) {
 		toggle_favorite(items[shown[selected]].path);
 		relist(true);
+		if (!shown_count) {
+			fix_panel_list();
+			relist(false);
+		}
 	}
-	if (!(pressed & INPUT_GAMEPAD_A))
+}
+
+// ---- os outros ----
+
+// as fileiras da tela inicial de cada estilo, de cima para baixo
+static const uint8_t *home_rows(int *n)
+{
+	static const uint8_t below[] = { Z_GAMES, Z_KEYS }, ps5[] = { Z_KEYS, Z_GAMES, Z_PLAY }, series[] = { Z_KEYS, Z_GAMES, Z_DOORS },
+		catalog[] = { Z_KEYS, Z_PLAY, Z_GAMES, Z_TOP, Z_PILES };
+	*n = STYLE == STYLE_CATALOG ? 5 : STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? 3 : 2;
+	return STYLE == STYLE_CATALOG ? catalog : STYLE == STYLE_PS5 ? ps5 : STYLE == STYLE_XBOX ? series : below;
+}
+
+static void input_home(uint16_t pressed, int dx, int dy)
+{
+	if (STYLE == STYLE_BLOCKS) {
+		input_blocks(pressed, dx, dy);
 		return;
-	if (zone == Z_KEYS)
+	}
+	if (PAGED) {
+		input_panels(pressed, dx, dy);
+		return;
+	}
+	if (turn_of(pressed)) {
+		turn_area(turn_of(pressed));
+		return;
+	}
+	int n, total;
+	const uint8_t *order = home_rows(&n), *k = keys(&total);
+	if (pressed & INPUT_GAMEPAD_B)
+		zone = Z_GAMES;
+	fix_zone();
+	int at = 0;
+	// no PS5 a Loja e a Comunidade estão na mesma fileira dos jogos
+	while (at < n - 1 && order[at] != (zone == Z_DOORS && STYLE == STYLE_PS5 ? Z_GAMES : zone))
+		at++;
+	for (int next = at + dy; dy && next >= 0 && next < n; next += dy)
+		if (row_shown(order[next])) {
+			zone = order[next];
+			card = 0;
+			break;
+		}
+	if (zone == Z_GAMES) {
+		if (dx && selected + dx >= 0 && selected + dx < home_count()) {
+			selected += dx;
+			slide = dx;
+			still = 0;
+		} else if (dx < 0 && STYLE == STYLE_PS5) {
+			zone = Z_DOORS;
+			card = 1;
+		}
+	} else if (zone == Z_TOP) {
+		top_sel += top_sel + dx >= 0 && top_sel + dx < top_count ? dx : 0;
+	} else if (zone == Z_PILES) {
+		pile_sel += pile_sel + dx >= 0 && pile_sel + dx < pile_count ? dx : 0;
+	} else if (zone == Z_DOORS && STYLE == STYLE_PS5 && dx > 0 && card == 1) {
+		zone = Z_GAMES;
+		card = 0;
+	} else {
+		const int last = (zone == Z_KEYS ? total : zone == Z_DOORS || STYLE == STYLE_CATALOG ? 2 : 3) - 1;
+		card += card + dx >= 0 && card + dx <= last ? dx : 0;
+	}
+	const bool ok = pressed & INPUT_GAMEPAD_A;
+	if (ok && zone == Z_KEYS) {
 		go(k[card]);
-	else if (!has && STYLE == STYLE_PS5)
-		go(GO_LIBRARY);
-	else if (has && zone == Z_PLAY && card == 1)
-		open_options();
-	else if (has && zone == Z_PLAY && card == 2)
-		toggle_favorite(items[shown[selected]].path);
-	else if (has)
-		launch(items[shown[selected]].path);
+		return;
+	}
+	if (ok && zone == Z_DOORS) {
+		go(card ? GO_COMMUNITY : GO_SHOP);
+		return;
+	}
+	if (ok && zone == Z_PILES) {
+		open_door(TO_LIBRARY, piles[pile_sel].tab);
+		return;
+	}
+	const int item = ON_GAME ? home_item() : -1;
+	if (item < 0) {
+		if (ok && zone == Z_GAMES && STYLE == STYLE_PS5)
+			go(GO_LIBRARY);
+		else if (pressed & INPUT_GAMEPAD_Y)
+			refresh_all();
+		return;
+	}
+	if ((pressed & INPUT_GAMEPAD_Y) || (ok && zone == Z_PLAY && card == 1)) {
+		if (select_item(item))
+			open_details();
+	} else if ((pressed & INPUT_GAMEPAD_X) || (ok && zone == Z_PLAY && card == 2)) {
+		toggle_favorite(items[item].path);
+		relist(true);
+	} else if (ok) {
+		launch(items[item].path);
+	}
 }
 
 // Segurar uma direção repete, primeiro devagar.
@@ -1430,8 +2247,16 @@ static void input(uint16_t pressed)
 {
 	const int dy = (pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0);
 	const int dx = (pressed & INPUT_GAMEPAD_DPAD_RIGHT ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_LEFT ? 1 : 0);
+	if (notice) {
+		input_notice(pressed, dx);
+		return;
+	}
 	if (setup) {
 		input_setup(pressed, dx);
+		return;
+	}
+	if (trying) {
+		input_trial(pressed, dx, dy);
 		return;
 	}
 	if (view == KEYS) {
@@ -1443,6 +2268,7 @@ static void input(uint16_t pressed)
 		return;
 	}
 	if (view == COMMUNITY) {
+		panel_closed();
 		// BACK abre o menu, como nas outras telas; START fica para quem escreve
 		if (!(pressed & INPUT_GAMEPAD_BACK)) {
 			input_community(pressed, dx, dy);
@@ -1450,13 +2276,15 @@ static void input(uint16_t pressed)
 		}
 	}
 	const bool panel = view >= MENU;
-	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS, onde é o caminho do menu; BACK é sempre o menu
+	// START sobre um jogo abre as opções dele, menos na tela inicial do SteamOS e dos que vieram depois, onde é o caminho do menu; BACK é sempre o menu
 	if (!panel && (pressed & INPUT_GAMEPAD_START) && selected < shown_count &&
-		(view == LIBRARY || (view == HOME && zone != Z_KEYS && STYLE != STYLE_STEAM))) {
+		((view == LIBRARY && !on_lists) || (view == HOME && ON_GAME && !STEAMY))) {
 		open_options();
 		return;
 	}
-	if (!panel && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
+	// na fila e na grade da Loja, START é a busca
+	const bool search = view == SHOP && (shop == SHOP_LIST || shop == SHOP_GRID) && !shop_empty() && !(pressed & INPUT_GAMEPAD_BACK);
+	if (!panel && !search && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
 		if (view == SETTINGS && section == SEC_PADS)
 			link_leave();
 		if (view == HOME || view == LIBRARY)
@@ -1476,6 +2304,10 @@ static void input(uint16_t pressed)
 		input_settings(pressed, dx, dy);
 	else if (view == FILES)
 		input_files(pressed, dx, dy);
+	else if (view == DETAILS)
+		input_details(pressed, dx, dy);
+	else if (view == SHOP)
+		input_shop(pressed, dx, dy);
 	else if (view == DISC) {
 		if (pressed & INPUT_GAMEPAD_B)
 			view = under;
@@ -1505,8 +2337,12 @@ static void draw(void)
 		draw_files();
 	else if (back == DISC)
 		draw_disc();
+	else if (back == SHOP)
+		draw_shop();
 	else if (back == SETTINGS)
 		draw_settings();
+	else if (back == DETAILS)
+		draw_details(detail_from == LIBRARY);
 	else if (back == LIBRARY)
 		draw_library();
 	else
@@ -1533,7 +2369,16 @@ static void draw(void)
 		person_names(names);
 		static const UiIcon icons[PERSON_ITEMS] = { ICON_KEYBOARD, ICON_STAR, ICON_PAD, ICON_HIDE, ICON_CLOSE };
 		draw_panel(person, names, icons, PERSON_ITEMS);
+	} else if (view == VOICE_MENU) {
+		const char *names[VOICE_ITEMS];
+		const int n = voice_names(names);
+		static const UiIcon in[] = { ICON_HEADPHONES, ICON_POWER, ICON_CLOSE }, out[] = { ICON_HEADPHONES, ICON_CLOSE };
+		draw_panel("Voz da sala", names, n == VOICE_ITEMS ? in : out, n);
 	}
+	draw_notice();
+	draw_voice();
+	if (trying)
+		draw_trial_bar();
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -1584,6 +2429,7 @@ static void open_updated(void)
 	}
 	// só volta daqui se não conseguir abrir
 	open_program(update_program());
+	notice = NOTICE_OFF;
 	toast("Atualizada. Desligue e ligue o Xbox para usar");
 }
 
@@ -1611,20 +2457,31 @@ int main(void)
 	}
 	link_system_drives();
 	drives_here = probe_drives(1); // dá nome às unidades antes de a lista guardada procurar as capas
+	looks_open(style_keys, THEMES);
 	load_data();
+	{
+		// um tema da comunidade que sumiu do HD deixa só o estilo de base dele
+		const Look *look = looks_find(skin);
+		wear(look ? look->base : theme, look);
+		if (!look)
+			owned |= BIT(theme);
+	}
 	load_edits();
 	load_list();
 	apply_edits(items, count);
 	ui_set_scale(screen_size);
 	setup = !exists("game:\\primeira-vez.txt");
-	if (just_turned_on() && ask_profile && !setup)
+	const bool turned_on = just_turned_on();
+	if (turned_on && ask_profile && !setup)
 		open_who();
 	covers_start(download_covers);
 	scan_wanted = true;
 	pthread_t thread;
 	if (pthread_create(&thread, NULL, scan_thread, NULL) == 0)
 		pthread_detach(thread);
+	update_repair();
 	tell_updated();
+	notice_start(turned_on);
 	ftp_set_enabled(ftp_allowed);
 	ftp_on = ftp_start();
 	xsdk_log_write("dash: %d itens da lista guardada", count);
@@ -1662,12 +2519,15 @@ int main(void)
 		if (view == WHO)
 			who_frame();
 		community_frame();
+		voice_frame();
+		shop_frame();
 		const int swapped = cover_set_result();
 		if (swapped)
 			toast(swapped > 0 ? "Imagem trocada" : "Essa imagem não serve: use JPG ou PNG de até 12 megapixels");
 		if (transfer_changed())
 			scan_wanted = true;
-		if (update_state() == UPDATE_READY)
+		notice_frame(pressed);
+		if (update_state() == UPDATE_READY && !notice_busy())
 			open_updated();
 		if (wanted_list() != listed)
 			relist(true);
@@ -1675,6 +2535,7 @@ int main(void)
 			input(pressed);
 		if (wanted_list() != listed)
 			relist(false);
+		check_details();
 
 		const char *run = ftp_run_wanted();
 		if (run) {

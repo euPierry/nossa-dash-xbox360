@@ -72,7 +72,11 @@ jobs:
           printf '%s\n' \
             'xboxkrnl.exe  0x029  HalSendSMCMessage' \
             'xam.xex       0x1AD  XamLoaderSetSpindleSpeed' \
-            'xam.xex       0x269  XamContentOpenFile' >> xsdk/imports/imports.txt
+            'xam.xex       0x269  XamContentOpenFile' \
+            'xam.xex       0x30C  XamVoiceCreate' \
+            'xam.xex       0x30D  XamVoiceHeadsetPresent' \
+            'xam.xex       0x30E  XamVoiceSubmitPacket' \
+            'xam.xex       0x30F  XamVoiceClose' >> xsdk/imports/imports.txt
 
       - name: libxsdk
         run: make -C xsdk -j$(nproc)

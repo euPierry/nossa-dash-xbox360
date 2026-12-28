@@ -33,6 +33,7 @@ Só precisa do Docker:
 
 ```sh
 ./compilar.sh          # nossa-dash.nds e wifi-nds.nds
+./partida.sh saida      # _DSMENU.DAT que abre a dash ao ligar, para R4 da família R4iLS (guarde o original antes)
 ./pacote.sh pacote     # a pasta pronta para copiar para o cartão
 ```
 

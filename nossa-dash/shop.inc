@@ -745,12 +745,16 @@ static void shop_card(int i, float x, float y, float w, float h, float ring)
 			ui_shadow(x, y + 5, w, h, l->r_cover, 16, 0x50000000);
 		shop_tile(i, x, y, w, h, l->r_cover);
 	}
-	const float dark = 76;
+	// nome comprido ocupa duas linhas
+	char name[4][128];
+	const int lines = split_lines(name, UI_BOLD, 1, w - 14, 2, shop_name(i));
+	const float dark = lines > 1 ? 100 : 76, top = y + h - 10 - lines * 20;
 	ui_round(x, y + h - dark, w, dark, l->r_cover, 0x00000000, 0xF0000000);
-	centered(x + w / 2, y + h - 30, UI_BOLD, WHITE, w - 14, shop_name(i));
+	for (int k = 0; k < lines; k++)
+		centered(x + w / 2, top + k * 20, UI_BOLD, WHITE, w - 14, name[k]);
 	if (port_busy(i)) {
-		ui_round(x + 12, y + h - 42, w - 24, 5, 2.5f, 0x60FFFFFF, 0x60FFFFFF);
-		ui_round(x + 12, y + h - 42, (w - 24) * package_progress(), 5, 2.5f, WHITE, WHITE);
+		ui_round(x + 12, top - 12, w - 24, 5, 2.5f, 0x60FFFFFF, 0x60FFFFFF);
+		ui_round(x + 12, top - 12, (w - 24) * package_progress(), 5, 2.5f, WHITE, WHITE);
 	} else if (theme_of(i) ? theme_of(i)->have : port_state(i) == PORT_DONE) {
 		ui_circle(x + w - 20, y + 20, 26, 0xB0000000);
 		ui_icon(ICON_CHECK, x + w - 28, y + 12, 16, 0xFF7FE063);

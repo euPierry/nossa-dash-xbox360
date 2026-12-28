@@ -2249,7 +2249,9 @@ static void input(uint16_t pressed)
 			open_options();
 		return;
 	}
-	if (!panel && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
+	// na fila e na grade da Loja, START é a busca
+	const bool search = view == SHOP && (shop == SHOP_LIST || shop == SHOP_GRID) && !shop_empty() && !(pressed & INPUT_GAMEPAD_BACK);
+	if (!panel && !search && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
 		if (view == SETTINGS && section == SEC_PADS)
 			link_leave();
 		if (view == HOME || view == LIBRARY)

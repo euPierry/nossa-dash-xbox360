@@ -27,6 +27,7 @@ enum {
 	WAIT_MS = 250,       // leitura: devolve para mandar o que estiver na fila
 	SPACING_MS = 700,    // entre duas linhas mandadas, para a rede não derrubar por excesso
 	RETRY_S = 15,
+	INSIST_S = 600, // sem rede depois de uma conexão que funcionou: quanto tempo insiste
 	STACK_BYTES = 256 * 1024,
 };
 
@@ -36,6 +37,10 @@ typedef struct {
 	int count;
 	bool names_done; // a lista que chega com o 353 começa do zero
 } Joined;
+
+typedef struct {
+	char room[CHAT_NAME], key[24];
+} RoomKey;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static volatile int state = CHAT_OFF;
@@ -52,12 +57,16 @@ static ChatRoom rooms[ROOMS], rooms_next[ROOMS];
 static int room_count, room_next_count;
 static Joined joined[JOINED];
 static int joined_count;
+static RoomKey keys[JOINED + 1]; // senhas das parties, para voltar depois de uma queda; +1 para a que ainda está entrando
 static ChatFriend friends[FRIENDS];
 static int friend_count;
 static char blocked[BLOCKED][CHAT_NICK];
 static int blocked_count;
 static ChatInvite invite;
 static bool has_invite;
+static ChatTalk talks[CHAT_TALKS];
+static int talk_count;
+static char message_from[CHAT_NICK]; // mensagem privada que a tela ainda não avisou
 static char out[OUT][OUT_BYTES];
 static int out_first, out_count;
 static bool lists_loaded;
@@ -66,12 +75,14 @@ static void changed(void) { version++; }
 
 // ---- fila de saída ----
 
-// Só com o lock. Tira \r e \n: uma mensagem nunca vira dois comandos.
-static void send_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-static void send_line(const char *fmt, ...)
+// Só com o lock. Tira \r e \n: uma mensagem nunca vira dois comandos. false: a fila está cheia e a linha não vai sair.
+static bool send_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static bool send_line(const char *fmt, ...)
 {
-	if (out_count == OUT)
-		return;
+	if (out_count == OUT) {
+		xsdk_log_write("chat: fila cheia, comando perdido");
+		return false;
+	}
 	char *to = out[(out_first + out_count++) % OUT];
 	va_list args;
 	va_start(args, fmt);
@@ -80,9 +91,48 @@ static void send_line(const char *fmt, ...)
 	for (char *c = to; *c; c++)
 		if (*c == '\r' || *c == '\n')
 			*c = ' ';
+	return true;
 }
 
 // ---- guardar ----
+
+static bool is_room(const char *target) { return target[0] == '#' || target[0] == '&'; }
+
+static int find_talk(const char *who)
+{
+	for (int i = 0; i < talk_count; i++)
+		if (!strcasecmp(talks[i].nick, who))
+			return i;
+	return -1;
+}
+
+static void talk_forget(int at)
+{
+	if (!strcasecmp(message_from, talks[at].nick))
+		message_from[0] = 0;
+	memmove(&talks[at], &talks[at + 1], (size_t)(--talk_count - at) * sizeof talks[0]);
+}
+
+static void talk_add(const char *who, bool mine)
+{
+	int at = find_talk(who);
+	if (at < 0) {
+		// cheio: sai a mais antiga já lida, ou a mais antiga de todas
+		if (talk_count == CHAT_TALKS) {
+			int old = 0;
+			while (old < talk_count && talks[old].unread)
+				old++;
+			talk_forget(old < talk_count ? old : 0);
+		}
+		at = talk_count++;
+		talks[at] = (ChatTalk){ .unread = 0 };
+		snprintf(talks[at].nick, CHAT_NICK, "%s", who);
+	}
+	if (!mine) {
+		talks[at].unread++;
+		snprintf(message_from, sizeof message_from, "%s", who);
+	}
+}
 
 static void add_line(const char *room, const char *from, const char *text, int kind, bool mine)
 {
@@ -98,6 +148,8 @@ static void add_line(const char *room, const char *from, const char *text, int k
 	snprintf(l->text, sizeof l->text, "%s", text);
 	l->kind = (uint8_t)kind;
 	l->mine = mine;
+	if (room[0] && !is_room(room) && kind != CHAT_NOTE)
+		talk_add(room, mine);
 	changed();
 }
 
@@ -107,6 +159,40 @@ static Joined *joined_of(const char *room)
 		if (!strcasecmp(joined[i].name, room))
 			return &joined[i];
 	return NULL;
+}
+
+static RoomKey *key_of(const char *room)
+{
+	for (int i = 0; i < JOINED + 1; i++)
+		if (keys[i].room[0] && !strcasecmp(keys[i].room, room))
+			return &keys[i];
+	return NULL;
+}
+
+static void key_forget(const char *room)
+{
+	RoomKey *k = key_of(room);
+	if (k)
+		k->room[0] = 0;
+}
+
+static void key_keep(const char *room, const char *key)
+{
+	// já dentro da sala, o servidor ignora o JOIN: a senha de um convite velho não troca a que funcionou
+	if (joined_of(room))
+		return;
+	RoomKey *k = key_of(room);
+	for (int i = 0; i < JOINED + 1 && !k; i++)
+		if (!keys[i].room[0])
+			k = &keys[i];
+	// sem vaga: sai a de uma sala em que não deu para entrar
+	for (int i = 0; i < JOINED + 1 && !k; i++)
+		if (!joined_of(keys[i].room))
+			k = &keys[i];
+	if (!k)
+		return;
+	snprintf(k->room, sizeof k->room, "%s", room);
+	snprintf(k->key, sizeof k->key, "%s", key);
 }
 
 static void person_add(Joined *j, const char *who)
@@ -194,6 +280,22 @@ static void set_online(const char *who, bool online)
 			friends[i].online = online;
 }
 
+// Pede os avisos de todos os amigos em poucas linhas: uma por amigo enchia a fila e segurava o resto por meio minuto.
+static void monitor_friends(void)
+{
+	char list[400];
+	size_t n = 0;
+	for (int i = 0; i < friend_count; i++) {
+		if (n && n + 1 + strlen(friends[i].nick) >= sizeof list) {
+			send_line("MONITOR + %s", list);
+			n = 0;
+		}
+		n += (size_t)snprintf(list + n, sizeof list - n, "%s%s", n ? "," : "", friends[i].nick);
+	}
+	if (n)
+		send_line("MONITOR + %s", list);
+}
+
 // ---- texto que chega ----
 
 // Tira as cores e negritos do IRC (\x02, \x03NN,NN, \x0F, \x16, \x1D, \x1E, \x1F) e outros controles.
@@ -228,7 +330,6 @@ static void nick_of(const char *prefix, char out_nick[CHAT_NICK])
 }
 
 static bool is_me(const char *who) { return !strcasecmp(who, nick); }
-static bool is_room(const char *target) { return target[0] == '#' || target[0] == '&'; }
 
 static void got_message(const char *from, const char *target, char *text, bool notice)
 {
@@ -303,12 +404,20 @@ static void got_line(char *line)
 		state = CHAT_ON;
 		error_text[0] = 0;
 		send_line("JOIN %s", lobby);
-		for (int i = 0; i < joined_count; i++)
-			if (strcasecmp(joined[i].name, lobby))
+		for (int i = 0; i < joined_count; i++) {
+			if (!strcasecmp(joined[i].name, lobby))
+				continue;
+			const RoomKey *k = key_of(joined[i].name);
+			if (k) {
+				// se todos caíram, a party nasce de novo sem senha: fecha outra vez (quem não é operador só ouve um não)
+				send_line("JOIN %s %s", k->room, k->key);
+				send_line("MODE %s +sk %s", k->room, k->key);
+			} else {
 				send_line("JOIN %s", joined[i].name);
+			}
+		}
 		joined_count = 0;
-		for (int i = 0; i < friend_count; i++)
-			send_line("MONITOR + %s", friends[i].nick);
+		monitor_friends();
 		send_line("LIST %s*", lobby);
 		changed();
 	} else if (!strcmp(command, "433") || !strcmp(command, "432")) {
@@ -337,6 +446,7 @@ static void got_line(char *line)
 		if (j && is_me(who)) {
 			if (!strcmp(command, "KICK"))
 				add_line(lobby, "", "Você foi tirado de uma sala", CHAT_NOTE, false);
+			key_forget(room);
 			*j = joined[--joined_count];
 		} else if (j) {
 			person_remove(j, who);
@@ -414,6 +524,9 @@ static void got_line(char *line)
 			set_online(clean, command[2] == '0');
 		}
 		changed();
+	} else if (!strcmp(command, "401")) {
+		if (!is_room(param[1]))
+			add_line(param[1], "", "Não está no chat agora: a mensagem não chegou", CHAT_NOTE, false);
 	} else if (!strcmp(command, "ERROR")) {
 		snprintf(error_text, sizeof error_text, "A rede fechou a conexão: %.90s", param[0]);
 	} else if (!strcmp(command, "471") || !strcmp(command, "473") || !strcmp(command, "474") || !strcmp(command, "475")
@@ -483,11 +596,12 @@ static bool flush(mbedtls_ssl_context *ssl, struct timespec *last)
 	}
 }
 
-// Uma conexão, do começo ao fim. Devolve quando cai ou quando mandam parar.
-static void session(TlsBase *base, char *in)
+// Uma conexão, do começo ao fim. Devolve quando cai ou quando mandam parar; false: nem chegou ao servidor.
+static bool session(TlsBase *base, char *in)
 {
 	char port_text[8];
 	snprintf(port_text, sizeof port_text, "%d", port);
+	bool reached = false;
 	mbedtls_net_context net;
 	mbedtls_ssl_context ssl;
 	mbedtls_net_init(&net);
@@ -511,6 +625,7 @@ static void session(TlsBase *base, char *in)
 			? "A conexão com o chat não passou na conferência de segurança" : "Não deu para conectar ao chat");
 		goto end;
 	}
+	reached = true;
 	pthread_mutex_lock(&lock);
 	out_count = 0;
 	send_line("CAP REQ :multi-prefix");
@@ -577,6 +692,7 @@ static void session(TlsBase *base, char *in)
 end:
 	mbedtls_ssl_free(&ssl);
 	mbedtls_net_free(&net);
+	return reached;
 }
 
 static void *work(void *unused)
@@ -586,19 +702,24 @@ static void *work(void *unused)
 	TlsBase *base = calloc(1, sizeof *base);
 	char *in = malloc(IN_BYTES);
 	int tries = 0;
+	time_t worked = 0; // quando caiu a última conexão que durou
 	if (ok && base && in && tls_base_open(base, WAIT_MS)) {
 		while (wanted && !work_closing()) {
 			error_text[0] = 0;
 			state = CHAT_CONNECTING;
 			changed();
 			const time_t began = time(NULL);
-			session(base, in);
+			const bool reached = session(base, in);
 			if (!wanted || work_closing())
 				break;
-			// caiu depois de funcionar um tempo: tenta de novo sozinho; caindo logo, desiste depois de três
-			if (time(NULL) - began > 60)
+			// caiu depois de funcionar um tempo: tenta de novo sozinho, e sem rede insiste por INSIST_S, para não perder
+			// as salas; caindo logo ou nunca tendo funcionado, desiste depois de três
+			const time_t now = time(NULL);
+			if (reached && now - began > 60) {
 				tries = 0;
-			if (++tries >= 3)
+				worked = now;
+			}
+			if ((reached || !worked || now - worked > INSIST_S) && ++tries >= 3)
 				break;
 			state = CHAT_FAILED;
 			changed();
@@ -617,6 +738,7 @@ static void *work(void *unused)
 	wanted = false;
 	running = false;
 	joined_count = 0;
+	memset(keys, 0, sizeof keys);
 	for (int i = 0; i < friend_count; i++)
 		friends[i].online = false;
 	changed();
@@ -672,8 +794,11 @@ uint32_t chat_version(void) { return version; }
 void chat_join(const char *room, const char *key)
 {
 	pthread_mutex_lock(&lock);
-	if (state == CHAT_ON && is_room(room) && !strpbrk(room, " ,"))
+	if (state == CHAT_ON && is_room(room) && !strpbrk(room, " ,")) {
+		if (key && key[0])
+			key_keep(room, key);
 		send_line(key && key[0] ? "JOIN %s %s" : "JOIN %s%s", room, key ? key : "");
+	}
 	pthread_mutex_unlock(&lock);
 }
 
@@ -689,8 +814,10 @@ void chat_say(const char *target, const char *text)
 {
 	pthread_mutex_lock(&lock);
 	if (state == CHAT_ON && target[0] && text[0]) {
-		send_line("PRIVMSG %s :%.400s", target, text);
-		add_line(target, nick, text, CHAT_SAID, true);
+		if (send_line("PRIVMSG %s :%.400s", target, text))
+			add_line(target, nick, text, CHAT_SAID, true);
+		else
+			add_line(target, "", "Mensagem não enviada: espere uns segundos e mande de novo", CHAT_NOTE, false);
 	}
 	pthread_mutex_unlock(&lock);
 }
@@ -719,6 +846,7 @@ void chat_party(const char *room, const char *key)
 	pthread_mutex_lock(&lock);
 	if (state == CHAT_ON) {
 		// quem cria fica como operador: fecha com senha e some da lista de salas
+		key_keep(room, key);
 		send_line("JOIN %s %s", room, key);
 		send_line("MODE %s +sk %s", room, key);
 		send_line("TOPIC %s :Party de %s", room, nick);
@@ -799,6 +927,37 @@ bool chat_take_invite(ChatInvite *to)
 	return had;
 }
 
+int chat_talks(ChatTalk *to, int max)
+{
+	pthread_mutex_lock(&lock);
+	const int n = talk_count < max ? talk_count : max;
+	memcpy(to, talks, (size_t)n * sizeof *to);
+	pthread_mutex_unlock(&lock);
+	return n;
+}
+
+void chat_seen(const char *who)
+{
+	pthread_mutex_lock(&lock);
+	const int at = find_talk(who);
+	if (at >= 0)
+		talks[at].unread = 0;
+	if (!strcasecmp(message_from, who))
+		message_from[0] = 0;
+	pthread_mutex_unlock(&lock);
+}
+
+bool chat_take_message(char to[CHAT_NICK])
+{
+	pthread_mutex_lock(&lock);
+	const bool had = message_from[0];
+	if (had)
+		memcpy(to, message_from, CHAT_NICK);
+	message_from[0] = 0;
+	pthread_mutex_unlock(&lock);
+	return had;
+}
+
 int chat_friends(ChatFriend *to, int max)
 {
 	pthread_mutex_lock(&lock);
@@ -861,6 +1020,9 @@ void chat_block(const char *who, bool block)
 		snprintf(blocked[blocked_count++], CHAT_NICK, "%s", who);
 	else if (!block && at >= 0)
 		memmove(&blocked[at], &blocked[at + 1], (size_t)(--blocked_count - at) * CHAT_NICK);
+	const int talk = find_talk(who);
+	if (block && talk >= 0)
+		talk_forget(talk);
 	save_names("game:\\bloqueados.txt", blocked, blocked_count);
 	changed();
 	pthread_mutex_unlock(&lock);

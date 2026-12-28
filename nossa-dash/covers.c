@@ -366,7 +366,7 @@ static bool shrink_and_pack(Entry *e, uint32_t *pixels, int w, int h)
 		free(pixels);
 		return false;
 	}
-	if (e->data) {
+	if (e->kind == ART_OWN) {
 		// arte da própria dash, com degradês: fica sem compressão
 		e->levels[0] = pixels;
 		c->levels = 1;
@@ -762,11 +762,102 @@ void covers_retry(void)
 			entries[i].state = WAITING;
 }
 
+// A cor que mais aparece, dando mais peso às vivas, escurecida para servir de fundo.
+static uint32_t mood(const uint32_t *p, int n)
+{
+	float sum[3] = { 0 }, all = 0;
+	for (int i = 0; i < n; i++) {
+		const float c[3] = { p[i] >> 16 & 255, p[i] >> 8 & 255, p[i] & 255 };
+		const float w = fmaxf(c[0], fmaxf(c[1], c[2])) - fminf(c[0], fminf(c[1], c[2])) + 4;
+		for (int k = 0; k < 3; k++)
+			sum[k] += c[k] * w;
+		all += w * 255;
+	}
+	for (int k = 0; k < 3; k++)
+		sum[k] /= all;
+	const float high = fmaxf(sum[0], fmaxf(sum[1], sum[2])), low = fminf(sum[0], fminf(sum[1], sum[2])), span = high - low;
+	const float both = high + low, strong = span / fmaxf(both > 1 ? 2 - both : both, 0.01f);
+	if (strong < 0.036f)
+		return 0xFF141A1F; // arte sem cor: um cinza azulado
+	const float s = fminf(0.62f, strong * 1.87f);
+	uint32_t c = 0xFF;
+	// mesma cor, com brilho de 10%
+	for (int k = 0; k < 3; k++)
+		c = c << 8 | (uint32_t)(255 * (0.1f * (1 - s) + 0.2f * s * (sum[k] - low) / span) + 0.5f);
+	return c;
+}
+
+static float channel_light(float u)
+{
+	return u <= 0.03928f ? u / 12.92f : powf((u + 0.055f) / 1.055f, 2.4f);
+}
+
+// O tom que mais aparece, forte e com o brilho no ponto em que letra branca ainda se lê bem. blocks: um nível DXT1;
+// as duas cores de cada bloco bastam como amostra.
+static uint32_t vivid(const uint16_t *blocks, int n)
+{
+	enum { HUES = 24 };
+	float weight[HUES] = { 0 }, all = 0;
+	// na primeira volta conta os tons; na segunda tira a média do vencedor e dos vizinhos dele
+	int best = 0;
+	float turn = 0, strong = 0;
+	int near = 0;
+	for (int pass = 0; pass < 2; pass++) {
+		for (int i = 0; i < n * 2; i++) {
+			const uint16_t p = blocks[i / 2 * 4 + i % 2];
+			const float c[3] = { (p >> 11) / 31.0f, (p >> 5 & 63) / 63.0f, (p & 31) / 31.0f };
+			const float high = fmaxf(c[0], fmaxf(c[1], c[2])), span = high - fminf(c[0], fminf(c[1], c[2]));
+			if (high <= 0.2f || span / high <= 0.25f)
+				continue;
+			float hue = (high == c[0] ? (c[1] - c[2]) / span : high == c[1] ? 2 + (c[2] - c[0]) / span : 4 + (c[0] - c[1]) / span) / 6;
+			hue = (hue < 0 ? hue + 1 : hue) * HUES;
+			if (!pass) {
+				// ao quadrado, um pouco de cor forte vale mais que muito marrom; laranja e amarelo pesam menos, porque
+				// escurecidos também viram marrom
+				weight[(int)hue % HUES] += span * span * (hue >= 1.5f && hue < 4.5f ? 0.5f : 1);
+				all += span;
+				continue;
+			}
+			float off = hue - best - 0.5f;
+			off = off > HUES / 2 ? off - HUES : off < -HUES / 2 ? off + HUES : off;
+			if (off < 1.5f && off > -1.5f) {
+				turn += off;
+				strong += span / high;
+				near++;
+			}
+		}
+		float top = -1;
+		for (int h = 0; h < HUES && !pass; h++) {
+			const float w = weight[h] + (weight[(h + 1) % HUES] + weight[(h + HUES - 1) % HUES]) / 2;
+			if (w > top) {
+				top = w;
+				best = h;
+			}
+		}
+	}
+	// arte quase sem cor: um tom apagado
+	const bool dull = !near || all / (n * 2) < 0.05f;
+	const float s = dull ? 0.25f : fminf(0.86f, fmaxf(0.7f, strong / near + 0.15f));
+	const float h = near ? (best + 0.5f + turn / near) / HUES * 6 : 3.6f;
+	float pure[3];
+	for (int i = 0; i < 3; i++) {
+		const float k = fmodf((i == 0 ? 5 : i == 1 ? 3 : 1) + h + 6, 6);
+		pure[i] = 1 - s * fmaxf(0, fminf(1, fminf(k, 4 - k)));
+	}
+	float v = 0.85f;
+	while (v > 0.2f && 0.2126f * channel_light(pure[0] * v) + 0.7152f * channel_light(pure[1] * v) + 0.0722f * channel_light(pure[2] * v) > 0.178f)
+		v -= 0.01f;
+	uint32_t c = 0xFF;
+	for (int i = 0; i < 3; i++)
+		c = c << 8 | (uint32_t)(255 * pure[i] * v + 0.5f);
+	return c;
+}
+
 // A textura é criada na thread que desenha. No máximo uma por quadro, para não engasgar.
 static bool finish(Entry *e)
 {
 	Cover *c = &e->cover;
-	const bool raw = e->data != NULL;
+	const bool raw = e->kind == ART_OWN;
 	NTSTATUS status = xsdk_texture_create(&c->texture, raw ? XSDK_FORMAT_A8R8G8B8 : XSDK_FORMAT_DXT1, (uint32_t)c->width,
 		(uint32_t)c->height, (uint32_t)c->levels, true);
 	if (NT_SUCCESS(status)) {
@@ -775,6 +866,13 @@ static bool finish(Entry *e)
 			xsdk_texture_upload(&c->texture, (uint32_t)l, e->levels[l], raw ? w * 4 : (w + 3) / 4 * 8);
 		}
 		xsdk_gpu_invalidate(c->texture.address, c->texture.size_bytes);
+	}
+	if (e->blur)
+		c->mood = mood(e->blur, e->blur_w * e->blur_h);
+	if (!raw && (e->kind == ART_COVER || e->kind == ART_BANNER)) {
+		// um nível pequeno já dá a cor
+		const int l = c->levels > 2 ? 2 : c->levels - 1;
+		c->vivid = vivid((const uint16_t *)e->levels[l], ((c->width >> l) + 3) / 4 * (((c->height >> l) + 3) / 4));
 	}
 	if (NT_SUCCESS(status) && e->blur &&
 		NT_SUCCESS(xsdk_texture_create(&c->blur, XSDK_FORMAT_A8R8G8B8, (uint32_t)e->blur_w, (uint32_t)e->blur_h, 1, true))) {
@@ -884,6 +982,21 @@ bool cover_set(const char *xex, int kind, const char *picture)
 	return true;
 }
 
+void cover_forget(const char *xex)
+{
+	const uint32_t hash = fnv(xex, strlen(xex));
+	for (int i = 0; i < used; i++)
+		if (!entries[i].gone && entries[i].hash == hash && !strcmp(entries[i].xex, xex)) {
+			entries[i].asked = clock_now;
+			entries[i].gone = true;
+		}
+	const char *slash = strrchr(xex, '\\');
+	char path[300], pack[64];
+	snprintf(path, sizeof path, "%.*s\\banner.jpg", slash ? (int)(slash - xex) : 0, xex);
+	pack_path(pack, sizeof pack, path);
+	remove(pack);
+}
+
 int cover_set_result(void)
 {
 	const int r = importing ? 0 : import_result;
@@ -934,6 +1047,20 @@ static const uint8_t look_switch2[] = {
 #embed "arte/tema_switch2.jpg"
 };
 
+static const uint8_t look_catalog[] = {
+#embed "arte/tema_catalogo.jpg"
+};
+
+static const uint8_t look_blocks[] = {
+#embed "arte/tema_xbox360.jpg"
+};
+static const uint8_t look_panels[] = {
+#embed "arte/tema_paineis.jpg"
+};
+static const uint8_t look_shelf[] = {
+#embed "arte/tema_estante.jpg"
+};
+
 const Cover *art_get(Art which)
 {
 	static const struct {
@@ -948,6 +1075,87 @@ const Cover *art_get(Art which)
 		{ "@ps5", look_ps5, sizeof look_ps5 },
 		{ "@xbox", look_xbox, sizeof look_xbox },
 		{ "@switch2", look_switch2, sizeof look_switch2 },
+		{ "@catalogo", look_catalog, sizeof look_catalog },
+		{ "@xbox360", look_blocks, sizeof look_blocks },
+		{ "@paineis", look_panels, sizeof look_panels },
+		{ "@estante", look_shelf, sizeof look_shelf },
 	};
 	return get(all[which].name, ART_OWN, all[which].data, all[which].size);
+}
+
+// a arte dos estilos na loja de temas, deitada e em pé
+static const uint8_t loja_tahoe[] = {
+#embed "arte/loja_tahoe.jpg"
+};
+static const uint8_t capa_tahoe[] = {
+#embed "arte/capa_tahoe.jpg"
+};
+static const uint8_t loja_steamos[] = {
+#embed "arte/loja_steamos.jpg"
+};
+static const uint8_t capa_steamos[] = {
+#embed "arte/capa_steamos.jpg"
+};
+static const uint8_t loja_ps5[] = {
+#embed "arte/loja_ps5.jpg"
+};
+static const uint8_t capa_ps5[] = {
+#embed "arte/capa_ps5.jpg"
+};
+static const uint8_t loja_xbox[] = {
+#embed "arte/loja_xbox.jpg"
+};
+static const uint8_t capa_xbox[] = {
+#embed "arte/capa_xbox.jpg"
+};
+static const uint8_t loja_switch2[] = {
+#embed "arte/loja_switch2.jpg"
+};
+static const uint8_t capa_switch2[] = {
+#embed "arte/capa_switch2.jpg"
+};
+static const uint8_t loja_catalogo[] = {
+#embed "arte/loja_catalogo.jpg"
+};
+static const uint8_t capa_catalogo[] = {
+#embed "arte/capa_catalogo.jpg"
+};
+static const uint8_t loja_xbox360[] = {
+#embed "arte/loja_xbox360.jpg"
+};
+static const uint8_t capa_xbox360[] = {
+#embed "arte/capa_xbox360.jpg"
+};
+static const uint8_t loja_paineis[] = {
+#embed "arte/loja_paineis.jpg"
+};
+static const uint8_t capa_paineis[] = {
+#embed "arte/capa_paineis.jpg"
+};
+static const uint8_t loja_estante[] = {
+#embed "arte/loja_estante.jpg"
+};
+static const uint8_t capa_estante[] = {
+#embed "arte/capa_estante.jpg"
+};
+
+const Cover *look_get(int style, bool tall)
+{
+	static const struct {
+		const char *name;
+		const uint8_t *data;
+		size_t size;
+	} all[][2] = {
+		{ { "@loja_tahoe", loja_tahoe, sizeof loja_tahoe }, { "@capa_tahoe", capa_tahoe, sizeof capa_tahoe } },
+		{ { "@loja_steamos", loja_steamos, sizeof loja_steamos }, { "@capa_steamos", capa_steamos, sizeof capa_steamos } },
+		{ { "@loja_ps5", loja_ps5, sizeof loja_ps5 }, { "@capa_ps5", capa_ps5, sizeof capa_ps5 } },
+		{ { "@loja_xbox", loja_xbox, sizeof loja_xbox }, { "@capa_xbox", capa_xbox, sizeof capa_xbox } },
+		{ { "@loja_switch2", loja_switch2, sizeof loja_switch2 }, { "@capa_switch2", capa_switch2, sizeof capa_switch2 } },
+		{ { "@loja_catalogo", loja_catalogo, sizeof loja_catalogo }, { "@capa_catalogo", capa_catalogo, sizeof capa_catalogo } },
+		{ { "@loja_xbox360", loja_xbox360, sizeof loja_xbox360 }, { "@capa_xbox360", capa_xbox360, sizeof capa_xbox360 } },
+		{ { "@loja_paineis", loja_paineis, sizeof loja_paineis }, { "@capa_paineis", capa_paineis, sizeof capa_paineis } },
+		{ { "@loja_estante", loja_estante, sizeof loja_estante }, { "@capa_estante", capa_estante, sizeof capa_estante } },
+	};
+	// como um fundo de jogo: comprimida, com a versão desfocada e as cores
+	return get(all[style][tall].name, ART_BANNER, all[style][tall].data, all[style][tall].size);
 }

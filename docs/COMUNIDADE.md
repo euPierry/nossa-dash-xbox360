@@ -7,7 +7,7 @@ Objetivo: a parte online "igual console novo" (salas, chat, amigos, lista de ser
 
 - Arquivo `comunidade.txt` na raiz deste repositório: servidores e comunidades (nome, tipo, descrição, jogos, site,
   Discord) e em que rede fica o chat. O formato está explicado no começo do arquivo.
-- A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.json` e usa a
+- A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.txt` e usa a
   cópia quando estiver sem internet.
 - Servidor novo entra editando o arquivo, sem lançar versão nova.
 
@@ -19,8 +19,8 @@ O console conecta direto numa rede IRC pública com TLS (porta 6697, usando o mb
 |---|---|
 | Chat geral | canal `#nossadash` |
 | Sala | canal `#nossadash-<nome>`, com o nome no assunto; a lista vem do `LIST #nossadash*` |
-| Party / sala privada | canal com senha (`+k`), convite por mensagem |
-| Mensagem para alguém | `PRIVMSG` |
+| Party / sala privada | canal com senha (`+k`), convite por mensagem, pelo menu da pessoa no Chat ou em Amigos |
+| Mensagem para alguém | `PRIVMSG`; quem recebe vê um aviso em qualquer tela, e a conversa fica na aba Salas |
 | Amigos online | `MONITOR` com os nomes salvos em `NossaDash\amigos.txt` |
 | Gamertag | apelido = nome do perfil escolhido, com sufixo se já estiver em uso |
 

@@ -2,7 +2,7 @@
 name: espiar
 on:
   push:
-    paths: ['tools/candidatos.txt']
+    paths: ['tools/candidatos.txt', '.github/workflows/espiar.yml']
 permissions:
   contents: read
 jobs:
@@ -17,12 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: pip install pillow
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           awk 'NR % 8 == ${{ matrix.parte }}' tools/candidatos.txt > /tmp/parte.txt
-          python3 -I tools/espiar.py /tmp/parte.txt /tmp/saida
+          /usr/bin/python3 -I tools/espiar.py /tmp/parte.txt /tmp/saida
       - uses: actions/upload-artifact@v4
         with:
           name: parte-${{ matrix.parte }}

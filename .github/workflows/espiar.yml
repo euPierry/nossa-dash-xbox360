@@ -1,30 +1,22 @@
-# Temporário: olha os pacotes dos candidatos a entrar na loja. Sai junto com tools/espiar.py quando a lista fechar.
+# Temporário: mostra o que foi juntado dos candidatos a entrar na loja. Sai quando a lista fechar.
 name: espiar
 on:
   push:
-    paths: ['tools/candidatos.txt', '.github/workflows/espiar.yml']
+    paths: ['tools/mostrar.py', 'tools/imagens.txt', '.github/workflows/espiar.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   olhar:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        parte: [0, 1, 2, 3, 4, 5, 6, 7]
-    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y python3-pil
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          awk 'NR % 8 == ${{ matrix.parte }}' tools/candidatos.txt > /tmp/parte.txt
-          /usr/bin/python3 -I tools/espiar.py /tmp/parte.txt /tmp/saida
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: parte-${{ matrix.parte }}
-          path: /tmp/saida
-          retention-days: 3
+          run-id: 52204973584
+          github-token: ${{ github.token }}
+          path: /tmp/d
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - run: /usr/bin/python3 -I tools/mostrar.py /tmp/d $(ls tools/imagens.txt 2>/dev/null)

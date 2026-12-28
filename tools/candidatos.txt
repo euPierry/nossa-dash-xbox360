@@ -3,7 +3,6 @@ becaring/Warwing
 ChupathingyCE/warthog-360
 dougieprishpreed/leon360
 oktanon/SMAS-Xbox-360
-Scrazeloppe/xbox360-blue-archive-64
 SrPereira117/ProjectMidas-360
 maes773/TalkingCap-xenon
 MDashK/sonic3air-xbox360
@@ -11,7 +10,6 @@ larn503/xray_x360
 xenosworks/starship-xenon
 xenosworks/dusklight-xenon
 dougieprishpreed/ctr360
-arcadebenchstudios/pixel-gun-360
 sirdankz/Dino-Block-Stacker
 Scrazeloppe/tsukihime-x360
 JuggyMcNutty/DXEngine
@@ -109,4 +107,3 @@ skyesonlyfans/SmartGlass-Reborn
 JoaoCarlosPereira/xbox360-bluetooth
 niuanli/Aurovexel
 Roasted-Codes/AmpJack
-xenosworks/homebrew-app-store

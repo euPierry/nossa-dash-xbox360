@@ -15,6 +15,11 @@ NOSSA DASH 0.3 - como instalar (Xbox 360 desbloqueado: exploit, RGH ou JTAG)
    usuario senha
    Use uma senha só para isso. Sem rede confiável, deixe desligado. A porta é a 2121.
 
+DESBLOQUEIO POR EXPLOIT (Bad Update, ABadAvatar)
+A dash funciona. O desbloqueio some quando o Xbox desliga ou reinicia: rode o exploit de novo e depois
+abra a dash. Se o launch.ini fica no pendrive, a opção "Abrir ao ligar" não mexe nele. Nesse caso, ponha
+na parte [Paths] do launch.ini do pendrive: Default = Hdd:\NossaDash\dash.xex
+
 PLUGINS
 O arquivo NossaDash\plugins.txt diz quais plugins abrem junto com a dash.
 - fsr-forza.xex vem ligado: deixa o Forza Horizon (o primeiro, com a TU4) mais nítido e tira
@@ -24,6 +29,10 @@ Para desligar um plugin, ponha # no começo da linha dele. Se o console travar a
 ligue de novo: ela abre sem os plugins.
 
 NOVO NA 0.3
+- Quatro estilos novos: Catálogo, Xbox 360, Painéis e Estante. Quem atualiza acha os novos na Loja.
+- Loja, no menu: ports, emuladores, programas e temas. Muitos ports pedem os arquivos do seu jogo;
+  a Loja diz quais e onde colocar. Pode escolher vários: eles baixam um atrás do outro.
+- Aviso na tela quando sair uma versão nova, com botão para atualizar.
 - Comunidade, no menu: lista de servidores, salas, chat, party e amigos.
 - O chat é público e vem desligado: só conecta quando você entra nele. Não diga sua senha nem
   seu endereço. Para desligar: Configurações > Rede e FTP.

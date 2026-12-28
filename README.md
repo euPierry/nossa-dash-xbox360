@@ -1,7 +1,15 @@
 # Nossa Dash — um launcher próprio para Xbox 360
 
 Launcher (dashboard) para Xbox 360 desbloqueado, escrito em C com o SDK aberto xsdk (xenosworks), **sem XDK da
-Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
+Microsoft**. Tem nove estilos completos, e a troca acontece na hora.
+
+Funciona com desbloqueio por **exploit** (Bad Update, ABadAvatar), **RGH** ou **JTAG**.
+
+**[⬇️ Baixar a 0.3](https://github.com/euPierry/nossa-dash-xbox360/releases/latest)** ·
+**[📖 Como instalar, passo a passo](docs/TUTORIAL.md)** ·
+**[✨ Novidades da 0.3](#novidades-da-03)**
+
+## Estilos
 
 | Tahoe | SteamOS |
 |---|---|
@@ -18,6 +26,21 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 | ![Painéis](docs/telas/paineis.jpg) | ![Biblioteca](docs/telas/paineis-biblioteca.jpg) |
 | **Estante** | **Estante inteira** |
 | ![Estante](docs/telas/estante.jpg) | ![Estante inteira](docs/telas/estante-inteira.jpg) |
+
+## Novidades da 0.3
+
+| Loja | Fila de downloads |
+|---|---|
+| ![Loja](docs/telas/loja.jpg) | ![Fila de downloads](docs/telas/loja-fila.jpg) |
+
+- **Quatro estilos novos:** Catálogo, Xbox 360, Painéis e Estante. Agora são nove.
+- **Loja:** 95 ports, emuladores e programas, mais os temas, com busca e categorias.
+- **Fila de downloads:** escolha vários itens e eles baixam um atrás do outro, mesmo se você sair da Loja.
+- **Comunidade:** no menu, com servidores para jogar online, salas, chat, party com senha e amigos. O chat é público e vem
+  desligado.
+- **Aviso de versão nova:** a dash avisa na tela quando sai uma atualização. Um botão baixa, instala e abre de novo.
+
+O texto completo está em [docs/NOTAS-0.3.md](docs/NOTAS-0.3.md).
 
 ## O que tem
 
@@ -48,35 +71,34 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
 - Loja, com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
   página oficial de cada projeto; a dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o
-  que copiar e para onde. Os temas são os nove estilos da dash e os da comunidade, e dá para experimentar antes. As
+  que copiar e para onde. Dá para pôr vários na fila de downloads. Os temas são os nove estilos da dash e os da comunidade, e dá para experimentar antes. As
   listas ficam em [loja/ports.txt](loja/ports.txt) e [temas/](temas/LEIA-ME.md)
 
 ## Instalar
 
-Precisa de um Xbox 360 desbloqueado (RGH/JTAG).
+### 👉 [Tutorial passo a passo, com desenhos](docs/TUTORIAL.md)
+
+Nunca instalou nada no Xbox? Comece por ele: vai do download até a dash aberta e ensina o que fazer se der problema.
+
+**Seu desbloqueio é por exploit**, sem abrir o console? Funciona. A dash foi feita e testada em um
+Xbox 360 desbloqueado por software. Só é preciso rodar o exploit de novo quando o Xbox desliga:
+[veja o que muda](docs/TUTORIAL.md#meu-desbloqueio-é-por-exploit).
+
+**Resumo para quem já conhece.** Com o Xbox 360 já desbloqueado:
 
 1. Baixe o **NossaDash.zip** em [Releases](https://github.com/euPierry/nossa-dash-xbox360/releases/latest).
 2. Copie a pasta `NossaDash` para a raiz do HD do Xbox.
 3. Abra `Hdd1:\NossaDash\dash.xex` pelo gerenciador que você já usa.
 
-O passo a passo completo está em [docs/INSTALAR.txt](docs/INSTALAR.txt).
+Os detalhes de FTP e plugins estão em [docs/INSTALAR.txt](docs/INSTALAR.txt).
 
 ![Primeira vez](docs/telas/primeira-vez.jpg)
 
-A versão 0.2 foi testada em um console só. Nele ainda não deu para testar dois pendrives juntos nem a pergunta de perfil ao
-ligar. O chat da 0.3 ainda precisa ser testado com duas pessoas; o roteiro está em [docs/TESTE-0.3.md](docs/TESTE-0.3.md).
-Se algo der errado no seu, abra uma issue.
+A versão 0.3 foi testada em um console só. Nele a dash, os estilos, a Loja e a atualização pela internet abriram. Ainda não
+testamos o chat com duas pessoas, dois pendrives juntos, a pergunta de perfil ao ligar nem cada programa da Loja. O roteiro
+está em [docs/TESTE-0.3.md](docs/TESTE-0.3.md). Se algo der errado no seu, abra uma issue.
 
-A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e a seguinte é a 0.2.
-
-## Novidades da 0.3
-
-- **Comunidade:** no menu, com quatro abas: Servidores, Salas, Chat e Amigos.
-- **Party:** sala fechada com senha. Quem é convidado entra com Y.
-- **Chat:** vem desligado. Depois de entrar uma vez, conecta sozinho ao abrir a Comunidade; para desligar, Configurações >
-  Rede e FTP.
-
-O texto completo está em [docs/NOTAS-0.3.md](docs/NOTAS-0.3.md).
+A contagem das versões recomeçou: a v7.1 passou a se chamar 0.1, e depois vieram a 0.2 e a 0.3.
 
 ## Novidades da 0.2
 
@@ -137,8 +159,8 @@ O resultado é `build/dash.xex`. A fonte e os ícones já vêm prontos em `atlas
 Cada release precisa ter, além do zip, a `dash.xex` solta e um `atualizar.txt` com duas linhas: `versao 0.3` e
 `arquivo dash.xex <tamanho em bytes> <sha256>`.
 
-Sem esses dois arquivos o aviso de versão nova não aparece para ninguém. Para ensaiar o aviso sem publicar nada, crie `NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em
-`/` (por exemplo, um ramo de teste em `raw.githubusercontent.com`) que tenha uma `dash.xex` e um `atualizar.txt` com um
+Sem esses dois arquivos o aviso de versão nova não aparece para ninguém. Para ensaiar o aviso sem publicar nada, crie
+`NossaDash\teste-url.txt` com o endereço de uma pasta do GitHub terminado em `/` (por exemplo, um ramo de teste em `raw.githubusercontent.com`) que tenha uma `dash.xex` e um `atualizar.txt` com um
 número maior. A dash só aceita endereços do GitHub e apaga o arquivo depois de instalar.
 
 Fora da pasta `nossa-dash/`: `servidor/serve.py` é um servidor HTTP somente leitura de jogos extraídos, `tools/` tem
@@ -175,6 +197,8 @@ Para compilar os plugins, use os mesmos comandos da dash dentro de `plugins/`, c
 - As imagens são baixadas por HTTP simples de `download.xbox.com`.
 - A atualização usa HTTPS e confere o certificado, o tamanho e o SHA-256 do arquivo. A dash procura
   versão nova sozinha, ao abrir e a cada meia hora, mas só baixa e instala quando você manda.
+- A Loja baixa os programas da página oficial de cada projeto, por HTTPS, e confere o tamanho e o SHA-256 antes de
+  instalar. Isso garante que o arquivo é o que o autor publicou, não que o programa não tem defeito.
 - O chat é público: qualquer um com a Nossa Dash ou um cliente IRC lê o que se escreve nas salas. A conexão é por TLS
   (porta 6697), com o certificado conferido. Nada conecta até você entrar no chat. Amigos e bloqueados ficam em
   `NossaDash\amigos.txt` e `NossaDash\bloqueados.txt`.

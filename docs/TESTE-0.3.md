@@ -7,11 +7,10 @@ Se algo falhar, anote o número do passo, o que apareceu na tela e tire uma foto
 
 ## Preparar
 
-1. No GitHub, abra Actions, a execução mais recente do pull request da 0.3 e baixe o arquivo `dash` (precisa estar logado).
-2. Nos dois consoles, guarde uma cópia da `NossaDash\dash.xex` atual e ponha a nova no lugar.
-3. Copie o `comunidade.txt` do repositório para a pasta `NossaDash`. Só é preciso antes do merge: até lá o endereço da
-   lista na `main` dá 404, e a dash usa essa cópia.
-4. Abra a dash. Em Configurações > Sobre deve aparecer **0.3**.
+Instale a 0.3 nos dois consoles, pela [página de downloads](https://github.com/euPierry/nossa-dash-xbox360/releases/latest)
+ou, na 0.2, em Configurações > Sobre. Abra a dash: em Configurações > Sobre deve aparecer **0.3**.
+
+A 0.3 foi publicada antes de este roteiro terminar. O que está como **[pendente]** ainda não foi testado num console.
 
 ## 1. Entrar e conversar
 
@@ -45,11 +44,7 @@ Se algo falhar, anote o número do passo, o que apareceu na tela e tire uma foto
 | 16 | B | Comunidade, Y | Entra na Party e os dois conversam |
 | 17 | B | X na Party, depois aba Salas | Sai, e a Party não aparece na lista |
 
-## 4. Correções pendentes
-
-Só faça depois que os pull requests [#1](https://github.com/euPierry/nossa-dash-xbox360/pull/1) (botão B) e
-[#4](https://github.com/euPierry/nossa-dash-xbox360/pull/4) (reconexão e fila de envio) entrarem na branch `comunidade`.
-Sem eles, estes passos falham.
+## 4. Correções do chat
 
 Nos passos 20 e 21, deixe a rede fora por uns 5 minutos. O chat pode levar até 4 minutos para mostrar "Chat fora do ar".
 A partir daí ele tenta voltar a cada 15 segundos, por 10 minutos; depois disso desiste e a party se perde.
@@ -92,11 +87,10 @@ Basta um console.
 
 ## 7. Catálogo e aviso de atualização
 
-Só depois que os pull requests [#5](https://github.com/euPierry/nossa-dash-xbox360/pull/5) (Catálogo) e
-[#7](https://github.com/euPierry/nossa-dash-xbox360/pull/7) (aviso) entrarem na branch `comunidade`. Basta um console.
+Basta um console.
 
-Em 27/12/2026, os passos 34 e 36 passaram num console, com uma versão de teste que junta os pull requests #1, #2, #4, #5
-e #7. Faltam os passos 32, 33 e 35.
+Em 27/12/2026, os passos 34 e 36 passaram num console, com uma versão de teste.
+Faltam os passos 32, 33 e 35.
 
 | # | Faça | Deve acontecer |
 |---|---|---|
@@ -108,7 +102,6 @@ e #7. Faltam os passos 32, 33 e 35.
 
 ## 8. Mensagem privada e convite em Amigos **[pendente]**
 
-Só depois que o pull request [#8](https://github.com/euPierry/nossa-dash-xbox360/pull/8) entrar na branch `comunidade`.
 Os dois conectados ao chat, e B na lista de amigos de A.
 
 | # | Quem | Faça | Deve acontecer |
@@ -120,7 +113,7 @@ Os dois conectados ao chat, e B na lista de amigos de A.
 
 ## 9. Estilos novos **[pendente]**
 
-Vêm no pull request [#5](https://github.com/euPierry/nossa-dash-xbox360/pull/5), com o Catálogo. Basta um console.
+Basta um console.
 Em 27/12/2026, os três abriram num console com jogos de verdade. Falta ver a fluidez e os textos na TV.
 
 | # | Faça | Deve acontecer |
@@ -131,9 +124,21 @@ Em 27/12/2026, os três abriram num console com jogos de verdade. Falta ver a fl
 | 44 | Escolha Estante, ande para os lados e aperte Y | A cor da parede muda com a capa, a caixa abre e nada engasga |
 | 45 | Nos três, procure os programas | Aparecem só na área deles |
 
-## Depois do merge e da publicação
+## 10. Loja e fila de downloads **[pendente]**
+
+Basta um console, com internet. Em 27/12/2026, uma versão de teste baixou e instalou um programa (xqBittorrent).
 
 | # | Faça | Deve acontecer |
 |---|---|---|
-| 46 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
-| 47 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |
+| 46 | Menu, Loja, Ver todos | As capas aparecem, e LB e RB trocam de aba |
+| 47 | Aperte X em três itens pequenos e saia da Loja | Eles baixam um atrás do outro, e a dash continua fluida |
+| 48 | Volte à Loja e aperte X em um que está na fila | Ele sai da fila, e os outros continuam |
+| 49 | Abra um dos programas instalados | Ele abre |
+| 50 | Remova um pela aba Instalados | Ele some da dash e do HD |
+
+## Depois da publicação
+
+| # | Faça | Deve acontecer |
+|---|---|---|
+| 51 | Apague `NossaDash\comunidade.txt` e abra a Comunidade | A lista de servidores chega da internet |
+| 52 | Num console com a 0.2, Configurações > Sobre, procurar atualização | Encontra a 0.3, instala e abre |

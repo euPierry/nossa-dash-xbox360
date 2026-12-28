@@ -334,6 +334,24 @@ static void strip_root(Zip *z)
 	z->count = kept;
 }
 
+// Fica só com o que está dentro da pasta: o resto do pacote é documento, versão para PC ou outra coisa que não se usa.
+static bool keep_inside(Zip *z, const char *folder)
+{
+	const size_t n = strlen(folder);
+	int kept = 0;
+	z->open_size = 0;
+	for (int i = 0; i < z->count; i++) {
+		Entry e = z->entries[i];
+		if (strncasecmp(e.name, folder, n) || e.name[n] != '\\')
+			continue;
+		e.name += n + 1;
+		z->entries[kept++] = e;
+		z->open_size += e.size;
+	}
+	z->count = kept;
+	return kept > 0;
+}
+
 // Lê a lista do fim do zip e confere tudo antes de gravar qualquer coisa.
 static bool zip_open(Zip *z, const char *path)
 {
@@ -606,7 +624,7 @@ static int install(const char *temp)
 	bool extras[2] = { false, false };
 	int result = PACKAGE_FAILED;
 	char *old = NULL;
-	if (zipped && !zip_open(&zip, temp)) {
+	if (zipped && (!zip_open(&zip, temp) || (job.inside[0] && !keep_inside(&zip, job.inside)))) {
 		fail("Não consegui abrir este pacote. Nada foi instalado.");
 		goto end;
 	}

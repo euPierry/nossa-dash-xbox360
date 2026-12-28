@@ -39,6 +39,8 @@ feito('Um2.zip', [('Fora/default.xex', b'XEX2 dois'), ('Fora/grande.bin', b'meno
 feito('Solto.zip', [('jogo.xex', b'XEX2 solto'), ('LICENSE', b'x' * 5000)], zipfile.ZIP_STORED)
 open(caminho('Sozinho.xex'), 'wb').write(b'XEX2 sozinho')
 anotar('Sozinho.xex')
+feito('Dentro.zip', [('LEIA.txt', b'nada'), ('apps/jogo/', b''), ('apps/jogo/default.xex', b'XEX2 dentro'), ('apps/jogo/dados/a.txt', b'dado'),
+                     ('apps/jogo2/x.txt', b'outro')])
 feito('Grande.zip', [('default.xex', b'XEX2'), ('g.bin', misto)])
 feito('sobe.zip', [('default.xex', b'x'), ('../escapou.txt', b'x')])
 feito('sobe2.zip', [('default.xex', b'x'), ('a\\..\\..\\escapou.txt', b'x')])

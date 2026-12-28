@@ -21,7 +21,7 @@
 #define TRIAL "game:\\loja-teste.txt"
 #define DISK "hdd:\\"
 
-enum { MAX_TEXT = 64 * 1024, MAX_ART = 512 * 1024, STACK_BYTES = 256 * 1024 };
+enum { MAX_TEXT = 256 * 1024, MAX_ART = 512 * 1024, STACK_BYTES = 256 * 1024 };
 
 // a lista que vem com a dash: vale até a primeira baixada, e sem internet
 static const char built_in[] = {
@@ -35,9 +35,11 @@ typedef struct {
 } List;
 
 // now: o que a tela usa, trocado só na thread dela. next: o que a outra thread montou, enquanto swap estiver ligado.
-static List now, next;
+static List now, *next;
 static volatile bool swap, watched, look_wanted, looked;
+enum { HAS_COVER = 1, HAS_BANNER = 2 };
 static volatile uint8_t states[PORTS_MAX], arts[PORTS_MAX], old[PORTS_MAX], by_hand[PORTS_MAX];
+static volatile uint8_t wants[PORTS_MAX]; // a arte que a tela pediu e não tinha: só essas são baixadas
 static volatile float disk_free = -1, disk_total;
 static char working[16]; // id do que está baixando
 
@@ -68,10 +70,10 @@ static void field(Port *p, const char *key, const char *value)
 		char *to;
 		size_t room;
 	} texts[] = { { "nome", p->name, sizeof p->name }, { "frase", p->phrase, sizeof p->phrase }, { "precisa", p->needs, sizeof p->needs },
-		{ "falta", p->lacks, sizeof p->lacks }, { "dica", p->tip, sizeof p->tip }, { "arquivo", p->check, sizeof p->check },
+		{ "grupo", p->group, sizeof p->group }, { "falta", p->lacks, sizeof p->lacks }, { "dica", p->tip, sizeof p->tip }, { "arquivo", p->check, sizeof p->check },
 		{ "autor", p->author, sizeof p->author }, { "licenca", p->licence, sizeof p->licence }, { "versao", p->version, sizeof p->version },
 		{ "pasta", p->folder, sizeof p->folder }, { "programa", p->program, sizeof p->program }, { "gravar", p->file, sizeof p->file },
-		{ "criar", p->make, sizeof p->make }, { "endereco", p->url, sizeof p->url }, { "sha256", p->sha256, sizeof p->sha256 } };
+		{ "criar", p->make, sizeof p->make }, { "dentro", p->inside, sizeof p->inside }, { "endereco", p->url, sizeof p->url }, { "sha256", p->sha256, sizeof p->sha256 } };
 	for (size_t i = 0; i < sizeof texts / sizeof texts[0]; i++)
 		if (!strcmp(key, texts[i].key)) {
 			snprintf(texts[i].to, texts[i].room, "%s", value);
@@ -84,7 +86,7 @@ static void field(Port *p, const char *key, const char *value)
 	else if (!strcmp(key, "arte"))
 		p->art = atoi(value);
 	else if (!strcmp(key, "tipo"))
-		p->emulator = !strcmp(value, "emulador");
+		p->kind = !strcmp(value, "emulador") ? PORT_EMULATOR : !strcmp(value, "programa") ? PORT_APP : PORT_GAME;
 }
 
 // Muda o texto. Campo que esta versão não conhece é ignorado.
@@ -197,12 +199,17 @@ static bool fetch_list(void)
 	if (n > 0) {
 		text[n] = 0;
 		char *copy = strdup(text);
-		if (copy && parse(copy, &next) && (next.number > now.number || trial)) {
+		List *fresh = malloc(sizeof *fresh);
+		if (copy && fresh && parse(copy, fresh) && (fresh->number > now.number || trial)) {
+			mkdir("game:\\loja", 0777);
 			if (!trial)
 				save_file(SAVED, text, (size_t)n);
+			next = fresh;
+			fresh = NULL;
 			__sync_synchronize();
 			swap = true;
 		}
+		free(fresh);
 		free(copy);
 	}
 	free(text);
@@ -224,32 +231,27 @@ static bool here(const char *path)
 	return stat(path, &st) == 0;
 }
 
-static bool look_art(const Port *p)
+static uint8_t look_art(const Port *p)
 {
 	char path[96];
 	art_path(p, "cover.jpg", path, sizeof path);
-	if (!here(path))
-		return false;
+	const uint8_t cover = here(path) ? HAS_COVER : 0;
 	art_path(p, "banner.jpg", path, sizeof path);
-	return here(path);
+	return cover | (here(path) ? HAS_BANNER : 0);
 }
 
-static bool fetch_art(const Port *p)
+static bool fetch_art(const Port *p, bool banner)
 {
 	char place[200], address[256], path[96];
 	find_place(place);
+	mkdir("game:\\loja", 0777);
 	snprintf(path, sizeof path, "game:\\loja\\%s-%d", p->id, p->art);
 	mkdir(path, 0777);
+	art_path(p, banner ? "banner.jpg" : "cover.jpg", path, sizeof path);
+	snprintf(address, sizeof address, "%sartes/%s%s.jpg", place, p->id, banner ? "" : "_capa");
 	uint8_t *data = malloc(MAX_ART);
-	bool ok = data != NULL;
-	for (int i = 0; i < 2 && ok; i++) {
-		art_path(p, i ? "banner.jpg" : "cover.jpg", path, sizeof path);
-		if (here(path))
-			continue;
-		snprintf(address, sizeof address, "%sartes/%s%s.jpg", place, p->id, i ? "" : "_capa");
-		const int n = update_get(address, data, MAX_ART);
-		ok = n > 0 && save_file(path, data, (size_t)n);
-	}
+	const int n = data ? update_get(address, data, MAX_ART) : -1;
+	const bool ok = n > 0 && save_file(path, data, (size_t)n);
 	free(data);
 	return ok;
 }
@@ -302,19 +304,39 @@ static void look_at(int i)
 	by_hand[i] = installed == PACKAGE_NONE && program;
 }
 
-static void look(void)
+static void look_space(void)
 {
-	for (int i = 0; i < now.count && !work_closing() && !swap; i++) {
-		look_at(i);
-		arts[i] = look_art(&now.ports[i]);
-	}
 	float free_gb, total_gb;
 	if (system_space(DISK, &free_gb, &total_gb)) {
 		disk_total = total_gb;
 		disk_free = free_gb;
 	}
+}
+
+static void look(void)
+{
+	// o que acabou de instalar ou sair vem primeiro: a tela está esperando por ele
+	const int first = port_working();
+	if (first >= 0)
+		look_at(first);
+	for (int i = 0; i < now.count && !work_closing() && !swap; i++) {
+		look_at(i);
+		if (arts[i] != (HAS_COVER | HAS_BANNER))
+			arts[i] = look_art(&now.ports[i]);
+	}
+	look_space();
 	__sync_synchronize();
 	looked = true;
+}
+
+// A próxima arte pedida pela tela: a imagem larga do item escolhido vem antes das capas em volta dele.
+static int next_art(uint8_t tried[PORTS_MAX], uint8_t *which)
+{
+	for (*which = HAS_BANNER; *which; *which >>= 1)
+		for (int i = 0; i < now.count; i++)
+			if (wants[i] & ~(arts[i] | tried[i]) & *which)
+				return i;
+	return -1;
 }
 
 // Uma thread só, que dorme enquanto a loja está fechada. now não muda enquanto ela trabalha: a troca espera swap,
@@ -322,8 +344,9 @@ static void look(void)
 static void *work(void *unused)
 {
 	(void)unused;
-	bool listed = false, tried[PORTS_MAX] = { false };
-	int wait = 0;
+	bool listed = false;
+	uint8_t tried[PORTS_MAX] = { 0 };
+	int turn = 0;
 	bool was = false;
 	for (;;) {
 		nanosleep(&(struct timespec){ .tv_nsec = 100000000 }, NULL);
@@ -331,62 +354,78 @@ static void *work(void *unused)
 		if (seen && !was)
 			memset(tried, 0, sizeof tried); // abriu a loja de novo: tenta outra vez o que não veio
 		if (seen != was)
-			wait = 0;
+			turn = 0;
 		was = seen;
-		if (swap || (!seen && !look_wanted))
+		uint8_t which;
+		if (swap || (!seen && !look_wanted && next_art(tried, &which) < 0))
 			continue;
 		WORK_SCOPE(ok);
 		if (!ok)
 			continue;
-		if (look_wanted || wait-- <= 0) {
+		if (look_wanted || !looked) {
 			look_wanted = false;
-			wait = 30; // a pessoa pode estar copiando um arquivo pelo FTP agora mesmo
 			look();
 			continue;
 		}
-		if (!listed) {
+		// a pessoa pode estar copiando um arquivo pelo FTP agora mesmo: olha uns poucos por vez, sem parar
+		for (int k = 0; k < 6 && seen && now.count; k++, turn++)
+			look_at(turn % now.count);
+		if (seen && turn % 120 < 6)
+			look_space();
+		if (!listed && seen) {
 			// uma vez por vez que a dash abre
 			listed = true;
-			mkdir("game:\\loja", 0777);
 			fetch_list();
 			memset(tried, 0, sizeof tried);
 			continue;
 		}
-		for (int i = 0; i < now.count; i++)
-			if (!arts[i] && !tried[i]) {
-				tried[i] = true;
-				if (fetch_art(&now.ports[i]))
-					arts[i] = true;
-				break;
-			}
+		const int i = next_art(tried, &which);
+		if (i >= 0) {
+			tried[i] |= which;
+			if (fetch_art(&now.ports[i], which == HAS_BANNER))
+				arts[i] |= which;
+		}
+		// só o que estiver na tela agora volta a pedir
+		memset((void *)wants, 0, sizeof wants);
 	}
 	return NULL;
 }
 
 // ---- para a tela ----
 
-bool ports_frame(bool seen)
+static bool start(void)
 {
 	static bool started;
+	if (started)
+		return false;
+	started = look_wanted = true;
+	load_saved();
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	pthread_attr_setstacksize(&attr, STACK_BYTES);
+	pthread_t thread;
+	if (pthread_create(&thread, &attr, work, NULL) == 0)
+		pthread_detach(thread);
+	pthread_attr_destroy(&attr);
+	return true;
+}
+
+void ports_start(void) { start(); }
+
+bool ports_frame(bool seen)
+{
 	watched = seen;
-	if (seen && !started) {
-		started = true;
-		load_saved();
-		pthread_attr_t attr;
-		pthread_attr_init(&attr);
-		pthread_attr_setstacksize(&attr, STACK_BYTES);
-		pthread_t thread;
-		if (pthread_create(&thread, &attr, work, NULL) == 0)
-			pthread_detach(thread);
-		pthread_attr_destroy(&attr);
+	if (seen && start())
 		return true;
-	}
 	if (!swap || package_busy())
 		return false;
-	now = next;
+	now = *next;
+	free(next);
+	next = NULL;
 	memset((void *)states, 0, sizeof states);
 	memset((void *)arts, 0, sizeof arts);
 	memset((void *)old, 0, sizeof old);
+	memset((void *)wants, 0, sizeof wants);
 	memset((void *)by_hand, 0, sizeof by_hand);
 	look_wanted = true;
 	__sync_synchronize();
@@ -401,7 +440,15 @@ const Port *port_at(int i) { return &now.ports[i]; }
 int port_state(int i) { return states[i]; }
 bool port_old(int i) { return old[i]; }
 bool port_by_hand(int i) { return by_hand[i]; }
-bool port_has_art(int i) { return arts[i]; }
+
+bool port_has_art(int i, bool banner)
+{
+	const uint8_t which = banner ? HAS_BANNER : HAS_COVER;
+	if (!(arts[i] & which))
+		wants[i] |= which;
+	return arts[i] & which;
+}
+
 void port_art(int i, char *out, size_t size) { art_path(&now.ports[i], "loja.xex", out, size); }
 void port_program(int i, char *out, size_t size) { snprintf(out, size, DISK "%s\\%s", now.ports[i].folder, now.ports[i].program); }
 
@@ -418,8 +465,9 @@ bool port_install(int i)
 	full_folder(p, job.folder, sizeof job.folder);
 	snprintf(job.file, sizeof job.file, "%s", p->file);
 	snprintf(job.make, sizeof job.make, "%s", p->make);
+	snprintf(job.inside, sizeof job.inside, "%s", p->inside);
 	// com as artes na pasta, a biblioteca mostra a capa e o fundo
-	if (arts[i] && strncasecmp(p->folder, "Content", 7))
+	if (arts[i] == (HAS_COVER | HAS_BANNER) && strncasecmp(p->folder, "Content", 7))
 		for (int k = 0; k < 2; k++) {
 			snprintf(job.extra[k].to, sizeof job.extra[k].to, "%s", k ? "banner.jpg" : "cover.jpg");
 			art_path(p, job.extra[k].to, job.extra[k].from, sizeof job.extra[k].from);

@@ -1,0 +1,2990 @@
+{
+ "becaring/3Shipsty": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0.8",
+  "data": "2026-11-09",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/becaring/3Shipsty/releases/download/v1.0.8/3Shipsty-1.0.8.zip",
+    "tamanho": 63474409,
+    "aberto": 110313291,
+    "sha256": "0cd2f5a412b7757ddf8f58ad0b7f2330d73506f20db1a1978d75ac2a0020e980",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 47,
+    "entradas": 444,
+    "programas": [
+     "3Shipsty/3Shipsty.xex"
+    ]
+   }
+  ]
+ },
+ "becaring/Warwing": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0.6",
+  "data": "2026-11-09",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/becaring/Warwing/releases/download/v1.0.6/Warwing-1.0.6.zip",
+    "tamanho": 9171870,
+    "aberto": 10031020,
+    "sha256": "a7a7803e3c23788281c875fc8b44822d4c3af038d1867e3b16aaddcf557856da",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 47,
+    "entradas": 30,
+    "programas": [
+     "Warwing/Warwing.xex"
+    ]
+   }
+  ]
+ },
+ "ChupathingyCE/warthog-360": {
+  "licenca": "GPL-3.0",
+  "versao": "test-20261222",
+  "data": "2026-12-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ChupathingyCE/warthog-360/releases/download/test-20261222/chupathingy-360-test-20261222.zip",
+    "tamanho": 11429647,
+    "aberto": 44042099,
+    "sha256": "78db0c962d191bd7820ae1951c937f102b49b28979f84dda7a82fe316621463e",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 6,
+    "programas": [
+     "Warthog/default.xex"
+    ]
+   }
+  ]
+ },
+ "dougieprishpreed/leon360": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0.0",
+  "data": "2026-12-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/dougieprishpreed/leon360/releases/download/v1.0.0/leon360.zip",
+    "tamanho": 12181444,
+    "aberto": 39703760,
+    "sha256": "575df54b3ab3770c3884300582ea7970113c192be030f14c5cc2dddd9d04ce08",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 111,
+    "programas": [
+     "leon360/default.xex"
+    ]
+   }
+  ]
+ },
+ "oktanon/SMAS-Xbox-360": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0",
+  "data": "2026-11-12",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/oktanon/SMAS-Xbox-360/releases/download/v1.0/SuperMarioAllStars.xex",
+    "tamanho": 7221248,
+    "aberto": 7221248,
+    "sha256": "ccb2a2362933ffd7c9dc2932e051233d3de9fdb6eb05c017135ce40038e10354",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 1,
+    "programas": [
+     "SuperMarioAllStars.xex"
+    ]
+   }
+  ]
+ },
+ "Scrazeloppe/xbox360-blue-archive-64": {
+  "licenca": "NOASSERTION",
+  "versao": "x83",
+  "data": "2026-12-23",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Scrazeloppe/xbox360-blue-archive-64/releases/download/x83/sm64coopdx-360-blue-archive-x83.zip",
+    "tamanho": 9652673,
+    "aberto": 42510681,
+    "sha256": "ec1a29984fefeb56b7d79ecb973a0a553b91a474e5ae51d528c0eb2088771747",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 31,
+    "entradas": 85,
+    "programas": [
+     "sm64coopdx-360/default.xex"
+    ]
+   }
+  ]
+ },
+ "SrPereira117/ProjectMidas-360": {
+  "licenca": null,
+  "versao": "v1.0.0",
+  "data": "2026-11-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/SrPereira117/ProjectMidas-360/releases/download/v1.0.0/ProjectMidas360.zip",
+    "tamanho": 3234700,
+    "aberto": 7939769,
+    "sha256": "396adcb8c66b22b06dcfa52d7261d0c6cdb3af4c673364b1779f641904faa472",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 4,
+    "programas": [
+     "ProjectMidas360/ProjectMidas360.xex"
+    ]
+   }
+  ]
+ },
+ "maes773/TalkingCap-xenon": {
+  "licenca": null,
+  "versao": "0.0.1-aplha",
+  "data": "2026-12-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/maes773/TalkingCap-xenon/releases/download/0.0.1-aplha/MinishCap360-xbox360.zip",
+    "tamanho": 8235964,
+    "aberto": 21684910,
+    "sha256": "d2ed0ed35164aecc18802b631206bcc9211a5b307cf75cf1c44a2dea0e720891",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 12,
+    "entradas": 3,
+    "programas": [
+     "MinishCap360/tmc.xex"
+    ]
+   }
+  ]
+ },
+ "MDashK/sonic3air-xbox360": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.1",
+  "data": "2026-10-19",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MDashK/sonic3air-xbox360/releases/download/v1.1/sonic3air_xbox360_v1.1.zip",
+    "tamanho": 6842550,
+    "aberto": 14542567,
+    "sha256": "fd644a562f6a7f0dcff7fa90cec618d2fa5da1d51933370d8d480d38d83ac06a",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 10,
+    "programas": [
+     "Sonic 3 AIR/default.xex"
+    ]
+   }
+  ]
+ },
+ "larn503/xray_x360": {
+  "licenca": "NOASSERTION",
+  "versao": "xenon_1.0",
+  "data": "2026-12-16",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/larn503/xray_x360/releases/download/xenon_1.0/xenon_1.0_eng.zip",
+    "tamanho": 14069847,
+    "aberto": 14407102,
+    "sha256": "e4929acc54445e144201e8d104ef5d446db6c0c2fc674f94b95c87c4a473d053",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 29,
+    "entradas": 42,
+    "programas": [
+     "default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/larn503/xray_x360/releases/download/xenon_1.0/xenon_1.0_rus.zip",
+    "tamanho": 14069832,
+    "aberto": 14406845,
+    "sha256": "cf3bf1d3e282b3f5074f6ad34d9e2093d160c2a7c2b024fa8dcfddab13b0d9ae",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 29,
+    "entradas": 42,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "xenosworks/starship-xenon": {
+  "licenca": "CC0-1.0",
+  "versao": "xenon-0.2.1.0",
+  "data": "2026-11-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/xenosworks/starship-xenon/releases/download/xenon-0.2.1.0/starship-0.2.1.0.zip",
+    "tamanho": 6793785,
+    "aberto": 16628348,
+    "sha256": "b41c2d8ce53ad5d8386b47c5042114c8b14cc04d0ebd922fb4799c514244eed6",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 105,
+    "programas": [
+     "starship.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/xenosworks/starship-xenon/releases/download/xenon-0.2.1.0/Starship-Xbox360-0.2.1.0.zip",
+    "tamanho": 6797624,
+    "aberto": 16629793,
+    "sha256": "6284a9c3744590c8a77e6e9acd2ed03e237da3acf578783a5836053230264d82",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 106,
+    "programas": [
+     "apps/starship/starship.xex"
+    ]
+   }
+  ]
+ },
+ "xenosworks/dusklight-xenon": {
+  "licenca": "CC0-1.0",
+  "versao": "xenon-0.1.2.0",
+  "data": "2026-11-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/xenosworks/dusklight-xenon/releases/download/xenon-0.1.2.0/dusklight-0.1.2.0.zip",
+    "tamanho": 21383805,
+    "aberto": 44488749,
+    "sha256": "8d74eacc232e3bb21ce7776e1d58eb4fccdb27cedff9ea1f55b40c38ca0a70cf",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 34,
+    "entradas": 38,
+    "programas": [
+     "dusklight.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/xenosworks/dusklight-xenon/releases/download/xenon-0.1.2.0/Dusklight-Xbox360-0.1.2.0.zip",
+    "tamanho": 21477307,
+    "aberto": 44490081,
+    "sha256": "ea6a237512b73bf383cc78efec4b68f4c89d5c520090af8efce87fba9fa4e35a",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 34,
+    "entradas": 39,
+    "programas": [
+     "apps/dusklight/dusklight.xex"
+    ]
+   }
+  ]
+ },
+ "dougieprishpreed/ctr360": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.0.5",
+  "data": "2026-12-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/dougieprishpreed/ctr360/releases/download/v1.0.5/CTR360-Xbox360-1.0.5.0.zip",
+    "tamanho": 1419558,
+    "aberto": 5209778,
+    "sha256": "7c0d0936ff82f42cb4e1ddb3ce449d6392113ece2cf95fb5face4b507eeb2f3f",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 11,
+    "programas": [
+     "ctr360/default.xex"
+    ]
+   }
+  ]
+ },
+ "arcadebenchstudios/pixel-gun-360": {
+  "licenca": "MIT",
+  "versao": "v0.1.1",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/arcadebenchstudios/pixel-gun-360/releases/download/v0.1.1/pixelgun360.xex",
+    "tamanho": 614400,
+    "aberto": 614400,
+    "sha256": "a927455fc3dfa259946febacc6fc84ace9151ce1f689fb2169e8082b542e9cac",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 1,
+    "programas": [
+     "pixelgun360.xex"
+    ]
+   }
+  ]
+ },
+ "sirdankz/Dino-Block-Stacker": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.3.0",
+  "data": "2026-10-28",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/sirdankz/Dino-Block-Stacker/releases/download/v1.3.0/DinoBlockStacker-v1.2.9-Xbox360.zip",
+    "tamanho": 32128560,
+    "aberto": 57746167,
+    "sha256": "007774bfbc31bbdab7aa3854fee26776d0399987ef3c1f49dc1edb517a3a63fd",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 12,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "Scrazeloppe/tsukihime-x360": {
+  "licenca": "GPL-2.0",
+  "versao": "v1.0",
+  "data": "2026-12-14",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Scrazeloppe/tsukihime-x360/releases/download/v1.0/Tsukihime-360-GOD-Kit.zip",
+    "tamanho": 2325669,
+    "aberto": 4993899,
+    "sha256": "89c3a0779c656eb0228459ae61f93bc96fe3a6fd726ea5b8283afa613f77689d",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 28,
+    "programas": [
+     "Tsukihime-360-GOD-Kit/default.xex"
+    ]
+   }
+  ]
+ },
+ "JuggyMcNutty/DXEngine": {
+  "licenca": "NOASSERTION",
+  "versao": "xbox360-2026.12.27-2e29c667",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/JuggyMcNutty/DXEngine/releases/download/xbox360-2026.12.27-2e29c667/DXEngine-xbox360.zip",
+    "tamanho": 9588289,
+    "aberto": 21882959,
+    "sha256": "492fcc22ae1d594227d6e176be831122df88d4c82c0643d5aadfd4d42100af63",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 35,
+    "entradas": 13,
+    "programas": [
+     "DXEngine/DXEngine.xex"
+    ]
+   }
+  ]
+ },
+ "louvenarde/xvy": {
+  "licenca": "MIT",
+  "versao": "v1.4.1",
+  "data": "2025-03-14",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/louvenarde/xvy/releases/download/v1.4.1/BUILD_X360.zip",
+    "tamanho": 117959379,
+    "aberto": 179517736,
+    "sha256": "c7dacafb72d0a576bcff26b596136bb1c2eaedbf03bdad03afa109989afd7dae",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 34,
+    "entradas": 95,
+    "programas": [
+     "default.xex",
+     "Media/Managed/Assembly-CSharp-firstpass.dll.xex",
+     "Media/Managed/Assembly-CSharp.dll.xex",
+     "Media/Managed/Mono.Posix.dll.xex",
+     "Media/Managed/Mono.Security.dll.xex",
+     "Media/Managed/mscorlib.dll.xex",
+     "Media/Managed/System.Configuration.dll.xex",
+     "Media/Managed/System.Core.dll.xex",
+     "Media/Managed/System.dll.xex",
+     "Media/Managed/System.Security.dll.xex",
+     "Media/Managed/System.Xml.dll.xex",
+     "Media/Managed/UnityEngine.dll.xex",
+     "Media/Managed/UnityEngine.Networking.dll.xex",
+     "Media/Managed/UnityEngine.UI.dll.xex"
+    ]
+   }
+  ]
+ },
+ "jfernan123/IKEMEN-GO-360": {
+  "licenca": null,
+  "versao": "xbox-2026.10.19-1025",
+  "data": "2026-10-19",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/jfernan123/IKEMEN-GO-360/releases/download/xbox-2026.10.19-1025/mugen360_360.zip",
+    "tamanho": 21429680,
+    "aberto": 26638081,
+    "sha256": "f318eef730641988cb3bc4dd5d5646211d2044dd0526d5885b55b3ad1a983fb7",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 20,
+    "entradas": 118,
+    "programas": [
+     "mugen360/default.xex"
+    ]
+   }
+  ]
+ },
+ "MDashK/TeamForever-v4-1.3": {
+  "licenca": "NOASSERTION",
+  "versao": "s1f_s2a_v1.1",
+  "data": "2026-10-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MDashK/TeamForever-v4-1.3/releases/download/s1f_s2a_v1.1/Sonic1Forever-Xbox360.zip",
+    "tamanho": 17125989,
+    "aberto": 23077233,
+    "sha256": "0b42e9e44914445677ad873b9161d6a78a7cdf38e4a3d76b9a9b8518cd206ae9",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 653,
+    "programas": [
+     "Sonic1Forever-Xbox360/Sonic1Forever/default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/MDashK/TeamForever-v4-1.3/releases/download/s1f_s2a_v1.1/Sonic2Absolute-Xbox360.zip",
+    "tamanho": 15048701,
+    "aberto": 16420349,
+    "sha256": "8d6db981542831f4ee32d0c0dcf2585feb560aba8fe67176435f3eb1f5777d4d",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 26,
+    "entradas": 8,
+    "programas": [
+     "Sonic2Absolute-Xbox360/Sonic2Absolute/Sonic2Absolute/default.xex"
+    ]
+   }
+  ]
+ },
+ "MDashK/sonic-r-xbox360": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MDashK/sonic-r-xbox360/releases/download/v1.0/SonicR_X360-v1.0.zip",
+    "tamanho": 5780294,
+    "aberto": 6796183,
+    "sha256": "44865d1b58e9aea23a7388f306fed4d3ad11b628a1974d090c1ebc20651697a9",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 14,
+    "entradas": 3,
+    "programas": [
+     "SonicR_X360/Xbox360/default.xex"
+    ]
+   }
+  ]
+ },
+ "MDashK/cvs2-naomi-dc": {
+  "licenca": "AGPL-3.0",
+  "versao": "v1.10",
+  "data": "2026-12-04",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MDashK/cvs2-naomi-dc/releases/download/v1.10/CvS2-X360-v1.00.zip",
+    "tamanho": 7878986,
+    "aberto": 17074696,
+    "sha256": "668e5b414c7372eb29c06d83a4bba2abc2579e815921282358e0f69bff5616a4",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 3,
+    "programas": [
+     "CvS2-X360-v1.00\\CVS2\\default.xex"
+    ]
+   }
+  ]
+ },
+ "Lucas-Tito/bt3xbx": {
+  "licenca": "AGPL-3.0",
+  "versao": "bt3-x360-v1.2.3",
+  "data": "2026-12-05",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Lucas-Tito/bt3xbx/releases/download/bt3-x360-v1.2.3/bt3-x360-1.2.3.zip",
+    "tamanho": 15275110,
+    "aberto": 29495136,
+    "sha256": "9da0acf29be2a357c9f435a955f704acf6382d96792076ab4d9ba2b473a4946e",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 32,
+    "entradas": 154,
+    "programas": [
+     "bt3-x360-1.2.3/bt3-x360/default.xex"
+    ]
+   }
+  ]
+ },
+ "Matherzinho/Killer-Box-360": {
+  "licenca": "MIT",
+  "versao": "teste23",
+  "data": "2026-12-08",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Matherzinho/Killer-Box-360/releases/download/teste23/KillerInstinct.xex",
+    "tamanho": 21377024,
+    "aberto": 21377024,
+    "sha256": "c2427be0cbc96840dfd0dc6e7005f23373b9a7d6e12f9e7566685c1e2370ced2",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 1,
+    "programas": [
+     "KillerInstinct.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Sega-Rally-Championship-1995": {
+  "licenca": null,
+  "versao": "0.0.6",
+  "data": "2026-12-11",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Sega-Rally-Championship-1995/releases/download/0.0.6/SegaRally-x360-0.0.6.zip",
+    "tamanho": 8581095,
+    "aberto": 10494863,
+    "sha256": "cf802e97c3018450f5f48cc01b9d517fc1e40f0c9462fefbd9e3442cf667bda9",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 37,
+    "entradas": 172,
+    "programas": [
+     "SegaRally/default.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Ridge-Racer-Collection": {
+  "licenca": null,
+  "versao": "1.1.1",
+  "data": "2026-09-01",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Ridge-Racer-Collection/releases/download/1.1.1/RidgeRacerCollectionX360_1.1.1.zip",
+    "tamanho": 9885130,
+    "aberto": 37149971,
+    "sha256": "ca58bfa1ae8517e5971c1429a21a2e957444f6e238963617054d03874fa22f8b",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 20,
+    "entradas": 6,
+    "programas": [
+     "RidgeRacerCollection/default.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/DaytonaUSA2": {
+  "licenca": null,
+  "versao": "0.0.18",
+  "data": "2026-12-05",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/DaytonaUSA2/releases/download/0.0.18/DaytonaUSA2-0.0.18-X360.zip",
+    "tamanho": 10037815,
+    "aberto": 10325031,
+    "sha256": "c89209bf11b544352215c37e083e1a9ce7e45bc72a9c930e58c24199692f778a",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 37,
+    "entradas": 69,
+    "programas": [
+     "DaytonaUSA2/default.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Scud-Race": {
+  "licenca": null,
+  "versao": "0.0.17",
+  "data": "2026-11-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Scud-Race/releases/download/0.0.17/ScudRace-X360.zip",
+    "tamanho": 7650481,
+    "aberto": 9994768,
+    "sha256": "63670afa8715b3a82c2b7f3f45e817ce1dfac9584060965bf90526b7047a0a68",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 20,
+    "entradas": 25,
+    "programas": [
+     "ScudRace/default.xex"
+    ]
+   }
+  ]
+ },
+ "kleindream/NeonKlein": {
+  "licenca": "MIT",
+  "versao": "v5.0",
+  "data": "2026-12-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kleindream/NeonKlein/releases/download/v5.0/NeonKlein1.0FULL-XBOX360andPC.zip",
+    "tamanho": 98477712,
+    "aberto": 105578652,
+    "sha256": "bf777d06553f2035bd772799b19e9fde1b5c15f7a9329000ed091ea4e5f0f82a",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 58,
+    "entradas": 89,
+    "programas": [
+     "NeonKlein_1.0_Completo/default.xex"
+    ]
+   }
+  ]
+ },
+ "radmanplays/360rdle": {
+  "licenca": "GPL-3.0",
+  "versao": "nightly-cd32eef",
+  "data": "2026-12-08",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/radmanplays/360rdle/releases/download/nightly-cd32eef/360rdle.xex",
+    "tamanho": 765952,
+    "aberto": 765952,
+    "sha256": "fdca53d234aff562290a54fc5d740726168346f35864d9fafa19e51606863517",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "360rdle.xex"
+    ]
+   }
+  ]
+ },
+ "boswall/XenoSplat": {
+  "licenca": "MIT",
+  "versao": "v1.0.1",
+  "data": "2026-12-17",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/boswall/XenoSplat/releases/download/v1.0.1/XenoSplat-1.0.1.7z",
+    "tamanho": 7949646,
+    "aberto": 11087703,
+    "sha256": "0cfb37e414ea9c46ef961fcd0dcadafdef1ba54c790cbc44b5efef497c84489b",
+    "metodos": [
+     99
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 47,
+    "programas": [
+     "XenoSplat/default.xex",
+     "XenoSplat/tests/splat_check.xex"
+    ]
+   }
+  ]
+ },
+ "gustavo123-22/efootball36027": {
+  "licenca": null,
+  "versao": "v0.1.0",
+  "data": "2026-12-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/gustavo123-22/efootball36027/releases/download/v0.1.0/efootball36027-test.zip",
+    "tamanho": 45590148,
+    "aberto": 72947391,
+    "sha256": "7b9c20a2c3acc5af1023f916fc6db0f17f68b53e4b1e0d2792108d8c1a059fc2",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 68,
+    "entradas": 723,
+    "programas": [
+     "efootball36027/efootball36027.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/gustavo123-22/efootball36027/releases/download/v0.1.0/efootball36027.xex",
+    "tamanho": 491520,
+    "aberto": 491520,
+    "sha256": "a2323a63fa44257c0f600a6d3a06988266ddc273d602651437900a4dbc800900",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 1,
+    "programas": [
+     "efootball36027.xex"
+    ]
+   }
+  ]
+ },
+ "kernel64/HarissaDC": {
+  "licenca": "NOASSERTION",
+  "versao": "v0.5.3",
+  "data": "2026-12-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kernel64/HarissaDC/releases/download/v0.5.3/HarissaDC-0.5.3.zip",
+    "tamanho": 36512300,
+    "aberto": 37049421,
+    "sha256": "ead76e36688e2fa71d4c9805479b9d562a5975eb3dcc7e72578aafa420232105",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 23,
+    "entradas": 11,
+    "programas": [
+     "HarissaDC/default.xex"
+    ]
+   }
+  ]
+ },
+ "kernel64/HarissaCube": {
+  "licenca": "GPL-2.0",
+  "versao": "v0.2.2-beta",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kernel64/HarissaCube/releases/download/v0.2.2-beta/HarissaCube-0.2.2-beta.zip",
+    "tamanho": 5930314,
+    "aberto": 6021855,
+    "sha256": "9b3b6a8822dbf2ee47ffc777323aae1102f4998a250d0fcdf694e2dd09bd3c45",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 23,
+    "entradas": 11,
+    "programas": [
+     "HarissaCube/default.xex"
+    ]
+   }
+  ]
+ },
+ "kernel64/Harissa64": {
+  "licenca": "GPL-2.0",
+  "versao": "v2.2.2",
+  "data": "2026-12-13",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kernel64/Harissa64/releases/download/v2.2.2/Harissa64-2.2.2.zip",
+    "tamanho": 40064417,
+    "aberto": 41297502,
+    "sha256": "acc1108af8f73835f4b0712c7574b20b47582246b1bb657f3eceed5ae6f869ef",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 13,
+    "programas": [
+     "Harissa64\\default.xex"
+    ]
+   }
+  ]
+ },
+ "kernel64/HarissaDS": {
+  "licenca": "NOASSERTION",
+  "versao": "v0.2.0",
+  "data": "2026-12-20",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kernel64/HarissaDS/releases/download/v0.2.0/HarissaDS-0.2.0.zip",
+    "tamanho": 32577318,
+    "aberto": 32604481,
+    "sha256": "27b1cc6ec1d4205ffc50438607db6f8dc9c2badfbf74a21b5f54810b168460e2",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 23,
+    "entradas": 6,
+    "programas": [
+     "HarissaDS/default.xex"
+    ]
+   }
+  ]
+ },
+ "danibiker/Salvia": {
+  "licenca": "AGPL-3.0",
+  "versao": "v1.1.3",
+  "data": "2026-12-24",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/danibiker/Salvia/releases/download/v1.1.3/Salvia-360.zip",
+    "tamanho": 222690138,
+    "aberto": 248368945,
+    "sha256": "f787e2a8f711d20e4289caf48b9df6896948a1dff7f79d35a52f5cd5fbc8f3a4",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 39,
+    "entradas": 415,
+    "programas": [
+     "plugins/hidmouse.xex",
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "ErickaguirreD/Laika64": {
+  "licenca": "GPL-2.0",
+  "versao": "v3.8",
+  "data": "2026-12-25",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ErickaguirreD/Laika64/releases/download/v3.8/default.xex",
+    "tamanho": 64618496,
+    "aberto": 64618496,
+    "sha256": "5a1abf4b50838c578bc27856f43792746d23f4287a1b256d049d82b7718c8ed5",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/ErickaguirreD/Laika64/releases/download/v3.8/LAIKA.64-3.8.zip",
+    "tamanho": 79248089,
+    "aberto": 80495274,
+    "sha256": "b3bb4fe7f216e49d0f951032ccac2ae00dfb6096d7e7db43db9e412fcba50651",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 33,
+    "entradas": 45,
+    "programas": [
+     "LAIKA 64\\default.xex"
+    ]
+   }
+  ]
+ },
+ "frankischilling/fce360-enhanced": {
+  "licenca": "GPL-3.0",
+  "versao": "fce360-enhanced0-8-11",
+  "data": "2026-11-06",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/frankischilling/fce360-enhanced/releases/download/fce360-enhanced0-8-11/FCE360-Enhanced-0.8.11-xex.zip",
+    "tamanho": 11989783,
+    "aberto": 14283398,
+    "sha256": "67bf6567bb267934fa5463b23a462c48a6a096da7e973ab10ba1c09a2b579956",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 14,
+    "programas": [
+     "fce360-enhanced/fceux.xex"
+    ]
+   }
+  ]
+ },
+ "frankischilling/snes360-enhanced": {
+  "licenca": "GPL-3.0",
+  "versao": "0.40",
+  "data": "2026-11-15",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/frankischilling/snes360-enhanced/releases/download/0.40/snes360-enhanced.v0.40.zip",
+    "tamanho": 11748757,
+    "aberto": 13067777,
+    "sha256": "2274cac8826182fc9eaf6ef9fd49b96148159363aae89ea96e72e54e50da15be",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 24,
+    "entradas": 21,
+    "programas": [
+     "snes360-enhanced/Snes360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/frankischilling/snes360-enhanced/releases/download/0.40/Snes360.xex",
+    "tamanho": 2813952,
+    "aberto": 2813952,
+    "sha256": "2c7cc53c2f39bd0768f9dcdd5adbc5fc43ac04a384f530e6b539b57e4f444fc8",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "Snes360.xex"
+    ]
+   }
+  ]
+ },
+ "dev-Ali2008/my-psp360": {
+  "licenca": "NOASSERTION",
+  "versao": "2.0.1",
+  "data": "2026-12-25",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/dev-Ali2008/my-psp360/releases/download/2.0.1/my-psp360.zip",
+    "tamanho": 22317424,
+    "aberto": 44794484,
+    "sha256": "9b35ccec913c98b309b8e0988dcf1d61e218053e250e79033943574ef2a1756a",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 36,
+    "entradas": 174,
+    "programas": [
+     "my-psp360/default.xex"
+    ]
+   }
+  ]
+ },
+ "ZenithUzu/AdvanXe360": {
+  "licenca": "GPL-2.0",
+  "versao": "AdvanXe360v1.0.0",
+  "data": "2026-10-28",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ZenithUzu/AdvanXe360/releases/download/AdvanXe360v1.0.0/AdvanXe360-v1.0.0.zip",
+    "tamanho": 6983086,
+    "aberto": 7000959,
+    "sha256": "f463265232309e23e27438bab8ec15a7dfa7a7c408f2c0a33440e195d3b50d56",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 7,
+    "programas": [
+     "vbam.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/Amiga360": {
+  "licenca": null,
+  "versao": "Amiga360",
+  "data": "2024-11-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/Amiga360/releases/download/Amiga360/Amiga360-v1.0.zip",
+    "tamanho": 23488506,
+    "aberto": 24033173,
+    "sha256": "872cfa1084dbd5c6b95c5663de4cbe1cb6b2d2c6cc3d559b3cf9b41c14d948e4",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 28,
+    "programas": [
+     "Amiga360/Amiga360-Dev.xex",
+     "Amiga360/Amiga360.xex"
+    ]
+   }
+  ]
+ },
+ "chrisdlb1/PlexBOX-Releases": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.8.1",
+  "data": "2026-12-24",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/chrisdlb1/PlexBOX-Releases/releases/download/v0.8.1/PlexBOX-0.8.1.zip",
+    "tamanho": 6477616,
+    "aberto": 6646715,
+    "sha256": "dbc436772a649572206faa94fa8ba86187069f9832841b6b0b31cc495a910368",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 9,
+    "programas": [
+     "PlexBOX.xex"
+    ]
+   }
+  ]
+ },
+ "xenosworks/swanstation-xenon": {
+  "licenca": "GPL-3.0",
+  "versao": "xenon-0.1.2.0",
+  "data": "2026-11-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/xenosworks/swanstation-xenon/releases/download/xenon-0.1.2.0/swanstation-0.1.2.0.zip",
+    "tamanho": 2202752,
+    "aberto": 5032381,
+    "sha256": "9eae76effddb10a1c1b4c7e5f852b64018842b01eea7c00a3c31c993a51a0d25",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 3,
+    "programas": [
+     "swanstation.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/xenosworks/swanstation-xenon/releases/download/xenon-0.1.2.0/SwanStation-Xbox360-0.1.2.0.zip",
+    "tamanho": 2212259,
+    "aberto": 5033629,
+    "sha256": "29af2e0baa7458f0002ef568dd9a5bc9046bd659f6554d55b05012482ed4f4ba",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 5,
+    "programas": [
+     "apps/swanstation/swanstation.xex"
+    ]
+   }
+  ]
+ },
+ "JuggyMcNutty/port-ex-machina": {
+  "licenca": "Zlib",
+  "versao": "2026.12.27-789af270",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/JuggyMcNutty/port-ex-machina/releases/download/2026.12.27-789af270/DX-xbox360.zip",
+    "tamanho": 13694723,
+    "aberto": 48898386,
+    "sha256": "7336c0ccbfa4c351c4eb48c07880b724bddd9d83a2520959ec7db37facc121ae",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 35,
+    "entradas": 32,
+    "programas": [
+     "DeusEx/DXEngine.xex",
+     "DeusEx/DXLauncher.xex"
+    ]
+   }
+  ]
+ },
+ "Mayo1970/ioQuake360": {
+  "licenca": "GPL-2.0",
+  "versao": "v1.0",
+  "data": "2026-11-06",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360.xex",
+    "tamanho": 5218304,
+    "aberto": 5218304,
+    "sha256": "7c74acb3b812461286711c259470892beda4209caa96b526040a30444fd30126",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 14,
+    "entradas": 1,
+    "programas": [
+     "ioquake360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360_oa.xex",
+    "tamanho": 5763072,
+    "aberto": 5763072,
+    "sha256": "7b49e805d8f3b720d800cb60c6187331bcb6dba47c21871f4c3be8b7ef63f044",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 1,
+    "programas": [
+     "ioquake360_oa.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Mayo1970/ioQuake360/releases/download/v1.0/ioquake360_ta.xex",
+    "tamanho": 5439488,
+    "aberto": 5439488,
+    "sha256": "9e10dcc43035797be07dd7d3a446789d74788935cf5e29bd869452585bd9eb83",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 1,
+    "programas": [
+     "ioquake360_ta.xex"
+    ]
+   }
+  ]
+ },
+ "Fhoughton/Anarch360": {
+  "licenca": "CC0-1.0",
+  "versao": "v1.0.0",
+  "data": "2026-03-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Fhoughton/Anarch360/releases/download/v1.0.0/anarch360.7z",
+    "tamanho": 3247048,
+    "aberto": 3252224,
+    "sha256": "c6b6bf40385d73f44aaf5da86733fab4b971e644130e2947fcb10ac3ceec86ee",
+    "metodos": [
+     99
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 1,
+    "programas": [
+     "anarch360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Fhoughton/Anarch360/releases/download/v1.0.0/anarch360.xex",
+    "tamanho": 3252224,
+    "aberto": 3252224,
+    "sha256": "0652e4aaac97cbecf57ae8bbb1b87d812a80fd0595396d655b73f5c8fc01e23e",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 1,
+    "programas": [
+     "anarch360.xex"
+    ]
+   }
+  ]
+ },
+ "XenonWojtan/360sweeper": {
+  "licenca": "MIT",
+  "versao": "v1_0_1",
+  "data": "2026-03-24",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/XenonWojtan/360sweeper/releases/download/v1_0_1/360sweeperv1.0.1.zip",
+    "tamanho": 4269370,
+    "aberto": 4471955,
+    "sha256": "264dff423b5f33104db7909a54fe168f4d5de7d845d1705ee70bf2f50580c61c",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 217,
+    "programas": [
+     "65656565/00080000/360sweeper.xex"
+    ]
+   }
+  ]
+ },
+ "dougieprishpreed/balatro360": {
+  "licenca": "MIT",
+  "versao": "v1.0.4",
+  "data": "2026-12-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/dougieprishpreed/balatro360/releases/download/v1.0.4/Balatro360-Xbox360-1.0.4.0.zip",
+    "tamanho": 2407350,
+    "aberto": 5973606,
+    "sha256": "4da50e5a22e50f7e53ece2cb1696666e0e9c639c3b57c8580c4dc3c0eb21bd89",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 14,
+    "programas": [
+     "balatro360/default.xex"
+    ]
+   }
+  ]
+ },
+ "HG-ERIK/gpu-player-360": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.0",
+  "data": "2026-12-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/HG-ERIK/gpu-player-360/releases/download/v1.0/GPUPlayer360-1.0.zip",
+    "tamanho": 9055094,
+    "aberto": 11095224,
+    "sha256": "7df7805ca1b590fc68a4ec1c99d6c40cd48575ca858f809ea748c06ee2700ea3",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 12,
+    "entradas": 6,
+    "programas": [
+     "GPUPlayer360/default.xex"
+    ]
+   }
+  ]
+ },
+ "HG-ERIK/MoonX360-GPU": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.1-beta",
+  "data": "2026-12-03",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/HG-ERIK/MoonX360-GPU/releases/download/v0.1-beta/MoonX360-GPU-v0.1-beta.zip",
+    "tamanho": 6948650,
+    "aberto": 6991191,
+    "sha256": "9587402ce01c87c8afa92e5c498f873b8f4f5ee5ecae24cc8888463bdf655c70",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 8,
+    "programas": [
+     "MoonX360/default.xex",
+     "MoonX360/MoonX360Shortcut/default.xex"
+    ]
+   }
+  ]
+ },
+ "FreshLabs-Interactive/Xtune360": {
+  "licenca": "GPL-3.0",
+  "versao": "v2.4",
+  "data": "2026-12-09",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/FreshLabs-Interactive/Xtune360/releases/download/v2.4/Xtune360v2.4.zip",
+    "tamanho": 2653721,
+    "aberto": 6595450,
+    "sha256": "45ee3681f0a3827f1490ac02151b2613c4d020a0f3bc542da6e3224dd4e30fd0",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 9,
+    "programas": [
+     "default.xex",
+     "Xtune360.xex"
+    ]
+   }
+  ]
+ },
+ "marcusisdahl/FastFTP360": {
+  "licenca": "GPL-3.0",
+  "versao": "0.5.0",
+  "data": "2026-12-13",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/marcusisdahl/FastFTP360/releases/download/0.5.0/FastFTP360-0.5.0.7z",
+    "tamanho": 1182683,
+    "aberto": 1213523,
+    "sha256": "2bd278e0739d2a70b7ec95bc8d85cf56c96d7b0c3ffef26c1044d828c0a848f9",
+    "metodos": [
+     99
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 4,
+    "programas": [
+     "FastFTP360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/marcusisdahl/FastFTP360/releases/download/0.5.0/FastFTP360-0.5.0.zip",
+    "tamanho": 1199308,
+    "aberto": 1247801,
+    "sha256": "9ba1613608a754388fb426bc2777af18d187eac135e3abe29b01dc10c19664e4",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 25,
+    "entradas": 4,
+    "programas": [
+     "FastFTP360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/marcusisdahl/FastFTP360/releases/download/0.5.0/FastFTP360.xex",
+    "tamanho": 1175552,
+    "aberto": 1175552,
+    "sha256": "5c5a1f703db69bea283b50f69305c3280e968e35c2c0601e46530ee8d6de7037",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 14,
+    "entradas": 1,
+    "programas": [
+     "FastFTP360.xex"
+    ]
+   }
+  ]
+ },
+ "kleindream/kleinpaynt360": {
+  "licenca": "NOASSERTION",
+  "versao": "v2.0",
+  "data": "2026-08-29",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kleindream/kleinpaynt360/releases/download/v2.0/Klein.Paynt.360.2.0.zip",
+    "tamanho": 5086220,
+    "aberto": 5092559,
+    "sha256": "11ce8fb7c07e0f0fa00bad1214ad8a1532ae447178f77844baf2ac265bd52fcd",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 20,
+    "entradas": 4,
+    "programas": [
+     "KleinPaynt360.xex"
+    ]
+   }
+  ]
+ },
+ "kleindream/kilo-360": {
+  "licenca": "MIT",
+  "versao": "v1.1",
+  "data": "2026-09-12",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kleindream/kilo-360/releases/download/v1.1/Kilo-360-1.0.1.zip",
+    "tamanho": 4694031,
+    "aberto": 4701549,
+    "sha256": "52fbc96b3c5e7e9c40a57aaebec477d3a8c9afece52263286c0c7b659fb6c743",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 5,
+    "programas": [
+     "Kilo360.xex"
+    ]
+   }
+  ]
+ },
+ "GOffrier-DEV/XeFTP": {
+  "licenca": null,
+  "versao": "v1.0.2",
+  "data": "2026-07-04",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/GOffrier-DEV/XeFTP/releases/download/v1.0.2/XeFTP.xex",
+    "tamanho": 5283840,
+    "aberto": 5283840,
+    "sha256": "6ed937b4ca0a47e325877621aacd3b54385807b7acca3323892432cb4ec08dd1",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 9,
+    "entradas": 1,
+    "programas": [
+     "XeFTP.xex"
+    ]
+   }
+  ]
+ },
+ "MickeeDee495/AsciiScreensaver360": {
+  "licenca": null,
+  "versao": "v1.1",
+  "data": "2026-12-06",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MickeeDee495/AsciiScreensaver360/releases/download/v1.1/AsciiScreensaver360.xex",
+    "tamanho": 3121152,
+    "aberto": 3121152,
+    "sha256": "a570b365a1ec94580e0edc7bef3ade81c86036cd76b8930a1ad1a8a70ecc2f9e",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 23,
+    "entradas": 1,
+    "programas": [
+     "AsciiScreensaver360.xex"
+    ]
+   }
+  ]
+ },
+ "everythings-gonna-be-alright/moonlight360": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.6.1",
+  "data": "2026-11-29",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/everythings-gonna-be-alright/moonlight360/releases/download/v0.6.1/moonlight360.xex",
+    "tamanho": 7593984,
+    "aberto": 7593984,
+    "sha256": "9692342f3e857aaffa3508a7ace9a8b67f2e10808148323bbcfad951c59119ca",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 1,
+    "programas": [
+     "moonlight360.xex"
+    ]
+   }
+  ]
+ },
+ "FreshLabs-Interactive/Lightshow-v3": {
+  "licenca": "GPL-3.0",
+  "versao": "v3.0",
+  "data": "2026-11-09",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/FreshLabs-Interactive/Lightshow-v3/releases/download/v3.0/Lightshow.zip",
+    "tamanho": 3327188,
+    "aberto": 3334144,
+    "sha256": "72171c26b9bd37e560a96230778f3e01f38805c3da3285abdfc839fcc26db1c8",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 2,
+    "programas": [
+     "default.xex",
+     "Lightshow-boot.xex"
+    ]
+   }
+  ]
+ },
+ "FreshLabs-Interactive/Se7enZip": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.0",
+  "data": "2026-11-29",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/FreshLabs-Interactive/Se7enZip/releases/download/v1.0/Se7enZip.xex",
+    "tamanho": 3055616,
+    "aberto": 3055616,
+    "sha256": "f3d288c3a347f7fa6eb74337b52c4df566be588c17c69dcf17155d48ade4f859",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 12,
+    "entradas": 1,
+    "programas": [
+     "Se7enZip.xex"
+    ]
+   }
+  ]
+ },
+ "FreshLabs-Interactive/XNotify-Tweaks": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.0.0",
+  "data": "2026-11-15",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/FreshLabs-Interactive/XNotify-Tweaks/releases/download/v1.0.0/XNotifyTweaks.zip",
+    "tamanho": 1097916,
+    "aberto": 1105920,
+    "sha256": "f5bb3e9dbeae78913ba448fd19ff83aae83cb191e56e4feca48e868c91de4a76",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 2,
+    "programas": [
+     "default.xex",
+     "XNotifyTweaks.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/DOSXBox360": {
+  "licenca": null,
+  "versao": "DOSXBox360",
+  "data": "2024-11-14",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/DOSXBox360/releases/download/DOSXBox360/DOSXBox360-0.74-v1.zip",
+    "tamanho": 10191231,
+    "aberto": 10200389,
+    "sha256": "263de1c96274fd5a1c3fe0acb1ae418fbbc4aa1b817d370e14a1a1946c598c6f",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 14,
+    "entradas": 6,
+    "programas": [
+     "DOSXBox360/DOSBox-Dev.xex",
+     "DOSXBox360/DOSBox.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/DOSXBox360Browser": {
+  "licenca": null,
+  "versao": "v0.0.1",
+  "data": "2024-11-14",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/DOSXBox360Browser/releases/download/v0.0.1/DOSXBox360Browser-v0.01.zip",
+    "tamanho": 5899256,
+    "aberto": 6438828,
+    "sha256": "5d23974b58ffb397432828451a8d4e2cca2307eb4976f3a8efd87365270e7e74",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 13,
+    "programas": [
+     "DosBox360Browser/DosBox360Browser.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/FBANext360": {
+  "licenca": null,
+  "versao": "v0.2.97.31",
+  "data": "2024-09-21",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/FBANext360/releases/download/v0.2.97.31/FBANext.v0.2.97.30.zip",
+    "tamanho": 25573504,
+    "aberto": 27878212,
+    "sha256": "bae015d36cf31d27d223739c09db19389932c5cbfee2216ae59a2bbf3d028f6e",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 29,
+    "entradas": 115,
+    "programas": [
+     "FBANext v0.2.97.30/FBANext360/FBANext.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/mLoaDs/FBANext360/releases/download/v0.2.97.31/FBANext.v0.2.97.31.zip",
+    "tamanho": 25612218,
+    "aberto": 27899744,
+    "sha256": "33a9b8f5f198b9757f46ee0a24879b38060704a23c968da3accc19d85d05578b",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 29,
+    "entradas": 45,
+    "programas": [
+     "FBANext v0.2.97.31/FBANext360/FBANext.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/MAME360": {
+  "licenca": null,
+  "versao": "MAME,MAME0.72,XBox360,MAME360",
+  "data": "2024-10-24",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/MAME360/releases/download/MAME%2CMAME0.72%2CXBox360%2CMAME360/MAME72_Release11.zip",
+    "tamanho": 38603743,
+    "aberto": 58076079,
+    "sha256": "8981a09a951cc66a19a93eab57921278d26f5923e9f25735421e96e3b5b0a686",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 44,
+    "entradas": 58,
+    "programas": [
+     "mame_0.72.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/OpenBOR360": {
+  "licenca": "NOASSERTION",
+  "versao": "OpenBORv3.0",
+  "data": "2025-06-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/OpenBOR360/releases/download/OpenBORv3.0/OpenBOR360.zip",
+    "tamanho": 10464472,
+    "aberto": 10485214,
+    "sha256": "cb26f0b0e9e12fea5ff917c26770e5c029191c341d0903cda334bab5fbf166eb",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 17,
+    "programas": [
+     "OpenBOR360/default.xex",
+     "OpenBOR360/xResizer.xex"
+    ]
+   }
+  ]
+ },
+ "mLoaDs/ScummVM360": {
+  "licenca": null,
+  "versao": "ScummVM",
+  "data": "2024-11-11",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mLoaDs/ScummVM360/releases/download/ScummVM/ScummVM-1.4.1.zip",
+    "tamanho": 26010968,
+    "aberto": 35925586,
+    "sha256": "c2025a4c5d816f34999ddca465fa7d47cade823db75127699bf3a500e9603655",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 52,
+    "programas": [
+     "ScummVM-1.4.1/default.xex",
+     "ScummVM-1.4.1/xResizer.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Sega-Rally-Championship-PC-Xbox360-Series-X-": {
+  "licenca": null,
+  "versao": "1.0.0c",
+  "data": "2026-08-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Sega-Rally-Championship-PC-Xbox360-Series-X-/releases/download/1.0.0c/X360-SegaRally1.0.0b.zip",
+    "tamanho": 7484311,
+    "aberto": 17908019,
+    "sha256": "6d77d90c450eea068c9de5eaf3bee3290cd8e49ce4c011591063bb7d733e12ff",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 8,
+    "programas": [
+     "Sega Rally/default.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Virtua-Fighter---Xbox360": {
+  "licenca": null,
+  "versao": "1.0.2",
+  "data": "2026-07-08",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Virtua-Fighter---Xbox360/releases/download/1.0.2/VirtuaFighter.zip",
+    "tamanho": 7528893,
+    "aberto": 17794278,
+    "sha256": "c0fa4a9b6850a7b56de837dec6c4316385458c5a2868c6e54c596d82e5243e6e",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 8,
+    "programas": [
+     "VirtuaFighter/default.xex"
+    ]
+   }
+  ]
+ },
+ "wanszai/Virtua-Racing---Xbox360": {
+  "licenca": null,
+  "versao": "1.0.3",
+  "data": "2026-08-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/wanszai/Virtua-Racing---Xbox360/releases/download/1.0.3/XBOX360-VirtuaRacing103.zip",
+    "tamanho": 7957840,
+    "aberto": 18282059,
+    "sha256": "2404ab574ed49a0279f2537b4fe801c1f96d18e211903387cf6d41206b678c47",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 7,
+    "programas": [
+     "VirtuaRacing/default.xex"
+    ]
+   }
+  ]
+ },
+ "mademon/emuladores-360": {
+  "licenca": null,
+  "versao": "v1.1",
+  "data": "2026-12-02",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/mademon/emuladores-360/releases/download/v1.1/NES-MenuUnificado-v1.zip",
+    "tamanho": 2331001,
+    "aberto": 5681185,
+    "sha256": "045cb7f2d489800b5907430c31411b1923b96cd280b4178ee53947b2de8ffa35",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 9,
+    "entradas": 2,
+    "programas": [
+     "nes.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/mademon/emuladores-360/releases/download/v1.1/Sega-MenuUnificado-v1.zip",
+    "tamanho": 2474062,
+    "aberto": 8168712,
+    "sha256": "09fe26e8d0efe498339c164c336f1f9a271cf106ef06318fe7baef2963d7d0de",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 3,
+    "programas": [
+     "sega.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/mademon/emuladores-360/releases/download/v1.1/SNES-MenuUnificado-v1.zip",
+    "tamanho": 3058646,
+    "aberto": 6657181,
+    "sha256": "3903495fc665c1784e3dac82e187d37d4fa53065801300404c01aeb9d673688c",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 3,
+    "programas": [
+     "snes.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/mademon/emuladores-360/releases/download/v1.1/SwanStation-MenuUnificado-v1.zip",
+    "tamanho": 2848282,
+    "aberto": 5729441,
+    "sha256": "e52b34140c9b7a2f6e2b927c58d77509f9f1957c3677dc9be92ee5b447432b3c",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 3,
+    "programas": [
+     "swanstation.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/mademon/emuladores-360/releases/download/v1.1/VBAM-MenuUnificado-v1.zip",
+    "tamanho": 2177022,
+    "aberto": 4588839,
+    "sha256": "9200ac58c702330ad9cf56c0332e069bccf050b441cefe80a1e1bacc059b5a93",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 3,
+    "programas": [
+     "vbam.xex"
+    ]
+   }
+  ]
+ },
+ "metalex10/PPSSPP-X360": {
+  "licenca": "GPL-2.0",
+  "versao": "ced2911v1",
+  "data": "2015-09-04",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/metalex10/PPSSPP-X360/releases/download/ced2911v1/xx.xex",
+    "tamanho": 7753728,
+    "aberto": 7753728,
+    "sha256": "02882b80ace8f62d6f812c0e5455b00f17127bcde74fb28b3be35736eacab6ff",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 6,
+    "entradas": 1,
+    "programas": [
+     "xx.xex"
+    ]
+   }
+  ]
+ },
+ "HG-ERIK/multiplex360": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.5",
+  "data": "2026-11-18",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/HG-ERIK/multiplex360/releases/download/v0.5/default.xex",
+    "tamanho": 10104832,
+    "aberto": 10104832,
+    "sha256": "4921d5d794e02852004fc4d9be04c6aadd121abc096a28e54fb303055bdb30b3",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/HG-ERIK/multiplex360/releases/download/v0.5/Multiplex360-0.5.zip",
+    "tamanho": 10203519,
+    "aberto": 12243158,
+    "sha256": "dcae3c63618c55afacad01da310bb2b64a7ff2af520658f06a9195b223dd0172",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 4,
+    "programas": [
+     "Multiplex360/default.xex"
+    ]
+   }
+  ]
+ },
+ "WillAcris/JellyX360": {
+  "licenca": "MIT",
+  "versao": "v0.2.0",
+  "data": "2026-11-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/WillAcris/JellyX360/releases/download/v0.2.0/jellyx360.xex",
+    "tamanho": 651264,
+    "aberto": 651264,
+    "sha256": "93f243ae6327ae6125dc0770c849656ad6dc1f3c1fc028ea14cdb9671689d993",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 1,
+    "programas": [
+     "jellyx360.xex"
+    ]
+   }
+  ]
+ },
+ "heltindev/NuvioXbox360": {
+  "licenca": "Apache-2.0",
+  "versao": "v1.0.0",
+  "data": "2026-12-02",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/heltindev/NuvioXbox360/releases/download/v1.0.0/NUVIO-v1.0.0-Xbox360.zip",
+    "tamanho": 10791366,
+    "aberto": 10837970,
+    "sha256": "43ffa66783b6a748216f00d74edfe750994d0faaabb101df8678cc3e30c7e3a5",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 10,
+    "programas": [
+     "Nuvio/NUVIO.xex"
+    ]
+   }
+  ]
+ },
+ "deadplayerssuportt-glitch/TubeBox360": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.3",
+  "data": "2026-11-30",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/deadplayerssuportt-glitch/TubeBox360/releases/download/v1.3/default.xex",
+    "tamanho": 8892416,
+    "aberto": 8892416,
+    "sha256": "665bcc526650e60a70b0882248856c110d392b33019facc3d284c016456b9d0b",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "revive360/tube360": {
+  "licenca": "NOASSERTION",
+  "versao": "v0.4.6",
+  "data": "2026-12-21",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/revive360/tube360/releases/download/v0.4.6/tube360-v0.4.6-xbox360.7z",
+    "tamanho": 5257629,
+    "aberto": 20693434,
+    "sha256": "2c68ae8b3d0f0b603199e04f653231628555d59d296114cb672258beace3c0ae",
+    "metodos": [
+     99
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 41,
+    "programas": [
+     "Tube360/default.xex",
+     "Tube360/tube360.xex"
+    ]
+   }
+  ]
+ },
+ "samueljoseramosgomez/tube360-ultra": {
+  "licenca": "NOASSERTION",
+  "versao": "v9.0.0",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/samueljoseramosgomez/tube360-ultra/releases/download/v9.0.0/Replay360-Ultra-Ver-9.0.0.zip",
+    "tamanho": 23528191,
+    "aberto": 41430978,
+    "sha256": "2bc780b9907e301dce5a67dc24c1b75dcb3894f646f9414b38782db24ec613af",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 49,
+    "programas": [
+     "Replay360/default.xex",
+     "Replay360/tube360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/samueljoseramosgomez/tube360-ultra/releases/download/v9.0.0/tube360.xex",
+    "tamanho": 19918848,
+    "aberto": 19918848,
+    "sha256": "fb52e45441ee7018b921c881353409d227622599b16a6128a8d3106789acf772",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "tube360.xex"
+    ]
+   }
+  ]
+ },
+ "PrincessGhostface/XenonNow": {
+  "licenca": "MIT",
+  "versao": "v0.1.9",
+  "data": "2026-12-01",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/PrincessGhostface/XenonNow/releases/download/v0.1.9/XenonNow-v0.1.9.zip",
+    "tamanho": 2337483,
+    "aberto": 2342912,
+    "sha256": "e4be4852b3f8747828945d2f27dd558c5ae27ae4bab2b82f24352725f498f05a",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "XenonNow\\default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/PrincessGhostface/XenonNow/releases/download/v0.1.9/XenonNow.xex",
+    "tamanho": 2342912,
+    "aberto": 2342912,
+    "sha256": "2d59132c64ee29facd692bd9640b50c0998a96a941ad8eaf3d5789152d2cf4fb",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 12,
+    "entradas": 1,
+    "programas": [
+     "XenonNow.xex"
+    ]
+   }
+  ]
+ },
+ "ArchUserDesu/opennow360": {
+  "licenca": null,
+  "versao": "v0.1.0",
+  "data": "2026-09-29",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ArchUserDesu/opennow360/releases/download/v0.1.0/default.xex",
+    "tamanho": 4956160,
+    "aberto": 4956160,
+    "sha256": "68d763a323df5747468098bc79dc9c5b74a5fdd584a7925edee23daf751ad4c8",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/ArchUserDesu/opennow360/releases/download/v0.1.0/OpenNOW-Xbox360.zip",
+    "tamanho": 5061698,
+    "aberto": 5145060,
+    "sha256": "1dd1bf4f041d84cab69616f94eaea6f5c26500475a9574c0b73d1aafd5be88ab",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 2,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "Novasdarthhz/Som360": {
+  "licenca": null,
+  "versao": "v0.4.121",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Novasdarthhz/Som360/releases/download/v0.4.121/Som360-0.4.121-instalacao.zip",
+    "tamanho": 4452630,
+    "aberto": 11676999,
+    "sha256": "11f4f34fc934115fdbd2aae6b8d13db97b3c0849df967c32e6776ad27ddbd788",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 18,
+    "programas": [
+     "Som360/default.xex",
+     "Som360/som360.xex",
+     "Som360/Som360Plugin.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Novasdarthhz/Som360/releases/download/v0.4.121/som360.xex",
+    "tamanho": 10149888,
+    "aberto": 10149888,
+    "sha256": "6a857d7989abe5d15681ae48a251fa5ab38382ceadbe2aaac7eec56a3e2131d0",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 10,
+    "entradas": 1,
+    "programas": [
+     "som360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Novasdarthhz/Som360/releases/download/v0.4.121/Som360Plugin.xex",
+    "tamanho": 200704,
+    "aberto": 200704,
+    "sha256": "e160b3716482aa17d7fb005a35035e7a0d8764e77fa7bb6ed51463be216fd758",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 16,
+    "entradas": 1,
+    "programas": [
+     "Som360Plugin.xex"
+    ]
+   }
+  ]
+ },
+ "Akyla1337/ym360": {
+  "licenca": "MIT",
+  "versao": "v0.1.12.8-fix",
+  "data": "2026-12-22",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Akyla1337/ym360/releases/download/v0.1.12.8-fix/ym360-fix.zip",
+    "tamanho": 1507686,
+    "aberto": 2888164,
+    "sha256": "37f062ed32bca8f32dfaa7845341a74d8197810609b2621cca801f504e6f0a84",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 10,
+    "entradas": 2,
+    "programas": [
+     "ymusic.xex"
+    ]
+   }
+  ]
+ },
+ "josotr33-cmyk/Celestrino360": {
+  "licenca": null,
+  "versao": "v1.6.28",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/josotr33-cmyk/Celestrino360/releases/download/v1.6.28/Celestrino360.xex",
+    "tamanho": 1421312,
+    "aberto": 1421312,
+    "sha256": "95871bd8da867f78c47d5aba22a630f5133766359abcb787dc8db7a1edfa911b",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 17,
+    "entradas": 1,
+    "programas": [
+     "Celestrino360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/josotr33-cmyk/Celestrino360/releases/download/v1.6.28/Celestrino360PluginTUDO_TESTE.xex",
+    "tamanho": 204800,
+    "aberto": 204800,
+    "sha256": "6f5fa9543192917e45a77076e6ce427edb7e55ad45fd4c3decdec0106defcb5c",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 33,
+    "entradas": 1,
+    "programas": [
+     "Celestrino360PluginTUDO_TESTE.xex"
+    ]
+   }
+  ]
+ },
+ "reinaldorocha/IPTV360Player": {
+  "licenca": null,
+  "versao": "v0.1.2",
+  "data": "2026-12-08",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/reinaldorocha/IPTV360Player/releases/download/v0.1.2/IPTV360Player-v0.1.2-Xbox360-install.zip",
+    "tamanho": 9942474,
+    "aberto": 20092066,
+    "sha256": "44abbb58a10626c1230331135605d6a3f8ccee2157c88910fa35dd807bac17fd",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 34,
+    "programas": [
+     "IPTV360Player/IPTV360Player.xex",
+     "IPTV360Player/default.xex"
+    ]
+   }
+  ]
+ },
+ "ShmeeMcgee/ShmeesMediaCenter": {
+  "licenca": "NOASSERTION",
+  "versao": "v0.5.0",
+  "data": "2026-11-19",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ShmeeMcgee/ShmeesMediaCenter/releases/download/v0.5.0/ShmeesMediaCenter-0.5.0.zip",
+    "tamanho": 2916506,
+    "aberto": 6505687,
+    "sha256": "c71f8536e8f4d70fe7c6ce64e395dde67aba3bb57616d5a011abcb9260ad11b2",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 10,
+    "programas": [
+     "Homebrew/ShmeesMediaCenter/ShmeesMediaCenter.xex",
+     "Homebrew/ShmeesVMXProbe/ShmeesVMXProbe.xex"
+    ]
+   }
+  ]
+ },
+ "GOffrier-DEV/360DVD": {
+  "licenca": "GPL-2.0",
+  "versao": "v1.7.0",
+  "data": "2026-11-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/GOffrier-DEV/360DVD/releases/download/v1.7.0/360DVD.xex",
+    "tamanho": 11608064,
+    "aberto": 11608064,
+    "sha256": "c45029f73d8ced6844a7ff2f24899924e92b15a89861670075abe1b3e5f203ca",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 10,
+    "entradas": 1,
+    "programas": [
+     "360DVD.xex"
+    ]
+   }
+  ]
+ },
+ "hrdcoreee/X360Gram": {
+  "licenca": "GPL-3.0",
+  "versao": "v1.0.0-rc1",
+  "data": "2026-12-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/hrdcoreee/X360Gram/releases/download/v1.0.0-rc1/x360gram-1.0.0-rc1.zip",
+    "tamanho": 25261973,
+    "aberto": 58419347,
+    "sha256": "e9bf265e8a6e6d3c91894045b20160913f6539ef1879fb4d29a9652a0b335e27",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 38,
+    "entradas": 102,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "dfsf2151/xenon-netsurf": {
+  "licenca": "GPL-2.0",
+  "versao": "v0.2.0",
+  "data": "2026-10-20",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/dfsf2151/xenon-netsurf/releases/download/v0.2.0/default.xex",
+    "tamanho": 13639680,
+    "aberto": 13639680,
+    "sha256": "ece49bf3e0bbf7033a86444e511e74ff4f06bfe625cf9d118df7af09989c07db",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/dfsf2151/xenon-netsurf/releases/download/v0.2.0/ns360.zip",
+    "tamanho": 5464105,
+    "aberto": 19473663,
+    "sha256": "0be02ad738c09576d15d9bc4e2a7ace09056e137fdb81958b90aca754e0e64be",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 24,
+    "entradas": 30,
+    "programas": [
+     "ns360/default.xex"
+    ]
+   }
+  ]
+ },
+ "ellis9921/NetXbox": {
+  "licenca": null,
+  "versao": "1.00alpha",
+  "data": "2026-08-30",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/ellis9921/NetXbox/releases/download/1.00alpha/NetXbox-1.00alpha-xbox360.zip",
+    "tamanho": 11176556,
+    "aberto": 13334399,
+    "sha256": "e51c56b9bc1587948121b2683986dee689873e8ec2b8937ef66d7d457741ed12",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 5,
+    "programas": [
+     "netxbox.xex"
+    ]
+   }
+  ]
+ },
+ "zuhagames/360AI": {
+  "licenca": null,
+  "versao": "v2.8",
+  "data": "2026-11-13",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/zuhagames/360AI/releases/download/v2.8/360AI-2.8-Update.zip",
+    "tamanho": 3448948,
+    "aberto": 3448832,
+    "sha256": "39e93646fc061769601cf947dcefb87276aee5c90f8428379067e163d16c1d70",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 9,
+    "entradas": 1,
+    "programas": [
+     "360AI.xex"
+    ]
+   }
+  ]
+ },
+ "JuggyMcNutty/xqbittorrent": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.1.1",
+  "data": "2026-12-07",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/JuggyMcNutty/xqbittorrent/releases/download/v0.1.1/xqbittorrent-v0.1.1.zip",
+    "tamanho": 11544280,
+    "aberto": 23012554,
+    "sha256": "62815c6dc87e61ab738bbba7f82523c48b408ed9113550d7bf4634c169782fa0",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 42,
+    "entradas": 309,
+    "programas": [
+     "xqbittorrent/xqbittorrent.xex"
+    ]
+   }
+  ]
+ },
+ "JuggyMcNutty/xsyncthing": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.1.0",
+  "data": "2026-11-25",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/JuggyMcNutty/xsyncthing/releases/download/v0.1.0/xsyncthing-v0.1.0.zip",
+    "tamanho": 5409321,
+    "aberto": 13204737,
+    "sha256": "e7084e927c3778ddc98c2eeb74ae528b76e9f287b1f4e4a1ae6d966cc9f23de7",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 42,
+    "entradas": 182,
+    "programas": [
+     "xsyncthing/xsyncthing.xex"
+    ]
+   }
+  ]
+ },
+ "kleindream/hxeditor-xbox360": {
+  "licenca": "MIT",
+  "versao": "V1.0.2",
+  "data": "2026-10-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/kleindream/hxeditor-xbox360/releases/download/V1.0.2/HX-360-v1.0.2.zip",
+    "tamanho": 4628481,
+    "aberto": 4636013,
+    "sha256": "f38190c0b65bda670e3e4c64d7f6a491ac54f49e6bc7c1fdb984548443efadc3",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 5,
+    "programas": [
+     "HX360.xex"
+    ]
+   }
+  ]
+ },
+ "MickeeDee495/OmniConvert360": {
+  "licenca": null,
+  "versao": "v3.5",
+  "data": "2026-12-06",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/MickeeDee495/OmniConvert360/releases/download/v3.5/OmniConvert360.xex",
+    "tamanho": 4169728,
+    "aberto": 4169728,
+    "sha256": "705068df2cc9e92c36c0c7e4b2e98c6c3ecc4d746de6da992fd92073669f241e",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 1,
+    "programas": [
+     "OmniConvert360.xex"
+    ]
+   }
+  ]
+ },
+ "Nitrozity/GODify": {
+  "licenca": null,
+  "versao": "GODify",
+  "data": "2026-11-13",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Nitrozity/GODify/releases/download/GODify/GODify.xex",
+    "tamanho": 851968,
+    "aberto": 851968,
+    "sha256": "d4869d553ae74ba8b35b9aa752e61b012ddac0e505bbe858e014f1367811e050",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 10,
+    "entradas": 1,
+    "programas": [
+     "GODify.xex"
+    ]
+   }
+  ]
+ },
+ "belomaxorka/360Health": {
+  "licenca": "MIT",
+  "versao": "v0.6.0",
+  "data": "2026-12-08",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/belomaxorka/360Health/releases/download/v0.6.0/360Health-0.6.0.zip",
+    "tamanho": 248641,
+    "aberto": 585631,
+    "sha256": "2d3e5ad21477548b6afa28a06374ffbc41aeb6c89d20e5bcbd733ca8ea9a0ee3",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 5,
+    "programas": [
+     "360Health/360Health.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/belomaxorka/360Health/releases/download/v0.6.0/360Health-debug.xex",
+    "tamanho": 569344,
+    "aberto": 569344,
+    "sha256": "49f4f9d0b7e00313eb0fdb9cedc26bfacc67c98305e7e3072823ccb65ffe15ca",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 1,
+    "programas": [
+     "360Health-debug.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/belomaxorka/360Health/releases/download/v0.6.0/360Health.xex",
+    "tamanho": 565248,
+    "aberto": 565248,
+    "sha256": "ab5908a77361cc76ad54c831e5568702352d0f43f7e04c730bd1267ae864de12",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 1,
+    "programas": [
+     "360Health.xex"
+    ]
+   }
+  ]
+ },
+ "belomaxorka/360DiscScan": {
+  "licenca": "NOASSERTION",
+  "versao": "v1.0.1",
+  "data": "2026-12-10",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/belomaxorka/360DiscScan/releases/download/v1.0.1/360DiscScan-v1.0.1.zip",
+    "tamanho": 259551,
+    "aberto": 659083,
+    "sha256": "e8d4b1d7bc247d31090c496b332095fb1b48725bbdbbffbb755f97b3318d1248",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 5,
+    "programas": [
+     "360DiskScan.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/belomaxorka/360DiscScan/releases/download/v1.0.1/360DiskScan.xex",
+    "tamanho": 552960,
+    "aberto": 552960,
+    "sha256": "d04abfe27bd7379b5ebf1d995bb2d5b5e46721d99f181a676511cb280cd70bc6",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 1,
+    "programas": [
+     "360DiskScan.xex"
+    ]
+   }
+  ]
+ },
+ "DerfJagged/TimeFixer": {
+  "licenca": "CC0-1.0",
+  "versao": "v1",
+  "data": "2025-12-11",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/DerfJagged/TimeFixer/releases/download/v1/TimeFixer_by_Derf.zip",
+    "tamanho": 3339724,
+    "aberto": 4242574,
+    "sha256": "c9d2eff8bf6e0244f2636c02b64399ef1a1f33aa5d0b69ce2f423ec12011ecc2",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 26,
+    "entradas": 27,
+    "programas": [
+     "TimeFixer.xex"
+    ]
+   }
+  ]
+ },
+ "Mr-Joshh/Xbox-360-Controller-Workshop": {
+  "licenca": "MIT",
+  "versao": "v1.4.0",
+  "data": "2026-10-28",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Mr-Joshh/Xbox-360-Controller-Workshop/releases/download/v1.4.0/ControllerWorkshopPlugin.xex",
+    "tamanho": 36864,
+    "aberto": 36864,
+    "sha256": "c9144b7523c09b1473dde05c52a96fb7c6383a47c4e74255b38e15c6495ab05d",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 1,
+    "programas": [
+     "ControllerWorkshopPlugin.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Mr-Joshh/Xbox-360-Controller-Workshop/releases/download/v1.4.0/default.xex",
+    "tamanho": 3776512,
+    "aberto": 3776512,
+    "sha256": "7e961d05b9dcb93575afdbd2cac4f91439b23cfc376d0295c675f09432fc21d7",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "VEXN0IR/Olympus360": {
+  "licenca": null,
+  "versao": "v1.5.1",
+  "data": "2026-12-14",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/VEXN0IR/Olympus360/releases/download/v1.5.1/Olympus360_v1.5.1.zip",
+    "tamanho": 12136158,
+    "aberto": 28985709,
+    "sha256": "553ffff144faac447c4fca964cf5f54a919dae5cd04c5f146526fe0448540a68",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 25,
+    "programas": [
+     "Olympus360/default.xex"
+    ]
+   }
+  ]
+ },
+ "LeonHard0s/blender-2.26-xbox360": {
+  "licenca": "GPL-2.0",
+  "versao": "0.0.1",
+  "data": "2026-12-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/LeonHard0s/blender-2.26-xbox360/releases/download/0.0.1/blender360.xex",
+    "tamanho": 6156288,
+    "aberto": 6156288,
+    "sha256": "5f7feffbd1543006918ca4f0b606fd1a0d7d41c3261b0def76b7b0a695dae6e2",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 14,
+    "entradas": 1,
+    "programas": [
+     "blender360.xex"
+    ]
+   }
+  ]
+ },
+ "X431DC/xbox-360-thermal-manager": {
+  "licenca": "NOASSERTION",
+  "versao": "v2.0.1",
+  "data": "2026-12-05",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/X431DC/xbox-360-thermal-manager/releases/download/v2.0.1/thermal.manager.zip",
+    "tamanho": 23718,
+    "aberto": 28672,
+    "sha256": "d4702043ed21e1dccec6a9fcca985a081380820128c494998b68c7d82c71c347",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 1,
+    "programas": [
+     "thermal manager.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/X431DC/xbox-360-thermal-manager/releases/download/v2.0.1/ThermalManagerGUI.zip",
+    "tamanho": 4075427,
+    "aberto": 4172820,
+    "sha256": "e34cd7e98b69831d993435ff440ae1f484cff6d1277f1c9e2e933d679d1f2db7",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 21,
+    "entradas": 5,
+    "programas": [
+     "ThermalManagerGUI/ThermalManagerGUI.xex"
+    ]
+   }
+  ]
+ },
+ "sebastian09781/Blue360": {
+  "licenca": "NOASSERTION",
+  "versao": "v3.4.2",
+  "data": "2026-12-27",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/sebastian09781/Blue360/releases/download/v3.4.2/Blue360_v3.4.2.zip",
+    "tamanho": 7974861,
+    "aberto": 7982420,
+    "sha256": "bec3d65368f9788a2107f97cdade083196f20a245b3eae52b288b4f4f6a16ecc",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 28,
+    "entradas": 5,
+    "programas": [
+     "bt360.xex",
+     "Apps/Blue360/default.xex",
+     "Apps/Blue360/bt360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/sebastian09781/Blue360/releases/download/v3.4.2/bt360.xex",
+    "tamanho": 692224,
+    "aberto": 692224,
+    "sha256": "cd563011f93d41a817613f159c2defc1edea26145c5cae16d0c6d4c9e967f4a2",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 9,
+    "entradas": 1,
+    "programas": [
+     "bt360.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/sebastian09781/Blue360/releases/download/v3.4.2/default.xex",
+    "tamanho": 6594560,
+    "aberto": 6594560,
+    "sha256": "b72e375016d7e7264bf57c51c4b3ffe27273705ee8fac5492048ec6952b46a8c",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 1,
+    "programas": [
+     "default.xex"
+    ]
+   }
+  ]
+ },
+ "Tupapa2712/AnyLink360": {
+  "licenca": null,
+  "versao": "v5.3.0",
+  "data": "2026-12-23",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_Manager.xex",
+    "tamanho": 1937408,
+    "aberto": 1937408,
+    "sha256": "6d9168866d0cf976514d9931669ffca8a487bf0a53c84d48bd5932d9907e39cf",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 1,
+    "programas": [
+     "AnyLink360_Manager.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_Manager_v5.3.zip",
+    "tamanho": 2269976,
+    "aberto": 4314196,
+    "sha256": "0325e76f60c7a95f4b6e392a72a27fc2594542c1973a9ec6214b7d67d6886ddd",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 6,
+    "programas": [
+     "Apps\\AnyLink 360 Manager\\default.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_PeerPressure.xex",
+    "tamanho": 1118208,
+    "aberto": 1118208,
+    "sha256": "c57176ae694e7b9d8cf397b82878998bc54ba87da38c7530a0c12a98c0fd629d",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 27,
+    "entradas": 1,
+    "programas": [
+     "AnyLink360_PeerPressure.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_RGH.xex",
+    "tamanho": 1118208,
+    "aberto": 1118208,
+    "sha256": "c7f1ebb9087e16ea16fb27db74c8e5d38592c856917b7c6d2f1a64a393ca1b1b",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 1,
+    "programas": [
+     "AnyLink360_RGH.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Tupapa2712/AnyLink360/releases/download/v5.3.0/AnyLink360_RGH_JTAG.xex",
+    "tamanho": 1118208,
+    "aberto": 1118208,
+    "sha256": "c7f1ebb9087e16ea16fb27db74c8e5d38592c856917b7c6d2f1a64a393ca1b1b",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 23,
+    "entradas": 1,
+    "programas": [
+     "AnyLink360_RGH_JTAG.xex"
+    ]
+   }
+  ]
+ },
+ "Lucas-Tito/CollectionUi-Xbox360": {
+  "licenca": null,
+  "versao": "v2.2.0",
+  "data": "2026-11-28",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Lucas-Tito/CollectionUi-Xbox360/releases/download/v2.2.0/CollectionUI-v2.2.0.zip",
+    "tamanho": 4364384,
+    "aberto": 4475348,
+    "sha256": "ff1a6a039982b66ab77bb5dc357428165fd477f9948b4605156a421ca87149a2",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 19,
+    "entradas": 12,
+    "programas": [
+     "CollectionUI/collectionui.xex"
+    ]
+   }
+  ]
+ },
+ "Byrom90/GOD-Unlocker-XB360": {
+  "licenca": null,
+  "versao": "Release_V1.0",
+  "data": "2022-08-26",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Byrom90/GOD-Unlocker-XB360/releases/download/Release_V1.0/GOD_Unlocker_v1.zip",
+    "tamanho": 1074037,
+    "aberto": 1081344,
+    "sha256": "a05bbec5e1a23a97456c3626e057a1b7abd969efce26173102831c0c0400adda",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 12,
+    "entradas": 1,
+    "programas": [
+     "GOD_Unlocker/Default.xex"
+    ]
+   }
+  ]
+ },
+ "skyesonlyfans/SmartGlass-Reborn": {
+  "licenca": "MIT",
+  "versao": "v1.0.0",
+  "data": "2026-11-30",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/skyesonlyfans/SmartGlass-Reborn/releases/download/v1.0.0/SmartGlass-Reborn-v1.0.0.zip",
+    "tamanho": 278253,
+    "aberto": 674607,
+    "sha256": "4396f590073cc1805bab4ad9834b7f5ba6ded66c691dcb79e156cd7c3610a9f0",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 29,
+    "entradas": 61,
+    "programas": [
+     "smartglass-reborn/console-bundle/SmartGlassReborn.xex"
+    ]
+   }
+  ]
+ },
+ "JoaoCarlosPereira/xbox360-bluetooth": {
+  "licenca": "GPL-3.0",
+  "versao": "v0.1.2",
+  "data": "2026-12-12",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/JoaoCarlosPereira/xbox360-bluetooth/releases/download/v0.1.2/bt360_proto.xex",
+    "tamanho": 188416,
+    "aberto": 188416,
+    "sha256": "04cc465f2960d1dafdc0e5b41a27dfb684973d94fd5204cba868264ea31d232f",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 15,
+    "entradas": 1,
+    "programas": [
+     "bt360_proto.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/JoaoCarlosPereira/xbox360-bluetooth/releases/download/v0.1.2/BTManager.xex",
+    "tamanho": 1323008,
+    "aberto": 1323008,
+    "sha256": "c12944bbf6e859f0d85f0db712cf13120cacee1c187c3588e6aab997bf08a316",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 13,
+    "entradas": 1,
+    "programas": [
+     "BTManager.xex"
+    ]
+   }
+  ]
+ },
+ "niuanli/Aurovexel": {
+  "licenca": "MIT",
+  "versao": "v0.2.1-preview",
+  "data": "2026-10-16",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/niuanli/Aurovexel/releases/download/v0.2.1-preview/Aurovexel-0.2.1-preview.zip",
+    "tamanho": 770968,
+    "aberto": 807495,
+    "sha256": "96a32b1087a8273a3d9db1a66fd672d5e34b00494e639983bc565c214500272f",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 18,
+    "entradas": 17,
+    "programas": [
+     "Aurovexel/default.xex"
+    ]
+   }
+  ]
+ },
+ "Roasted-Codes/AmpJack": {
+  "licenca": "GPL-3.0",
+  "versao": "v1",
+  "data": "2026-11-24",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/Roasted-Codes/AmpJack/releases/download/v1/AmpJack-v1.zip",
+    "tamanho": 4175890,
+    "aberto": 8461188,
+    "sha256": "524a522acbdc14c1c560154e7b9065578707dc4f3e3eebb702eb445f17abedbd",
+    "metodos": [
+     0,
+     8
+    ],
+    "nome_mais_longo": 11,
+    "entradas": 5,
+    "programas": [
+     "AmpJack/xw.xex"
+    ]
+   },
+   {
+    "endereco": "https://github.com/Roasted-Codes/AmpJack/releases/download/v1/xw.xex",
+    "tamanho": 581632,
+    "aberto": 581632,
+    "sha256": "9aa58d6b89a84b84c4cffb6e64b1d640eab2a3977def829d8d82126386f4bc6f",
+    "metodos": [
+     0
+    ],
+    "nome_mais_longo": 6,
+    "entradas": 1,
+    "programas": [
+     "xw.xex"
+    ]
+   }
+  ]
+ },
+ "xenosworks/homebrew-app-store": {
+  "licenca": "MIT",
+  "versao": "v0.1.0.0",
+  "data": "2026-10-25",
+  "arquivos": [
+   {
+    "endereco": "https://github.com/xenosworks/homebrew-app-store/releases/download/v0.1.0.0/Homebrew-App-Store-Xbox360-0.1.0.0.zip",
+    "tamanho": 1891078,
+    "aberto": 3937382,
+    "sha256": "43eaec792e733b5cacb85e299af93ac9bac00891e5abd816da65e9db0f929d33",
+    "metodos": [
+     8
+    ],
+    "nome_mais_longo": 22,
+    "entradas": 5,
+    "programas": [
+     "apps/hbstore/homebrew_app_store.xex"
+    ]
+   }
+  ]
+ }
+}

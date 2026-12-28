@@ -1,10 +1,10 @@
 // Aparência: cores dos estilos, peças comuns, tela inicial e biblioteca. Incluído por main.c.
 
 #define STYLE theme
-// do Catálogo em diante os programas ficam só na área deles e cada jogo tem uma página de detalhes
-#define APART (STYLE >= STYLE_CATALOG)
-// esses estilos usam as mesmas configurações, menus e rodapé do SteamOS
-#define STEAMY (STYLE == STYLE_STEAM || APART)
+// do Catálogo em diante valem as mesmas configurações, menus e rodapé do SteamOS
+#define STEAMY (STYLE == STYLE_STEAM || STYLE >= STYLE_CATALOG)
+// nestes a Loja, a Comunidade e o Sistema são páginas inteiras do início
+#define PAGED (STYLE == STYLE_PANELS || STYLE == STYLE_SHELF)
 #define BG (wearing.bg)
 #define TEXT (wearing.text)
 #define DIM (wearing.dim)
@@ -334,32 +334,144 @@ static int tab_count(int t)
 
 // ---- estado da tela inicial ----
 
-// Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5 e no Catálogo; Z_TOP e Z_PILES, as
-// fileiras de baixo do Catálogo
-enum { Z_GAMES, Z_KEYS, Z_PLAY, Z_TOP, Z_PILES };
-enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GOES, GO_WHO, GO_COMMUNITY, GO_SHOP };
+// Z_KEYS são os atalhos de cada estilo; Z_PLAY, os botões embaixo do nome no PS5 e no Catálogo; Z_DOORS, a Loja e a
+// Comunidade no PS5 e no Xbox Series; Z_TOP e Z_PILES, as fileiras de baixo do Catálogo
+enum { Z_GAMES, Z_KEYS, Z_PLAY, Z_DOORS, Z_TOP, Z_PILES };
+// as páginas do início nos estilos PAGED; nos outros é sempre a primeira
+enum { AT_START, AT_SHOP, AT_COMMUNITY, AT_SYSTEM, HOME_PAGES };
+enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GO_WHO, GO_COMMUNITY, GO_SHOP, GO_PROGRAMS, GOES };
 static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar disco", "Arquivos", "Rede", "Controles",
-	"Configurações", "Energia" };
+	"Configurações", "Energia", "Perfil", "Comunidade", "Loja", "Programas" };
 static const UiIcon go_icons[GOES] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR,
-	ICON_POWER };
-static const uint8_t keys_tahoe[] = { GO_HOME, GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER };
-static const uint8_t keys_ps5[] = { GO_LIBRARY, GO_SETTINGS, GO_POWER };
-static const uint8_t keys_xbox[] = { GO_LIBRARY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER };
-static const uint8_t keys_switch[] = { GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER };
+	ICON_POWER, ICON_USER, ICON_USERS, ICON_BAG, ICON_APPS };
+enum { MAX_KEYS = 12 };
 
+// Os atalhos de cada estilo. Todos levam a tudo; o que falta aqui já está noutro lugar da mesma tela.
 static const uint8_t *keys(int *n)
 {
-	*n = STEAMY ? 0 : STYLE == STYLE_PS5 ? 3 : STYLE == STYLE_XBOX ? 7 : 8;
-	return STYLE == STYLE_TAHOE ? keys_tahoe : STYLE == STYLE_PS5 ? keys_ps5 : STYLE == STYLE_XBOX ? keys_xbox : keys_switch;
+	static const uint8_t tahoe[] = { GO_HOME, GO_LIBRARY, GO_SHOP, GO_COMMUNITY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t ps5[] = { GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t series[] = { GO_LIBRARY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t two[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_FAVORITES, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t bar[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	switch (STYLE) {
+	case STYLE_TAHOE:
+		*n = sizeof tahoe;
+		return tahoe;
+	case STYLE_PS5:
+		*n = sizeof ps5;
+		return ps5;
+	case STYLE_XBOX:
+		*n = sizeof series;
+		return series;
+	case STYLE_SWITCH:
+		*n = sizeof two;
+		return two;
+	default:
+		*n = sizeof bar;
+		return bar;
+	}
 }
 
-static int tab, selected, zone, card;
+static int tab = ALL_GAMES, selected, zone, card, home_page;
 static float slide; // vai de -1 ou 1 a zero depois de cada troca de jogo
+// há um jogo escolhido na tela inicial, e não um atalho
+#define ON_GAME (!home_page && zone != Z_KEYS && zone != Z_DOORS && zone != Z_PILES)
 
 // no PS5 a fileira termina com o quadro da biblioteca
 static int home_count(void)
 {
 	return shown_count + (STYLE == STYLE_PS5 ? 1 : 0);
+}
+
+// ---- áreas da dash, trocadas com LB e RB ----
+
+enum { AREA_HOME, AREA_SHOP, AREA_COMMUNITY, AREA_LIBRARY, AREA_PROGRAMS, AREA_SYSTEM, AREAS };
+static const struct {
+	const char *name;
+	int page, tab; // a página do início, ou a lista da biblioteca
+} areas[AREAS] = { { "Início", AT_START, 0 }, { "Loja", AT_SHOP, 0 }, { "Comunidade", AT_COMMUNITY, 0 }, { "Biblioteca", 0, ALL_GAMES },
+	{ "Programas", 0, PROGRAMS }, { "Sistema", AT_SYSTEM, 0 } };
+
+// Só os estilos PAGED têm páginas para a Loja, a Comunidade e o Sistema; nos outros elas são atalhos na tela.
+static bool area_shown(int k) { return PAGED || !areas[k].page; }
+
+static bool in_library(void);
+
+static int area_now(void)
+{
+	if (in_library())
+		return tab == PROGRAMS ? AREA_PROGRAMS : AREA_LIBRARY;
+	for (int k = 0; k < AREAS; k++)
+		if (!areas[k].tab && areas[k].page == home_page)
+			return k;
+	return AREA_HOME;
+}
+
+// ---- listas de jogos, dentro da biblioteca e escolhidas pelo direcional ----
+
+static const struct {
+	const char *name;
+	int tab;
+	UiIcon icon;
+} lists[] = { { "Todos", ALL_GAMES, ICON_PAD }, { "Recentes", RECENTS, ICON_CLOCK }, { "Favoritos", FAVORITES, ICON_STAR }, { "Mais abertos", RANKED, ICON_ACTIVITY },
+	{ "HD do Xbox", ON_DISK, ICON_DATABASE }, { "Pendrive", ON_STICK, ICON_FOLDER } };
+enum { LISTS = sizeof lists / sizeof lists[0] };
+static bool on_lists; // o foco está nelas, e não nos jogos
+// no Tahoe e no Xbox Series elas ficam ao lado da grade; nos outros, em cima
+#define LISTS_ASIDE (STYLE == STYLE_TAHOE || STYLE == STYLE_XBOX)
+static int tops[MAX_TOP], top_count;
+
+static int tab_size(int t) { return t == RANKED ? top_count : tab_count(t); }
+
+static bool list_shown(int k) { return !k || lists[k].tab == tab || tab_size(lists[k].tab); }
+
+static int list_now(void)
+{
+	int k = 0;
+	while (k < LISTS - 1 && lists[k].tab != tab)
+		k++;
+	return lists[k].tab == tab ? k : 0;
+}
+
+static const char *upper(char *out, size_t size, const char *s);
+
+typedef struct {
+	float h, pad, gap, radius;
+	UiFont font;
+	uint32_t ink, quiet, fill, lit, lit_ink; // o texto da lista aberta, o das outras, o fundo da aberta e as cores com o foco
+	bool capital;
+} ListLook;
+
+// Uma fileira com as listas que têm jogos. Com x negativo, termina em -x; devolve onde terminou.
+static float list_row(const ListLook *l, float x, float y)
+{
+	char line[LISTS][48];
+	float w[LISTS], total = -l->gap;
+	for (int k = 0; k < LISTS; k++) {
+		if (!list_shown(k))
+			continue;
+		char plain[48];
+		snprintf(plain, sizeof plain, "%s %d", lists[k].name, tab_size(lists[k].tab));
+		snprintf(line[k], sizeof line[k], "%s", plain);
+		if (l->capital)
+			upper(line[k], sizeof line[k], plain);
+		w[k] = ui_width(l->font, line[k]) + 2 * l->pad;
+		total += w[k] + l->gap;
+	}
+	x = x < 0 ? -x - total : x;
+	const float tall = l->font == UI_TINY ? 16 : l->font == UI_SMALLB ? 18 : 22;
+	for (int k = 0; k < LISTS; k++) {
+		if (!list_shown(k))
+			continue;
+		const bool open = lists[k].tab == tab, lit = open && on_lists;
+		const uint32_t fill = lit ? l->lit : l->fill;
+		if (open)
+			ui_round(x, y, w[k], l->h, l->radius, fill, fill);
+		ui_text(x + l->pad, y + (l->h - tall) / 2, l->font, lit ? l->lit_ink : open ? l->ink : l->quiet, 0, line[k]);
+		x += w[k] + l->gap;
+	}
+	return x;
 }
 
 static void nothing_here(float cx, float y)
@@ -398,13 +510,15 @@ static void menu_bar(const char *app)
 			ui_border(x, 13, 28, 20, 7, 1.5f, 0xB0FFFFFF);
 			centered(x + 14, 14, UI_SMALLB, WHITE, 0, side ? "RB" : "LB");
 			x += 36;
-			for (int i = 0; !side && i < TABS; i++) {
-				const float w = ui_width(UI_BODY, tab_names[i]);
-				if (i == tab) {
+			for (int i = 0; !side && i < AREAS; i++) {
+				if (!area_shown(i))
+					continue;
+				const float w = ui_width(UI_BODY, areas[i].name);
+				if (i == area_now()) {
 					ui_round(x, 7, w + 28, 32, 16, 0x42FFFFFF, 0x42FFFFFF);
 					ui_border(x, 7, w + 28, 32, 16, 1, 0x55FFFFFF);
 				}
-				soft_text(x + 14, 12, UI_BODY, WHITE, tab_names[i]);
+				soft_text(x + 14, 12, UI_BODY, WHITE, areas[i].name);
 				x += w + 36;
 			}
 		}
@@ -420,27 +534,30 @@ static void menu_bar(const char *app)
 // focus: ícone escolhido ou -1; open: destino da tela aberta, com um ponto embaixo
 static void dock(int focus, int open)
 {
-	static const uint32_t top[] = { 0xFF4DB5FF, 0xFFB58BFF, 0xFFFFB84A, 0xFF6FD9FF, 0xFF5FE08A, 0xFFFF7FA6, 0xFFAAB4C0, 0xFF4A5563 };
-	static const uint32_t low[] = { 0xFF0A6CF0, 0xFF6A3DF0, 0xFFF57C10, 0xFF1B9FE6, 0xFF17A94C, 0xFFEA2F63, 0xFF69747F, 0xFF1F2732 };
-	static float grow[8]; // cada ícone cresce e volta aos poucos
+	// na ordem de GO_
+	static const uint32_t top[GOES] = { 0xFF4DB5FF, 0xFFB58BFF, 0xFFFFC84A, 0xFFFFB84A, 0xFF6FD9FF, 0xFF5FE08A, 0xFFFF7FA6, 0xFFAAB4C0, 0xFF4A5563,
+		0xFFFF9F6B, 0xFF7C8CFF, 0xFFFF6F61, 0xFF4FD6C4 };
+	static const uint32_t low[GOES] = { 0xFF0A6CF0, 0xFF6A3DF0, 0xFFE09A00, 0xFFF57C10, 0xFF1B9FE6, 0xFF17A94C, 0xFFEA2F63, 0xFF69747F, 0xFF1F2732,
+		0xFFE0561C, 0xFF3A45D8, 0xFFD92B2B, 0xFF0E9A88 };
+	static float grow[MAX_KEYS]; // cada ícone cresce e volta aos poucos
 	int n;
 	const uint8_t *k = keys(&n);
-	float w = 32 + 14 * 8 + 1;
+	float w = 32 + 10 * n + 1;
 	for (int i = 0; i < n; i++) {
 		grow[i] += ((i == focus ? 1 : 0) - grow[i]) * 0.3f;
-		w += 60 + 24 * grow[i];
+		w += 50 + 24 * grow[i];
 	}
 	float x = (1280 - w) / 2;
-	ui_glass(x, 614, w, 88, 30);
+	ui_glass(x, 624, w, 78, 26);
 	x += 16;
 	for (int i = 0; i < n; i++) {
 		if (i == n - 1) {
-			ui_rect(x, 632, 1, 52, 0x90FFFFFF);
-			x += 15;
+			ui_rect(x, 641, 1, 44, 0x90FFFFFF);
+			x += 11;
 		}
-		const float s = 60 + 24 * grow[i], y = 688 - s, r = s * 0.27f;
+		const float s = 50 + 24 * grow[i], y = 688 - s, r = s * 0.27f;
 		ui_shadow(x, y + 5, s, s, r, 12, 0x40042548);
-		ui_round(x, y, s, s, r, top[i], low[i]);
+		ui_round(x, y, s, s, r, top[k[i]], low[k[i]]);
 		ui_border(x, y, s, s, r, 1, 0x50FFFFFF);
 		ui_icon(go_icons[k[i]], x + s * 0.21f, y + s * 0.21f, s * 0.58f, WHITE);
 		if (k[i] == open)
@@ -451,7 +568,7 @@ static void dock(int focus, int open)
 			ui_round(x + s / 2 - lw / 2, y - 42, lw, 30, 14, 0xF0FFFFFF, 0xE0EAF6FF);
 			centered(x + s / 2, y - 36, UI_SMALLB, INK, 0, go_names[k[i]]);
 		}
-		x += s + 14;
+		x += s + 10;
 	}
 }
 
@@ -518,7 +635,10 @@ static void home_tahoe(void)
 		}
 	}
 	dock(zone == Z_KEYS ? card : -1, GO_HOME);
-	hints((const Hint[]){ { "A", "Abrir" }, { "X", "Favoritar" } }, 2, NULL);
+	if (ON_GAME)
+		hints((const Hint[]){ { "A", "Abrir" }, { "Y", "Detalhes" }, { "X", "Favoritar" } }, 3, NULL);
+	else
+		hints((const Hint[]){ { "A", "Abrir" }, { "START", "Menu" } }, 2, NULL);
 }
 
 // ---- SteamOS ----
@@ -532,10 +652,32 @@ static void steam_corner(void)
 	ui_icon(ICON_WIFI, 1176 - w - 43, 28, 25, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 
-static void steam_head(const char *title)
+// O início, a biblioteca e os programas no lugar do título.
+static void steam_areas(void)
 {
-	ui_text(48, 26, UI_HEAD, WHITE, 0, title);
+	float x = 48;
+	for (int k = 0; k < AREAS; k++)
+		if (area_shown(k))
+			x += ui_text(x, 26, UI_HEAD, k == area_now() ? WHITE : 0x73FFFFFF, 0, areas[k].name) + 28;
 	steam_corner();
+}
+
+// Os atalhos em fila: os primeiros com nome, os outros só com o ícone até receberem o foco. quiet: o fundo dos sem foco.
+static void door_bar(float x, float y, float h, uint32_t quiet, float alpha)
+{
+	enum { NAMED = 4 };
+	int n;
+	const uint8_t *k = keys(&n);
+	for (int i = 0; i < n; i++) {
+		const bool lit = zone == Z_KEYS && card == i, named = i < NAMED || lit;
+		const float w = named ? 48 + ui_width(UI_BOLD, go_names[k[i]]) + 16 : h + 4;
+		const uint32_t fill = fade(lit ? WHITE : quiet, alpha), ink = fade(lit ? 0xFF0E141B : WHITE, alpha);
+		ui_round(x, y, w, h, 5, fill, fill);
+		ui_icon(go_icons[k[i]], named ? x + 16 : x + (w - 22) / 2, y + (h - 22) / 2, 22, ink);
+		if (named)
+			ui_text(x + 48, y + h / 2 - 11, UI_BOLD, ink, 0, go_names[k[i]]);
+		x += w + 8;
+	}
 }
 
 static void home_steam(void)
@@ -545,7 +687,7 @@ static void home_steam(void)
 	ui_gradient(0, 0, 1280, 180, 0x550E141B, 0x220E141B);
 	ui_gradient(0, 180, 1280, 340, 0x220E141B, 0xFF0E141B);
 	ui_rect(0, 520, 1280, 200, 0xFF0E141B);
-	steam_head("Jogos recentes");
+	steam_areas();
 	if (n < 0) {
 		nothing_here(640, 260);
 	} else {
@@ -560,16 +702,20 @@ static void home_steam(void)
 		ui_shadow(48, 106, 596, 300, 5, 50, 0xC0000000);
 		ui_round(45, 81, 602, 306, 8, 0xFF0E141B, 0xFF0E141B);
 		wide(n, 48, 84, 596, 300, 5);
-		ui_ring(48, 84, 596, 300, 5, 3, 3, WHITE);
+		ui_ring(48, 84, 596, 300, 5, 3, 3, zone == Z_GAMES ? WHITE : 0x60FFFFFF);
 		ui_text(48, 402, UI_HEAD, WHITE, 900, items[n].name);
 		if (find(favs, fav_count, items[n].path) >= 0)
 			ui_icon(ICON_STAR_FULL, 60 + ui_width(UI_HEAD, items[n].name), 407, 20, YELLOW);
 		ui_icon(ICON_PLAY, 48, 439, 15, 0xFF59BF40);
 		const int r = find(recents, recent_count, items[n].path);
 		ui_text(71, 437, UI_TINY, DIM, 0, r == 0 ? "JOGADO POR ÚLTIMO" : r > 0 ? "JOGADO HÁ POUCO TEMPO" : items[n].game ? "PRONTO PARA JOGAR" : "PRONTO PARA ABRIR");
-		shots(n, 48, 469, 281, 158, 20, 4, 5, "CAPTURAS DE TELA", UI_TINY);
+		shots(n, 48, 467, 202, 114, 16, 5, 5, "CAPTURAS DE TELA", UI_TINY);
 	}
-	hints((const Hint[]){ { "A", "ABRIR" }, { "X", "FAVORITO" }, { "Y", "ATUALIZAR" } }, 3, "MENU");
+	door_bar(48, 620, 40, 0x1FFFFFFF, 1);
+	if (zone == Z_KEYS || n < 0)
+		hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "A", "ABRIR" } }, 2, "MENU");
+	else
+		hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "X", "FAVORITO" }, { "Y", "DETALHES" }, { "A", items[n].game ? "JOGAR" : "ABRIR" } }, 4, "MENU");
 }
 
 // ---- PS5 ----
@@ -581,10 +727,33 @@ static void ps5_blue(void)
 	ui_glow(128, 720, 700, 500, skin[0] ? shade(ACCENT, 0.32f) : 0xFF14264C);
 }
 
+static void ps5_areas(void)
+{
+	float x = 64;
+	for (int k = 0; k < AREAS; k++)
+		if (area_shown(k))
+			x += ui_text(x, 34, UI_NAME, k == area_now() ? WHITE : 0x99FFFFFF, 0, areas[k].name) + 28;
+	right_text(1216, 34, UI_NAME, WHITE, clock_text());
+}
+
+// a Loja e a Comunidade, que ficam paradas no começo da fileira
+static void ps5_doors(void)
+{
+	static const uint32_t top[] = { 0xFF3D8BFF, 0xFF7C6BFF }, low[] = { 0xFF1247B8, 0xFF3A2AB0 };
+	for (int i = 0; i < 2; i++) {
+		const float x = 64 + i * 90;
+		ui_round(x, 92, 78, 78, 15, top[i], low[i]);
+		ui_icon(i ? ICON_USERS : ICON_BAG, x + 20, 112, 38, WHITE);
+		if (zone == Z_DOORS && card == i)
+			ui_ring(x, 92, 78, 78, 15, 3, 3, WHITE);
+	}
+}
+
 static void home_ps5(void)
 {
-	const bool library = selected >= shown_count;
-	const int n = library ? -1 : shown[selected];
+	enum { ROW = 262 }; // onde fica o jogo escolhido
+	const bool door = zone == Z_DOORS, library = !door && selected >= shown_count;
+	const int n = door || library ? -1 : shown[selected];
 	if (n >= 0) {
 		scenery_blend(n, false);
 		ui_gradient(0, 0, 1280, 270, 0xB0000000, 0x00000000);
@@ -593,15 +762,11 @@ static void home_ps5(void)
 	} else {
 		ps5_blue();
 	}
-	ui_text(64, 34, UI_NAME, tab == 0 ? WHITE : 0x99FFFFFF, 0, "Jogos");
-	ui_text(161, 34, UI_NAME, tab == 1 ? WHITE : 0x99FFFFFF, 0, "Programas");
-	if (tab > 1)
-		ui_text(306, 34, UI_NAME, WHITE, 0, tab_names[tab]);
-	right_text(1216, 34, UI_NAME, WHITE, clock_text());
+	ps5_areas();
 	int total;
 	const uint8_t *k = keys(&total);
 	for (int i = 0; i < total; i++) {
-		const float cx = 1000 + i * 56;
+		const float cx = 776 + i * 56;
 		const bool lit = zone == Z_KEYS && card == i;
 		if (lit) {
 			ui_circle(cx, 48, 46, WHITE);
@@ -611,10 +776,12 @@ static void home_ps5(void)
 	}
 
 	const float move = slide * 90;
+	ps5_doors();
+	ui_clip(ROW - 12, 80, 1280, 160);
 	for (int i = selected - 1; i <= shown_count; i++) {
 		if (i < 0 || i == selected)
 			continue;
-		const float x = (i < selected ? 64 - 90 : 198 + (i - selected - 1) * 90) + move;
+		const float x = (i < selected ? ROW - 90 : ROW + 134 + (i - selected - 1) * 90) + move;
 		if (x > 1280)
 			break;
 		if (i == shown_count) {
@@ -624,20 +791,26 @@ static void home_ps5(void)
 			tile(shown[i], x, 92, 78, 78, 15, false);
 		}
 	}
-	const bool lit = zone == Z_GAMES;
-	ui_shadow(64, 104, 116, 116, 22, 34, 0xA0000000);
-	if (library) {
-		ui_round(69, 97, 106, 106, 17, 0x40FFFFFF, 0x40FFFFFF);
-		ui_icon(ICON_GRID, 96, 124, 52, WHITE);
+	ui_noclip();
+	ui_shadow(ROW, 104, 116, 116, 22, 34, 0xA0000000);
+	if (selected >= shown_count) {
+		ui_round(ROW + 5, 97, 106, 106, 17, 0x40FFFFFF, 0x40FFFFFF);
+		ui_icon(ICON_GRID, ROW + 32, 124, 52, WHITE);
 	} else {
-		tile(n, 69, 97, 106, 106, 17, false);
+		tile(shown[selected], ROW + 5, 97, 106, 106, 17, false);
 	}
-	ui_ring(64, 92, 116, 116, 22, 0, 3, lit ? WHITE : 0x70FFFFFF);
-	ui_text(200, 180, UI_NAME, WHITE, 700, library ? "Biblioteca de jogos" : items[n].name);
-	if (library) {
+	if (!door)
+		ui_ring(ROW, 92, 116, 116, 22, 0, 3, zone == Z_GAMES ? WHITE : 0x70FFFFFF);
+	ui_text(door ? 64 : ROW + 136, 180, UI_NAME, WHITE, door ? 190 : 700, door ? card ? "Comunidade" : "Loja" : library ? "Biblioteca de jogos" : items[n].name);
+	if (door) {
+		ui_text(64, 466, UI_HUGE, WHITE, 0, card ? "Comunidade" : "Loja");
+		ui_text(66, 547, UI_BODY, 0xC0FFFFFF, 0, card ? "Amigos, chat, salas e jogo online" : "Ports, emuladores e temas para baixar");
+		ui_round(64, 596, 286, 62, 31, WHITE, WHITE);
+		centered(207, 613, UI_NAME, 0xFF000000, 0, "Abrir");
+	} else if (library) {
 		ui_text(64, 478, UI_HUGE, WHITE, 0, "Biblioteca");
 		char line[64];
-		snprintf(line, sizeof line, "%d jogos e %d programas", tab_count(0), tab_count(1));
+		snprintf(line, sizeof line, "%d jogos e %d programas", tab_count(ALL_GAMES), tab_count(PROGRAMS));
 		ui_text(66, 560, UI_BODY, 0xC0FFFFFF, 0, line);
 	} else {
 		ui_text(64, 466, UI_HUGE, WHITE, 1100, items[n].name);
@@ -680,12 +853,24 @@ static void home_xbox(void)
 	int total;
 	const uint8_t *k = keys(&total);
 	for (int i = 0; i < total; i++) {
-		const float cx = 640 + (i - 3) * 60;
+		const float cx = 640 + (i - (total - 1) / 2.0f) * 60;
 		const bool lit = zone == Z_KEYS && card == i;
 		ui_circle(cx, 56, 50, lit ? WHITE : 0x8C000000);
 		ui_icon(go_icons[k[i]], cx - 12.5f, 43.5f, 25, lit ? 0xFF101010 : WHITE);
 		if (lit)
 			centered(cx, 88, UI_SMALLB, WHITE, 0, go_names[k[i]]);
+	}
+	// a Loja e a Comunidade, dois cartões no fim da fileira de baixo
+	static const uint32_t top[] = { 0xFF1A9A1A, 0xFF3D4DB8 }, low[] = { 0xFF0B5A0B, 0xFF1C2466 };
+	for (int i = 0; i < 2; i++) {
+		const float x = 784 + i * 226;
+		ui_shadow(x, 580, 214, 124, 9, 20, 0x80000000);
+		ui_round(x, 572, 214, 124, 9, skin[0] && !i ? ACCENT : top[i], skin[0] && !i ? shade(ACCENT, 0.5f) : low[i]);
+		ui_icon(i ? ICON_USERS : ICON_BAG, x + 18, 588, 42, WHITE);
+		ui_text(x + 18, 640, UI_BOLD, WHITE, 180, i ? "Comunidade" : "Loja");
+		ui_text(x + 18, 664, UI_SMALL, 0xD0FFFFFF, 184, i ? "Amigos, chat e salas" : "Ports, temas e mais");
+		if (zone == Z_DOORS && card == i)
+			ui_ring(x, 572, 214, 124, 9, 3, 4, WHITE);
 	}
 	if (n < 0) {
 		nothing_here(640, 340);
@@ -706,14 +891,16 @@ static void home_xbox(void)
 	ui_round(53, 307, 206, 206, 12, 0xFF0C0C0C, 0xFF0C0C0C);
 	tile(n, 56, 310, 200, 200, 9, true);
 	ui_ring(56, 310, 200, 200, 9, 3, 4, lit ? WHITE : 0x60FFFFFF);
-	shots(n, 56, 540, 220, 124, 17, 5, 9, "Capturas de tela", UI_BOLD);
+	shots(n, 56, 540, 220, 124, 17, 3, 9, "Capturas de tela", UI_BOLD);
 }
 
 // ---- Switch 2 ----
 
 static void home_switch(void)
 {
-	static const uint32_t colours[] = { 0xFFE60012, 0xFFF5A300, 0xFF7A4FE0, 0xFF1E88E5, 0xFF1FA85A, 0xFF00A5C8, 0xFF6D7075, 0xFF6D7075 };
+	static const uint32_t colours[GOES] = { [GO_SHOP] = 0xFFE60012, [GO_COMMUNITY] = 0xFF1E88E5, [GO_LIBRARY] = 0xFFD8480A, [GO_FAVORITES] = 0xFFF5A300,
+		[GO_PROGRAMS] = 0xFF0E9A88, [GO_DISC] = 0xFF7A4FE0, [GO_FILES] = 0xFF1E88E5, [GO_NET] = 0xFF1FA85A, [GO_PADS] = 0xFF00A5C8, [GO_WHO] = 0xFFD6428A,
+		[GO_SETTINGS] = 0xFF6D7075, [GO_POWER] = 0xFF6D7075 };
 	ui_rect(0, 0, 1280, 720, BG);
 	avatar(56, 32, 54, 27);
 	ui_icon(ICON_WIFI, 1196, 45, 28, online(NULL) ? TEXT : 0x602D2D30);
@@ -750,13 +937,16 @@ static void home_switch(void)
 		const float cx = x0 + 52 + i * 82;
 		const bool lit = zone == Z_KEYS && card == i;
 		ui_circle(cx, 560, 64, 0xFFF0F0F2);
-		ui_icon(go_icons[k[i]], cx - 17.5f, 542.5f, 35, colours[i]);
+		ui_icon(go_icons[k[i]], cx - 17.5f, 542.5f, 35, colours[k[i]]);
 		if (lit) {
 			ui_ring(cx - 32, 528, 64, 64, 32, 2, 4, ACCENT);
 			centered(cx, 621, UI_BODY, ACCENT, 0, go_names[k[i]]);
 		}
 	}
-	hints((const Hint[]){ { "START", "Opções" }, { "X", "Favorito" }, { "A", "Iniciar" } }, 3, NULL);
+	if (ON_GAME)
+		hints((const Hint[]){ { "LB RB", "Trocar de área" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "A", "Iniciar" } }, 4, NULL);
+	else
+		hints((const Hint[]){ { "LB RB", "Trocar de área" }, { "START", "Menu" }, { "A", "Abrir" } }, 3, NULL);
 }
 
 // ---- grade da biblioteca de cada estilo ----
@@ -782,12 +972,13 @@ static const Grid grids[THEMES] = {
 #include "catalog.inc"
 
 // de blocks.inc, panels.inc e shelf.inc, que vêm depois da comunidade
+static void details_plain(int n);
 static void home_blocks(void);
 static void library_blocks(void);
 static void details_blocks(int n);
 static void home_panels(void);
 static void library_panels(void);
-static void details_panels(int n, bool from_library);
+static void details_panels(int n);
 static void home_shelf(void);
 static void library_shelf(void);
 static void details_shelf(int n, bool from_library);
@@ -801,16 +992,20 @@ static void draw_details(bool from_library)
 	if (STYLE == STYLE_BLOCKS)
 		details_blocks(n);
 	else if (STYLE == STYLE_PANELS)
-		details_panels(n, from_library);
+		details_panels(n);
 	else if (STYLE == STYLE_SHELF)
 		details_shelf(n, from_library);
-	else
+	else if (STYLE == STYLE_STEAM || STYLE == STYLE_CATALOG)
 		details_catalog(n, from_library);
+	else
+		details_plain(n);
 }
 
 static void draw_home(void)
 {
 	still++;
+	if (STYLE != STYLE_BLOCKS && !PAGED)
+		fix_zone();
 	if (STYLE == STYLE_TAHOE)
 		home_tahoe();
 	else if (STYLE == STYLE_STEAM)
@@ -832,21 +1027,6 @@ static void draw_home(void)
 }
 
 // ---- biblioteca ----
-
-static const UiIcon tab_icons[TABS] = { ICON_PAD_OLD, ICON_APPS, ICON_STAR, ICON_CLOCK, ICON_GRID };
-
-static float text_tabs(float x, float y, int style)
-{
-	for (int i = 0; i < TABS; i++) {
-		const bool on = i == tab;
-		const float w = ui_width(on ? UI_BOLD : UI_BODY, tab_names[i]);
-		ui_text(x, y, on ? UI_BOLD : UI_BODY, on ? WHITE : 0x99FFFFFF, 0, tab_names[i]);
-		if (on && style == STYLE_PS5)
-			ui_rect(x, y + 31, w, 3, WHITE);
-		x += w + 34;
-	}
-	return x;
-}
 
 // janela de vidro com a lista do lado; devolve o y da primeira linha da lista
 static float window(const char *app, int open)
@@ -894,70 +1074,66 @@ static void draw_library(void)
 	}
 	static float scroll;
 	const Grid *g = &grids[theme];
-	char number[TABS][8];
-	for (int i = 0; i < TABS; i++)
-		snprintf(number[i], sizeof number[i], "%d", tab_count(i));
+	const bool programs = tab == PROGRAMS;
+	const char *const title = programs ? "Programas" : lists[list_now()].name;
+	still++;
 
 	if (STYLE == STYLE_TAHOE) {
-		const float y = window("Biblioteca", GO_LIBRARY);
-		for (int i = 0; i < TABS; i++)
-			side_row(y + i * 42, tab_icons[i], tab_names[i], number[i], i == tab, true);
-		ui_text(342, 86, UI_HEAD, INK, 0, tab_names[tab]);
+		float y = window(NULL, programs ? GO_PROGRAMS : GO_LIBRARY);
+		char number[8];
+		if (programs) {
+			snprintf(number, sizeof number, "%d", shown_count);
+			side_row(y, ICON_APPS, "Todos", number, true, false);
+		}
+		for (int k = 0; k < LISTS && !programs; k++) {
+			if (!list_shown(k))
+				continue;
+			snprintf(number, sizeof number, "%d", tab_size(lists[k].tab));
+			side_row(y, lists[k].icon, lists[k].name, number, lists[k].tab == tab, on_lists);
+			y += 42;
+		}
+		ui_text(342, 86, UI_HEAD, INK, 0, programs ? title : lists[list_now()].tab == ALL_GAMES ? "Todos os jogos" : title);
 	} else if (STYLE == STYLE_STEAM) {
 		ui_rect(0, 0, 1280, 720, BG);
-		steam_head("Biblioteca");
-		float total = 0, w[TABS];
-		for (int i = 0; i < TABS; i++)
-			total += w[i] = 44 + ui_width(UI_BOLD, tab_names[i]) + 9 + ui_width(UI_TINY, number[i]);
-		float x = (1280 - total - 24) / 2;
-		for (int side = 0; side < 2; side++) {
-			ui_round(side ? 1194 : 48, 86, 38, 26, 6, WHITE, WHITE);
-			centered(side ? 1213 : 67, 90, UI_SMALLB, 0xFF000000, 0, side ? "RB" : "LB");
-		}
-		for (int i = 0; i < TABS; i++) {
-			if (i == tab)
-				ui_round(x, 78, w[i], 42, 21, 0x26FFFFFF, 0x26FFFFFF);
-			const float end = ui_text(x + 22, 88, UI_BOLD, i == tab ? WHITE : DIM, 0, tab_names[i]);
-			ui_text(x + 31 + end, 91, UI_TINY, 0xFF8B929A, 0, number[i]);
-			x += w[i] + 6;
-		}
+		steam_areas();
+		if (!programs)
+			list_row(&(ListLook){ 40, 20, 4, 20, UI_BOLD, WHITE, DIM, 0x26FFFFFF, WHITE, 0xFF0E141B, false }, 48 - 20, 78);
 	} else if (STYLE == STYLE_PS5) {
 		ps5_blue();
-		ui_text(64, 32, UI_LIGHT, WHITE, 0, "Biblioteca de jogos");
-		right_text(1216, 40, UI_NAME, WHITE, clock_text());
-		text_tabs(64, 98, STYLE);
+		ps5_areas();
+		if (!programs)
+			list_row(&(ListLook){ 40, 20, 4, 20, UI_BODY, WHITE, 0x99FFFFFF, 0x2EFFFFFF, WHITE, 0xFF000000, false }, 64 - 20, 90);
 	} else if (STYLE == STYLE_XBOX) {
 		ui_rect(0, 0, 1280, 720, BG);
 		ui_rect(0, 0, 300, 720, PANEL);
-		ui_text(40, 34, UI_HEAD, WHITE, 0, "Meus jogos");
-		for (int i = 0; i < TABS; i++) {
-			const float y = 87 + i * 52;
-			const uint32_t colour = i == tab ? WHITE : DIM;
-			if (i == tab)
+		ui_text(40, 34, UI_HEAD, WHITE, 0, programs ? "Programas" : "Biblioteca");
+		float y = 87;
+		for (int k = 0; k < LISTS; k++) {
+			if (programs ? k : !list_shown(k))
+				continue;
+			char number[8];
+			const bool open = programs || lists[k].tab == tab;
+			const uint32_t colour = open ? WHITE : DIM;
+			snprintf(number, sizeof number, "%d", programs ? shown_count : tab_size(lists[k].tab));
+			if (open)
 				ui_round(24, y, 252, 52, 8, 0x1FFFFFFF, 0x1FFFFFFF);
-			ui_icon(tab_icons[i], 40, y + 14, 24, colour);
-			ui_text(78, y + 15, i == tab ? UI_BOLD : UI_BODY, colour, 0, tab_names[i]);
-			right_text(260, y + 17, UI_SMALL, 0x80FFFFFF, number[i]);
+			if (open && on_lists)
+				ui_ring(24, y, 252, 52, 8, 0, 3, WHITE);
+			ui_icon(programs ? ICON_APPS : lists[k].icon, 40, y + 14, 24, colour);
+			ui_text(78, y + 15, open ? UI_BOLD : UI_BODY, colour, 0, lists[k].name);
+			right_text(260, y + 17, UI_SMALL, 0x80FFFFFF, number);
+			y += 52;
 		}
-		const float w = ui_text(340, 34, UI_HEAD, WHITE, 0, tab_names[tab]);
-		ui_text(354 + w, 41, UI_BODY, 0x80FFFFFF, 0, tab == 3 ? "Mais novos primeiro" : reverse_order ? "Z a A" : "A a Z");
+		const float w = ui_text(340, 34, UI_HEAD, WHITE, 0, title);
+		ui_text(354 + w, 41, UI_BODY, 0x80FFFFFF, 0, tab == RECENTS ? "Mais novos primeiro" : tab == RANKED ? "Do mais aberto ao menos" : reverse_order ? "Z a A" : "A a Z");
 		right_text(1224, 36, UI_NAME, WHITE, clock_text());
 	} else {
 		ui_rect(0, 0, 1280, 720, BG);
-		ui_icon(ICON_GRID, 56, 30, 32, 0xFFE60012);
-		ui_text(102, 31, UI_HEAD, TEXT, 0, "Todos os programas");
+		ui_icon(programs ? ICON_APPS : ICON_GRID, 56, 30, 32, 0xFFE60012);
+		ui_text(102, 31, UI_HEAD, TEXT, 0, programs ? "Programas" : "Biblioteca");
 		ui_rect(56, 80, 1168, 1.5f, LINE);
-		float x = 1224;
-		for (int i = TABS; i >= -1; i--) {
-			const char *name = i == TABS ? "RB" : i < 0 ? "LB" : tab_names[i];
-			const bool button = i == TABS || i < 0;
-			const float w = ui_width(button ? UI_SMALLB : UI_SMALL, name) + (button ? 18 : 32);
-			x -= w;
-			if (button || i == tab)
-				ui_round(x, button ? 34 : 28, w, button ? 26 : 38, button ? 13 : 19, 0xFF2D2D30, 0xFF2D2D30);
-			ui_text(x + (button ? 9 : 16), 38, button ? UI_SMALLB : UI_SMALL, button || i == tab ? WHITE : TEXT, 0, name);
-			x -= 6;
-		}
+		if (!programs)
+			list_row(&(ListLook){ 38, 16, 4, 19, UI_SMALLB, TEXT, DIM, 0x1F2D2D30, ACCENT, WHITE, false }, -1224, 28);
 	}
 
 	if (!shown_count)
@@ -980,7 +1156,7 @@ static void draw_library(void)
 	ui_clip(0, g->top, 1280, g->bottom - g->top);
 	for (int pass = 0; pass < 2; pass++)
 		for (int i = 0; i < shown_count; i++) {
-			const bool lit = i == selected;
+			const bool lit = i == selected && !on_lists;
 			// o escolhido por último, por cima dos vizinhos
 			if (lit != (pass == 1))
 				continue;
@@ -1035,11 +1211,85 @@ static void draw_library(void)
 		ui_round(x, g->y + (h - bar) * (scroll / most), 5, bar, 2.5f, fade(TEXT, 0.4f), fade(TEXT, 0.4f));
 	}
 	if (STYLE == STYLE_STEAM)
-		hints((const Hint[]){ { "A", "ABRIR" }, { "X", "FAVORITO" }, { "B", "VOLTAR" } }, 3, "OPÇÕES");
+		hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "X", "FAVORITO" }, { "Y", "DETALHES" }, { "B", "VOLTAR" }, { "A", "ABRIR" } }, 5, "OPÇÕES");
 	else if (STYLE == STYLE_TAHOE)
-		hints((const Hint[]){ { "A", "Abrir" }, { "START", "Opções" }, { "B", "Voltar" } }, 3, NULL);
+		hints((const Hint[]){ { "A", "Abrir" }, { "Y", "Detalhes" }, { "B", "Voltar" } }, 3, NULL);
 	else if (STYLE == STYLE_SWITCH)
-		hints((const Hint[]){ { "START", "Opções" }, { "X", "Favorito" }, { "B", "Voltar" }, { "A", "Iniciar" } }, 4, NULL);
+		hints((const Hint[]){ { "LB RB", "Trocar de área" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "B", "Voltar" }, { "A", "Iniciar" } }, 5, NULL);
 	else
-		hints((const Hint[]){ { "A", "Abrir" }, { "START", "Opções" }, { "X", "Favorito" }, { "B", "Voltar" } }, 4, NULL);
+		hints((const Hint[]){ { "LB RB", "Trocar de área" }, { "A", "Abrir" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "B", "Voltar" } }, 5, NULL);
+}
+
+// ---- detalhes no Tahoe, no PS5, no Xbox Series e no Switch 2 ----
+
+typedef struct {
+	float x, y, w, h, step, radius; // a lista do que fazer
+	float shots_x, shots_y, shot_w, shot_h, shot_gap;
+	int columns, shots;
+	uint32_t ink, lit, lit_ink;
+	bool ring;
+} DetailLook;
+
+static void details_plain(int n)
+{
+	static const DetailLook looks[] = {
+		[STYLE_TAHOE] = { 776, 92, 424, 52, 60, 14, 84, 474, 150, 84, 14, 4, 4, INK, 0xFF0A78FF, WHITE, false },
+		[STYLE_PS5] = { 64, 268, 380, 52, 58, 26, 572, 268, 316, 178, 16, 2, 4, WHITE, WHITE, 0xFF000000, false },
+		[STYLE_XBOX] = { 56, 268, 380, 52, 58, 8, 572, 268, 318, 179, 16, 2, 4, WHITE, 0x1FFFFFFF, WHITE, true },
+		[STYLE_SWITCH] = { 56, 214, 400, 60, 70, 12, 520, 540, 164, 92, 13, 4, 4, 0xFF2D2D30, WHITE, 0xFF2D2D30, true },
+	};
+	const DetailLook *l = &looks[STYLE];
+	const bool star = find(favs, fav_count, items[n].path) >= 0;
+	char line[128];
+	const int rank = rank_of(n);
+	snprintf(line, sizeof line, rank ? "%s  •  %s  •  Nº %d entre os mais abertos" : "%s  •  %s", played(n), place(n), rank);
+	if (STYLE == STYLE_TAHOE) {
+		wallpaper();
+		menu_bar(NULL);
+		ui_glass(56, 62, 1168, 536, 30);
+		ui_round(752, 74, 460, 512, 22, 0x66FFFFFF, 0x66FFFFFF);
+		ui_border(752, 74, 460, 512, 22, 1, 0x90FFFFFF);
+		wide(n, 72, 78, 664, 300, 20);
+		ui_text(84, 392, UI_TITLE, INK, 640, items[n].name);
+		ui_text(84, 434, UI_BODY, DIM, 640, line);
+		dock(-1, -1);
+	} else if (STYLE == STYLE_SWITCH) {
+		ui_rect(0, 0, 1280, 720, BG);
+		ui_text(56, 40, UI_TITLE, TEXT, 1168, items[n].name);
+		ui_text(56, 86, UI_BODY, DIM, 1168, line);
+		ui_rect(56, 124, 1168, 1.5f, LINE);
+		ui_shadow(520, 156, 704, 364, 24, 18, 0x30000000);
+		wide(n, 520, 148, 704, 364, 24);
+	} else {
+		scenery_blend(n, false);
+		const uint32_t dark = STYLE == STYLE_PS5 ? 0x05070D : 0x0C0C0C;
+		ui_hgradient(0, 0, 1280, 720, 0xE0000000 | dark, 0x60000000 | dark);
+		ui_gradient(0, 260, 1280, 460, dark, 0xD0000000 | dark);
+		ui_text(l->x, 104, UI_HUGE, WHITE, 1150, items[n].name);
+		ui_text(l->x + 2, 190, UI_BODY, 0xD0FFFFFF, 1150, line);
+		right_text(1216, 34, UI_NAME, WHITE, clock_text());
+	}
+	for (int i = 0; i < DETAIL_ITEMS; i++) {
+		const float y = l->y + i * l->step;
+		const bool lit = i == detail_sel;
+		const uint32_t ink = lit ? l->lit_ink : l->ink;
+		if (lit) {
+			ui_round(l->x, y, l->w, l->h, l->radius, l->lit, l->lit);
+			if (l->ring)
+				ui_ring(l->x, y, l->w, l->h, l->radius, 0, 4, STYLE == STYLE_SWITCH ? ACCENT : WHITE);
+		}
+		ui_icon(i == DETAIL_STAR && star ? ICON_STAR_FULL : detail_icons[i], l->x + 20, y + l->h / 2 - 12, 24, ink);
+		ui_text(l->x + 60, y + l->h / 2 - 11, UI_BOLD, ink, l->w - 80, detail_name(n, i));
+	}
+	int at = 0;
+	for (int i = 0; i < SHOTS && at < l->shots && still >= 8; i++) {
+		const Cover *c = shot_get(items[n].path, i);
+		if (!c)
+			continue;
+		const float alpha = (still - 8) / 14.0f, x = l->shots_x + at % l->columns * (l->shot_w + l->shot_gap), y = l->shots_y + at / l->columns * (l->shot_h + l->shot_gap);
+		at++;
+		ui_shadow(x, y + 6, l->shot_w, l->shot_h, 10, 18, fade(0x60000000, alpha));
+		fill_image(&c->texture, (float)c->width / c->height, false, x, y, l->shot_w, l->shot_h, 10, fade(WHITE, alpha));
+	}
+	hints((const Hint[]){ { "A", "Escolher" }, { "X", "Favorito" }, { "B", "Voltar" } }, 3, NULL);
 }

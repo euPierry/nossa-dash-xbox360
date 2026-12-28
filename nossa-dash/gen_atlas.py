@@ -67,13 +67,13 @@ out.append('static const Sprite SPR_WHITE = {%d,%d,%d,%d};' % place(Image.new('L
 icons = '''home layout-grid disc folder wifi device-gamepad-2 device-gamepad settings power info-circle palette bluetooth
 database clock user chevron-right dots star star-filled player-play-filled circle-check-filled refresh apps activity
 device-tv shield-check file-settings device-desktop eye-off cloud-download sort-ascending-letters file keyboard headphones
-mouse photo check eye cpu x arrow-left users messages broadcast pencil'''.split()
+mouse photo check eye cpu x arrow-left users messages broadcast pencil shopping-bag'''.split()
 names = '''HOME GRID DISC FOLDER WIFI PAD PAD_OLD GEAR POWER INFO PALETTE BLUETOOTH DATABASE CLOCK USER CHEVRON DOTS STAR
 STAR_FULL PLAY CHECK_FULL REFRESH APPS ACTIVITY TV SHIELD FILE_GEAR DESKTOP HIDE DOWNLOAD SORT FILE KEYBOARD HEADPHONES
-MOUSE PHOTO CHECK EYE CPU CLOSE BACK USERS MESSAGES ROOMS PENCIL'''.split()
+MOUSE PHOTO CHECK EYE CPU CLOSE BACK USERS MESSAGES ROOMS PENCIL BAG'''.split()
 assert len(icons) == len(names)
 # os que também aparecem grandes, nos estilos Xbox 360 e Painéis
-large = 'DISC FOLDER PAD APPS DESKTOP REFRESH MESSAGES'.split()
+large = 'DISC FOLDER PAD APPS DESKTOP REFRESH MESSAGES BAG USERS GEAR PALETTE WIFI'.split()
 style = open(css).read()
 out.append('typedef enum { %s, ICONS } UiIcon;' % ', '.join('ICON_' + n for n in names))
 for px in (28, 56, 144):

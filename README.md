@@ -22,7 +22,11 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 ## O que tem
 
 - Nove estilos: Tahoe, SteamOS, PS5, Xbox Series, Switch 2, Catálogo, Xbox 360, Painéis e Estante, cada um com início e biblioteca próprios
-- No estilo Catálogo, os 10 jogos que você mais abre, coleções (os programas têm a deles) e uma página de detalhes para cada jogo
+- A Loja, a Comunidade e os atalhos na tela inicial de todos os estilos, e uma página de detalhes para cada jogo (Y)
+- LB e RB trocam de área (Início, Biblioteca, Programas). Dentro da biblioteca, Todos, Recentes, Favoritos, Mais abertos, HD e
+  Pendrive são escolhidos com o direcional
+- Os programas ficam numa área só deles, sem se misturar com os jogos
+- No estilo Catálogo, os 10 jogos que você mais abre e coleções
 - No estilo Xbox 360, as abas e os blocos da última dash oficial, redesenhados; LB e RB trocam de aba
 - No estilo Painéis, a arte de cada jogo em painéis que abrem; para cima e para baixo trocam entre recentes, favoritos e mais abertos
 - No estilo Estante, os jogos são caixas numa prateleira e a parede toma a cor da capa escolhida
@@ -39,10 +43,10 @@ Microsoft**. Vem com nove estilos completos, e a troca acontece na hora.
 - FTP embutido na porta 2121, **desligado por padrão** (ver Segurança)
 - Plugins que carregam junto com a dash, com um filtro de imagem para o Forza Horizon
 - Controles Bluetooth, se você tiver o plugin AnyLink 360 (até a 5.3) e um adaptador USB
-- Comunidade (menu > Comunidade): servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
+- Comunidade: servidores e grupos de uma lista aqui do GitHub, salas, chat, parties fechadas,
   mensagens privadas, amigos online, bloqueio e voz nas salas e na party (ainda em teste). O chat usa uma rede IRC pública (Libera.Chat), vem desligado e só liga
   quando você entra nele. Detalhes em [docs/COMUNIDADE.md](docs/COMUNIDADE.md)
-- Loja (menu > Loja), com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
+- Loja, com ports, emuladores e temas numa tela só. Os ports e emuladores são de código aberto e vêm da
   página oficial de cada projeto; a dash confere o arquivo antes de instalar e, quando o port usa o seu jogo, mostra o
   que copiar e para onde. Os temas são os nove estilos da dash e os da comunidade, e dá para experimentar antes. As
   listas ficam em [loja/ports.txt](loja/ports.txt) e [temas/](temas/LEIA-ME.md)

@@ -4,7 +4,7 @@
 static const struct {
 	const char *name;
 	int list;
-} panel_lists[] = { { "Recentes", HOME_GAMES }, { "Favoritos", 2 }, { "Mais abertos", RANKED } };
+} panel_lists[] = { { "Recentes", HOME_GAMES }, { "Favoritos", FAVORITES }, { "Mais abertos", RANKED } };
 enum { PANEL_LISTS = sizeof panel_lists / sizeof panel_lists[0] };
 static int panel_list;
 
@@ -15,7 +15,7 @@ static int home_panel_list(void) { return panel_lists[panel_list].list; }
 
 static bool panel_list_shown(int k)
 {
-	return !k || (panel_lists[k].list == RANKED ? top_count : tab_count(panel_lists[k].list));
+	return !k || tab_size(panel_lists[k].list);
 }
 
 // Uma lista que ficou vazia (o último favorito tirado) volta para a primeira.
@@ -23,6 +23,42 @@ static void fix_panel_list(void)
 {
 	if (!panel_list_shown(panel_list))
 		panel_list = 0;
+}
+
+// ---- páginas do início: Loja, Comunidade e Sistema ----
+
+typedef struct {
+	const char *name, *sub;
+	UiIcon icon;
+	int act, arg;
+} Door;
+
+static int door_sel[HOME_PAGES];
+
+static const Door *page_doors(int *n)
+{
+	static const Door shop_doors[] = {
+		{ "Loja", "Ports, emuladores e temas para baixar", ICON_BAG, TO_SHOP, TAB_ALL },
+		{ "Temas", "Outras caras para a dash", ICON_PALETTE, TO_SHOP, TAB_THEMES },
+		{ "Ports", "Jogos feitos de novo para o Xbox 360", ICON_PAD, TO_SHOP, TAB_PORTS },
+		{ "Emuladores", "Jogos de outros consoles", ICON_CPU, TO_SHOP, TAB_EMULATORS },
+		{ "Instalados", "O que você já baixou", ICON_CHECK_FULL, TO_SHOP, TAB_MINE },
+	}, people_doors[] = {
+		{ "Amigos", "Quem está online e quem você adicionou", ICON_USERS, TO_COMMUNITY, CT_FRIENDS },
+		{ "Chat", "Converse com quem usa a Nossa Dash", ICON_MESSAGES, TO_COMMUNITY, CT_CHAT },
+		{ "Salas", "Crie uma sala ou entre numa party", ICON_ROOMS, TO_COMMUNITY, CT_ROOMS },
+		{ "Jogar online", "Os servidores da comunidade", ICON_WIFI, TO_COMMUNITY, CT_SERVERS },
+		{ "Meu perfil", "Troque de perfil", ICON_USER, TO_GO, GO_WHO },
+	}, system_doors[] = {
+		{ "Configurações", "Aparência, biblioteca, perfis e mais", ICON_GEAR, TO_GO, GO_SETTINGS },
+		{ "Arquivos", "O que há no HD e no pendrive", ICON_FOLDER, TO_GO, GO_FILES },
+		{ "Copiar disco", "Leva o jogo do leitor para o HD", ICON_DISC, TO_GO, GO_DISC },
+		{ "Rede", "Conexão, FTP e chat", ICON_WIFI, TO_GO, GO_NET },
+		{ "Controles", "Bateria e Bluetooth", ICON_PAD, TO_GO, GO_PADS },
+		{ "Energia", "Desligar ou reiniciar", ICON_POWER, TO_GO, GO_POWER },
+	};
+	*n = home_page == AT_SYSTEM ? 6 : 5;
+	return home_page == AT_SHOP ? shop_doors : home_page == AT_COMMUNITY ? people_doors : system_doors;
 }
 
 // ---- peças ----
@@ -34,26 +70,25 @@ static void panels_floor(int n)
 	ui_gradient(0, 360, 1280, 360, 0x20080A0C, 0x80080A0C);
 }
 
-// on: 0 Início, 1 Biblioteca, 2 Programas
-static void panels_top(int on)
+static void panels_top(void)
 {
-	static const char *const names[] = { "Início", "Biblioteca", "Programas" };
-	avatar(32, 23, 44, 22);
-	ui_text(88, 34, UI_BOLD, WHITE, 230, player_name());
+	const int on = area_now();
 	float w = 8;
-	for (int i = 0; i < 3; i++)
-		w += ui_width(UI_BOLD, names[i]) + 40;
+	for (int i = 0; i < AREAS; i++)
+		w += ui_width(UI_BOLD, areas[i].name) + 32;
 	float x = 640 - w / 2;
+	avatar(32, 23, 44, 22);
+	ui_text(88, 34, UI_BOLD, WHITE, x - 48 - 88, player_name());
 	ui_round(x, 20, w, 50, 25, 0x1FFFFFFF, 0x1FFFFFFF);
 	// os botões que trocam de lugar, dos dois lados
 	for (int side = 0; side < 2; side++)
-		centered(side ? x + w + 26 : x - 26, 36, UI_SMALLB, 0x90FFFFFF, 0, side ? "RB" : "LB");
+		centered(side ? x + w + 22 : x - 22, 36, UI_SMALLB, 0x90FFFFFF, 0, side ? "RB" : "LB");
 	x += 4;
-	for (int i = 0; i < 3; i++) {
-		const float tw = ui_width(UI_BOLD, names[i]) + 40;
+	for (int i = 0; i < AREAS; i++) {
+		const float tw = ui_width(UI_BOLD, areas[i].name) + 32;
 		if (i == on)
 			ui_round(x, 24, tw, 42, 21, WHITE, WHITE);
-		ui_text(x + 20, 34, UI_BOLD, i == on ? PANEL_INK : WHITE, 0, names[i]);
+		ui_text(x + 16, 34, UI_BOLD, i == on ? PANEL_INK : WHITE, 0, areas[i].name);
 		x += tw;
 	}
 	const float cw = ui_width(UI_NAME, clock_text());
@@ -143,23 +178,23 @@ static int fold_list(const Folds *f, int n, float shut, float wide_one, Fold *ou
 	return k;
 }
 
-// seen: quantos cabem com um aberto
-static void move_folds(Folds *f, int seen)
+// list: muda quando os painéis são outros; to: o escolhido; seen: quantos cabem com um aberto
+static void move_folds(Folds *f, int list, int n, int to, int seen)
 {
-	if (f->list != listed || f->count != shown_count) {
-		f->list = listed;
-		f->count = shown_count;
-		f->at = selected;
-		f->scroll = selected < seen ? 0 : selected - seen + 1;
+	if (f->list != list || f->count != n) {
+		f->list = list;
+		f->count = n;
+		f->at = to;
+		f->scroll = to < seen ? 0 : to - seen + 1;
 	}
-	f->at += (selected - f->at) * 0.24f;
-	if (f->at - selected < 0.002f && selected - f->at < 0.002f)
-		f->at = selected;
+	f->at += (to - f->at) * 0.24f;
+	if (f->at - to < 0.002f && to - f->at < 0.002f)
+		f->at = to;
 	// sempre um à esquerda e um à direita do escolhido, se houver
 	float want = f->scroll;
-	want = selected + 2 - want > seen ? selected + 2 - seen : want;
-	want = selected - 1 < want ? selected - 1 : want;
-	want = want > shown_count - seen ? shown_count - seen : want;
+	want = to + 2 - want > seen ? to + 2 - seen : want;
+	want = to - 1 < want ? to - 1 : want;
+	want = want > n - seen ? n - seen : want;
 	want = want < 0 ? 0 : want;
 	f->scroll += (want - f->scroll) * 0.24f;
 	if (f->scroll - want < 0.002f && want - f->scroll < 0.002f)
@@ -168,20 +203,68 @@ static void move_folds(Folds *f, int seen)
 
 // ---- início ----
 
+static const uint32_t panel_top[] = { 0xFF2F7DF0, 0xFF8A5CF0, 0xFFE88A12, 0xFFE0455A, 0xFF12A096, 0xFF5B6675 };
+static const uint32_t panel_low[] = { 0xFF0F3F9C, 0xFF472098, 0xFF9A4D00, 0xFF8A1430, 0xFF05544F, 0xFF262C35 };
+enum { PANEL_COLOURS = 6 };
+
+// Um painel liso: fechado, o nome deitado e o ícone embaixo; aberto, o nome grande e uma linha.
+static void plain_panel(const Fold *f, int colour, UiIcon icon, const char *name, const char *line)
+{
+	const float x = f->x, w = f->w, open = f->open, in = (open - 0.4f) / 0.6f, room = w - 72;
+	if (colour >= 0)
+		ui_round(x, PANEL_Y, w, PANEL_H, 28, panel_top[colour % PANEL_COLOURS], panel_low[colour % PANEL_COLOURS]);
+	ui_clip(x, PANEL_Y, w, PANEL_H);
+	if (open < 0.5f) {
+		const uint32_t ink = fade(WHITE, 1 - open * 2);
+		ui_text_down(x + (w - 34) / 2, PANEL_Y + 34, UI_TITLE, 0.9f, ink, 360, name);
+		ui_icon(icon, x + (w - 56) / 2, PANEL_Y + PANEL_H - 90, 56, ink);
+	}
+	if (in > 0) {
+		if (colour >= 0)
+			ui_icon(icon, x + w - 390, PANEL_Y - 36, 440, fade(0x33FFFFFF, in));
+		const bool two = ui_width(UI_BIG, name) * 1.2f > room;
+		ui_text(x + 36, two ? 360 : 410, UI_BODY, fade(WHITE, in), room, line);
+		short_lines(x + 36, two ? 460 : 484, UI_BIG, two ? 0.94f : 1.2f, fade(WHITE, in), room, two ? 62 : 80, 2, name);
+		play_pill(x + 36, 552, "Abrir", in);
+	}
+	ui_noclip();
+}
+
+static void doors_panels(void)
+{
+	static Folds folds = { .list = -1 };
+	int n, first;
+	const Door *doors = page_doors(&n);
+	ui_rect(0, 0, 1280, 720, BG);
+	panels_top();
+	move_folds(&folds, home_page, n, door_sel[home_page], n);
+	Fold f[12];
+	const int seen = fold_list(&folds, n, 132, 400, f, 12, &first);
+	for (int k = 0; k < seen; k++) {
+		const Door *d = &doors[first + k];
+		plain_panel(&f[k], first + k + home_page - 1, d->icon, d->name, d->sub);
+	}
+	panels_hints((const Hint[]){ { "A", "Abrir" }, { "B", "Voltar" }, { "START", "Menu" } }, 3);
+}
+
 static void home_panels(void)
 {
 	enum { OPEN_W = 636 };
 	static Folds folds = { .list = -1 };
+	if (home_page) {
+		doors_panels();
+		return;
+	}
 	fix_panel_list();
 	const int n = selected < shown_count ? shown[selected] : -1;
 	panels_floor(n);
-	panels_top(0);
+	panels_top();
 	if (n < 0) {
 		nothing_here(640, 300);
 		panels_hints((const Hint[]){ { "Y", "Procurar de novo" }, { "START", "Menu" } }, 2);
 		return;
 	}
-	move_folds(&folds, 6);
+	move_folds(&folds, listed, shown_count, selected, 6);
 	Fold f[12];
 	int first;
 	const int seen = fold_list(&folds, shown_count, 104, OPEN_W, f, 12, &first);
@@ -230,42 +313,21 @@ static void home_panels(void)
 
 static void programs_panels(void)
 {
-	static const uint32_t top[] = { 0xFF2F7DF0, 0xFF8A5CF0, 0xFFE88A12, 0xFFE0455A, 0xFF12A096 };
-	static const uint32_t low[] = { 0xFF0F3F9C, 0xFF472098, 0xFF9A4D00, 0xFF8A1430, 0xFF05544F };
 	static Folds folds = { .list = -1 };
-	move_folds(&folds, 5);
+	move_folds(&folds, listed, shown_count, selected, 5);
 	Fold f[12];
 	int first;
 	const int seen = fold_list(&folds, shown_count, 150, 568, f, 12, &first);
 	for (int k = 0; k < seen; k++) {
-		const int i = shown[first + k], c = (first + k) % 5;
-		const float x = f[k].x, w = f[k].w, open = f[k].open;
+		const int i = shown[first + k];
 		const bool art = banner_get(items[i].path) != NULL;
-		if (art)
-			panel_art(i, x, PANEL_Y, w, PANEL_H, 28, PANEL_Y + PANEL_H);
-		else
-			ui_round(x, PANEL_Y, w, PANEL_H, 28, top[c], low[c]);
-		ui_clip(x, PANEL_Y, w, PANEL_H);
-		if (art)
-			ui_round(x, PANEL_Y, w, PANEL_H, 28, 0x3008090B, 0xC008090B);
-		if (open < 0.5f) {
-			const uint32_t ink = fade(WHITE, 1 - open * 2);
-			ui_text_down(x + (w - 34) / 2, PANEL_Y + 34, UI_TITLE, 0.9f, ink, 360, items[i].name);
-			ui_icon(item_icon(i), x + (w - 56) / 2, PANEL_Y + PANEL_H - 90, 56, ink);
+		if (art) {
+			panel_art(i, f[k].x, PANEL_Y, f[k].w, PANEL_H, 28, PANEL_Y + PANEL_H);
+			ui_round(f[k].x, PANEL_Y, f[k].w, PANEL_H, 28, 0x3008090B, 0xC008090B);
 		}
-		if (open > 0.4f) {
-			const float in = (open - 0.4f) / 0.6f;
-			if (!art)
-				ui_icon(item_icon(i), x + w - 390, PANEL_Y - 36, 440, fade(0x33FFFFFF, in));
-			char line[96];
-			const float room = w - 72;
-			const bool two = ui_width(UI_BIG, items[i].name) * 1.2f > room;
-			snprintf(line, sizeof line, "%s, %s", played(i), where_from(i));
-			ui_text(x + 36, two ? 360 : 410, UI_BODY, fade(WHITE, in), room, line);
-			short_lines(x + 36, two ? 460 : 484, UI_BIG, two ? 0.94f : 1.2f, fade(WHITE, in), room, two ? 62 : 80, 2, items[i].name);
-			play_pill(x + 36, 552, "Abrir", in);
-		}
-		ui_noclip();
+		char line[96];
+		snprintf(line, sizeof line, "%s, %s", played(i), where_from(i));
+		plain_panel(&f[k], art ? -1 : (first + k) % 5, item_icon(i), items[i].name, line);
 	}
 }
 
@@ -273,7 +335,7 @@ static void programs_panels(void)
 
 static void covers_panels(void)
 {
-	enum { COLUMNS = 8, H = 176, STEP = 190 };
+	enum { COLUMNS = 8, H = 164, STEP = 176, TOP = 134 };
 	static float scroll, open;
 	static int was = -1;
 	const int row = selected / COLUMNS, rows = (shown_count + COLUMNS - 1) / COLUMNS;
@@ -290,14 +352,14 @@ static void covers_panels(void)
 	if (scroll - want < 0.5f && want - scroll < 0.5f)
 		scroll = want;
 	const float normal = (PANEL_W - 70) / 8.0f, wide_one = normal + (348 - normal) * open, thin = (PANEL_W - 70 - wide_one) / 7;
-	ui_clip(0, 80, 1280, 576);
+	ui_clip(0, TOP - 8, 1280, 526);
 	float x = PANEL_X;
 	for (int i = 0; i < shown_count; i++) {
 		if (i % COLUMNS == 0)
 			x = PANEL_X;
 		const bool lit = i == selected;
-		const float w = i / COLUMNS != row ? normal : lit ? wide_one : thin, y = PANEL_Y + i / COLUMNS * STEP - scroll;
-		if (y + H > 70 && y < 660) {
+		const float w = i / COLUMNS != row ? normal : lit ? wide_one : thin, y = TOP + i / COLUMNS * STEP - scroll;
+		if (y + H > TOP - 8 && y < 660) {
 			if (lit) {
 				const int n = shown[i];
 				if (has_art(n))
@@ -314,7 +376,8 @@ static void covers_panels(void)
 				}
 				if (find(favs, fav_count, items[n].path) >= 0)
 					ui_icon(ICON_STAR_FULL, x + w - 36, y + 16, 20, WHITE);
-				ui_ring(x, y, w, H, 18, 0, 4, WHITE);
+				if (!on_lists)
+					ui_ring(x, y, w, H, 18, 0, 4, WHITE);
 			} else {
 				clean_tile(shown[i], x, y, w, H, 18, true);
 			}
@@ -326,27 +389,19 @@ static void covers_panels(void)
 
 static void library_panels(void)
 {
-	static const char *const names[] = { "Todos", "Recentes", "Favoritos", "Programas", "HD do Xbox", "Pendrive" };
 	const int n = selected < shown_count ? shown[selected] : -1;
-	const bool programs = tab == 1;
+	const bool programs = tab == PROGRAMS;
 	still++;
 	if (n >= 0)
 		scene_change(n);
 	ui_rect(0, 0, 1280, 720, BG);
-	panels_top(programs ? 2 : 1);
-	char line[48];
+	panels_top();
 	if (programs) {
+		char line[48];
 		snprintf(line, sizeof line, "%d programa%s", shown_count, shown_count == 1 ? "" : "s");
 		panels_word(PANEL_X, line, true);
 	} else {
-		float x = PANEL_X;
-		for (int k = 0; k < CATALOG_TABS; k++) {
-			const int t = catalog_tabs[k].tab;
-			if (t == 1 || !catalog_tab_shown(k))
-				continue;
-			snprintf(line, sizeof line, "%s %d", names[k], tab_count(t));
-			x = panels_word(x, line, t == tab);
-		}
+		list_row(&(ListLook){ 38, 16, 4, 19, UI_BODY, WHITE, 0xBFFFFFFF, 0x1FFFFFFF, WHITE, PANEL_INK, false }, PANEL_X, 82);
 	}
 	if (n < 0) {
 		nothing_here(640, 300);
@@ -362,12 +417,12 @@ static void library_panels(void)
 
 // ---- detalhes ----
 
-static void details_panels(int n, bool from_library)
+static void details_panels(int n)
 {
 	enum { W = 752, SIDE = 796 };
 	scene_change(n);
 	panels_floor(n);
-	panels_top(!from_library ? 0 : tab == 1 ? 2 : 1);
+	panels_top();
 	const bool star = find(favs, fav_count, items[n].path) >= 0;
 	const bool two = ui_width(UI_BIG, items[n].name) * 1.3f > W - 72;
 	panel_art(n, PANEL_X, PANEL_Y, W, PANEL_H, 28, two ? 370 : 436);
@@ -397,16 +452,14 @@ static void details_panels(int n, bool from_library)
 			fade(WHITE, (still - 8) / 14.0f));
 		at++;
 	}
-	const char *const names[] = { star ? "Tirar dos favoritos" : "Favoritar", "Mudar o nome", "Trocar a capa", "Trocar o fundo", "Mais opções" };
-	const UiIcon icons[] = { star ? ICON_STAR_FULL : ICON_STAR, ICON_PENCIL, ICON_PHOTO, ICON_DESKTOP, ICON_DOTS };
 	ui_round(SIDE, 366, 452, 280, 24, 0x1AFFFFFF, 0x1AFFFFFF);
 	for (int i = 0; i < 5; i++) {
 		const bool lit = detail_sel == DETAIL_STAR + i;
 		const float y = 376 + i * 52;
 		if (lit)
 			ui_round(SIDE + 10, y, 432, 52, 16, WHITE, WHITE);
-		ui_icon(icons[i], SIDE + 30, y + 14, 24, lit ? PANEL_INK : WHITE);
-		ui_text(SIDE + 68, y + 15, UI_BOLD, lit ? PANEL_INK : WHITE, 350, names[i]);
+		ui_icon(!i && star ? ICON_STAR_FULL : detail_icons[DETAIL_STAR + i], SIDE + 30, y + 14, 24, lit ? PANEL_INK : WHITE);
+		ui_text(SIDE + 68, y + 15, UI_BOLD, lit ? PANEL_INK : WHITE, 350, detail_name(n, DETAIL_STAR + i));
 	}
 	panels_hints((const Hint[]){ { "A", "Escolher" }, { "X", "Favorito" }, { "B", "Voltar" } }, 3);
 }

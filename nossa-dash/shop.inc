@@ -12,7 +12,6 @@ static bool on_mine;            // o foco está no painel da esquerda
 static int shop_pressed;         // na tela de detalhes
 static int port_waits, port_asked;
 
-enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_THEMES, TAB_MINE, SHOP_TABS };
 static const char *const shop_tabs[SHOP_TABS] = { "Tudo", "Ports", "Emuladores", "Temas", "Instalados" };
 
 enum { THEME_AT = 1000, SHOP_MAX = PORTS_MAX + THEME_ITEMS };
@@ -540,7 +539,7 @@ static void shop_top(void)
 	}
 	key_cap(x - 4, 32, "RB", ink);
 	if (STYLE == STYLE_SHELF) {
-		shelf_top(-1, 26);
+		shelf_top(true, 26);
 	} else if (STYLE == STYLE_SWITCH) {
 		avatar(1194, 22, 38, 19);
 		right_text(1176, 28, UI_NAME, ink, clock_text());

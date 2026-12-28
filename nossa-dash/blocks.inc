@@ -1,11 +1,11 @@
 // Estilo Xbox 360: a última dash oficial, de blocos com abas em cima, com cara de hoje. Incluído por main.c.
 // Cada aba é uma página de blocos de 1040x460; as vizinhas aparecem apagadas nas beiradas da tela.
 
-enum { PAGE_HOME, PAGE_SOCIAL, PAGE_GAMES, PAGE_PROGRAMS, PAGE_SETTINGS, PAGES };
+enum { PAGE_HOME, PAGE_SHOP, PAGE_SOCIAL, PAGE_GAMES, PAGE_PROGRAMS, PAGE_SETTINGS, PAGES };
 enum { B_LINK, B_ART, B_PROGRAM, B_RANK, B_EMPTY }; // B_EMPTY só ocupa o lugar e não recebe o foco
 
-// o que o A faz num bloco; os que têm item abrem o jogo ou o programa
-enum { TO_LIBRARY, TO_COMMUNITY, TO_SECTION, TO_GO, TO_RESCAN };
+// o que o A faz num bloco ou num atalho; os blocos que têm item abrem o jogo ou o programa
+enum { TO_LIBRARY, TO_SHOP, TO_COMMUNITY, TO_SECTION, TO_GO, TO_RESCAN };
 
 typedef struct {
 	int kind, act, arg, item;
@@ -17,9 +17,9 @@ typedef struct {
 } Block;
 
 enum { MAX_BLOCKS = 14, BLOCK_X = 120, BLOCK_Y = 146, PAGE_STEP = 1080, PAGE_W = 1040, PAGE_H = 460 };
-static const char *const page_names[PAGES] = { "início", "social", "jogos", "programas", "ajustes" };
+static const char *const page_names[PAGES] = { "início", "loja", "social", "jogos", "programas", "ajustes" };
 static Block blocks[PAGES][MAX_BLOCKS];
-static int block_count[PAGES], block_sel[PAGES] = { 3, 3, 3, 3, 0 }, block_page;
+static int block_count[PAGES], block_sel[PAGES] = { 3, 0, 3, 3, 3, 0 }, block_page;
 
 // o verde dos blocos, ou a cor de destaque de um tema da comunidade
 #define LEAF_TOP (skin[0] ? ACCENT : 0xFF1FA32A)
@@ -61,7 +61,7 @@ static void fix_block(int p)
 		;
 }
 
-// Monta as cinco páginas. Usa shown como rascunho: chamar antes de filter() pôr a lista da tela.
+// Monta as páginas. Usa shown como rascunho: chamar antes de filter() pôr a lista da tela.
 static void arrange_blocks(void)
 {
 	enum { BIG = 6 };
@@ -90,9 +90,9 @@ static void arrange_blocks(void)
 
 	enum { H = 148 };
 	int p = PAGE_HOME;
-	link_block(p, 0, 0, 196, H, LEAF, ICON_PAD, "Meus jogos", tab_count(4), TO_LIBRARY, 4);
-	link_block(p, 0, 156, 196, H, LEAF, ICON_STAR, "Favoritos", tab_count(2), TO_LIBRARY, 2);
-	link_block(p, 0, 312, 196, H, LEAF, ICON_CLOCK, "Recentes", tab_count(3), TO_LIBRARY, 3);
+	link_block(p, 0, 0, 196, H, LEAF, ICON_PAD, "Meus jogos", tab_count(ALL_GAMES), TO_LIBRARY, ALL_GAMES);
+	link_block(p, 0, 156, 196, H, LEAF, ICON_STAR, "Favoritos", tab_count(FAVORITES), TO_LIBRARY, FAVORITES);
+	link_block(p, 0, 312, 196, H, 0xFF2B7BD6, 0xFF134A94, ICON_BAG, "Loja", 0, TO_SHOP, TAB_ALL);
 	if (games[0] >= 0) {
 		item_block(p, 204, 0, 624, 304, games[0], 0);
 	} else {
@@ -104,6 +104,14 @@ static void arrange_blocks(void)
 	for (int i = 0; i < 3; i++)
 		item_block(p, 836, i * 156, 204, H, games[3 + i], 0);
 
+	p = PAGE_SHOP;
+	link_block(p, 0, 0, 624, PAGE_H, 0xFF2B7BD6, 0xFF0F3A78, ICON_BAG, "Loja", 0, TO_SHOP, TAB_ALL);
+	blocks[p][0].sub = "Ports, emuladores e temas para baixar";
+	link_block(p, 632, 0, 200, 226, LEAF, ICON_PAD, "Ports", 0, TO_SHOP, TAB_PORTS);
+	link_block(p, 840, 0, 200, 226, LEAF, ICON_CPU, "Emuladores", 0, TO_SHOP, TAB_EMULATORS);
+	link_block(p, 632, 234, 200, 226, 0xFF7A4FD0, 0xFF44237F, ICON_PALETTE, "Temas", 0, TO_SHOP, TAB_THEMES);
+	link_block(p, 840, 234, 200, 226, SLATE, ICON_CHECK_FULL, "Instalados", 0, TO_SHOP, TAB_MINE);
+
 	p = PAGE_SOCIAL;
 	link_block(p, 0, 0, 196, H, LEAF, ICON_USERS, "Amigos", 0, TO_COMMUNITY, CT_FRIENDS);
 	link_block(p, 0, 156, 196, H, LEAF, ICON_WIFI, "Jogar online", 0, TO_COMMUNITY, CT_SERVERS);
@@ -113,7 +121,7 @@ static void arrange_blocks(void)
 	link_block(p, 836, 0, 204, 460, SLATE, ICON_ROOMS, "Salas", 0, TO_COMMUNITY, CT_ROOMS);
 
 	p = PAGE_GAMES;
-	link_block(p, 0, 0, 196, H, LEAF, ICON_PAD, "Meus jogos", tab_count(4), TO_LIBRARY, 4);
+	link_block(p, 0, 0, 196, H, LEAF, ICON_PAD, "Meus jogos", tab_count(ALL_GAMES), TO_LIBRARY, ALL_GAMES);
 	link_block(p, 0, 156, 196, H, LEAF, ICON_DATABASE, "HD do Xbox", tab_count(ON_DISK), TO_LIBRARY, ON_DISK);
 	link_block(p, 0, 312, 196, H, LEAF, ICON_FOLDER, "Pendrive", tab_count(ON_STICK), TO_LIBRARY, ON_STICK);
 	for (int i = 0; i < 4; i++)
@@ -122,7 +130,7 @@ static void arrange_blocks(void)
 		add_block(p, (Block){ .kind = B_RANK, .item = tops[i], .x = 842, .y = 44 + i * 82, .w = 192, .h = 80, .name = items[tops[i]].name });
 
 	p = PAGE_PROGRAMS;
-	link_block(p, 0, 0, 196, H, LEAF, ICON_APPS, "Meus programas", tab_count(1), TO_LIBRARY, 1);
+	link_block(p, 0, 0, 196, H, LEAF, ICON_APPS, "Meus programas", tab_count(PROGRAMS), TO_LIBRARY, PROGRAMS);
 	link_block(p, 0, 156, 196, H, LEAF, ICON_FOLDER, "Arquivos", 0, TO_GO, GO_FILES);
 	link_block(p, 0, 312, 196, H, LEAF, ICON_DISC, "Copiar disco", 0, TO_GO, GO_DISC);
 	item_block(p, 204, 0, 624, 304, programs[0], 0);
@@ -426,26 +434,15 @@ static void library_blocks(void)
 	enum { STEP = 164, W = 156, H = 190 };
 	static float scroll, grow;
 	static int lit = -1;
-	static const char *const names[] = { "todos", "recentes", "favoritos", "programas", "HD do Xbox", "pendrive" };
 	const int n = selected < shown_count ? shown[selected] : -1;
 	grow = lit == n ? grow + (1 - grow) * 0.35f : 0;
 	lit = n;
 	blocks_floor(255);
 	ui_glow(640, 620, 900, 420, 0x30DCFFE0);
 	blocks_corner();
-	ui_text_sized(120, 22, UI_HUGE, 0.75f, WHITE, 0, tab == 1 ? "meus programas" : "meus jogos");
-	float x = 120;
-	for (int k = 0; k < CATALOG_TABS; k++) {
-		if (!catalog_tab_shown(k))
-			continue;
-		char line[32];
-		const bool on = catalog_tabs[k].tab == tab;
-		snprintf(line, sizeof line, "%s %d", names[k], tab_count(catalog_tabs[k].tab));
-		const float w = ui_text(x, 92, on ? UI_BOLD : UI_BODY, on ? WHITE : 0xBFFFFFFF, 0, line);
-		if (on)
-			ui_rect(x, 120, w, 4, skin[0] ? ACCENT : 0xFF35C241);
-		x += w + 28;
-	}
+	ui_text_sized(120, 22, UI_HUGE, 0.75f, WHITE, 0, tab == PROGRAMS ? "meus programas" : "meus jogos");
+	if (tab != PROGRAMS)
+		list_row(&(ListLook){ 38, 14, 4, 6, UI_BODY, WHITE, 0xBFFFFFFF, LEAF_LOW, WHITE, 0xFF101315, false }, 120, 90);
 	// a coluna escolhida e a vizinha de cada lado ficam na tela
 	const int column = selected / 2, columns = (shown_count + 1) / 2;
 	float want = scroll;
@@ -465,19 +462,19 @@ static void library_blocks(void)
 			const float s = pass ? 0.05f * grow : 0, w = W * (1 + s), h = H * (1 + s), px = cx - W * s / 2, py = cy - H * s / 2;
 			ui_shadow(px, py + (pass ? 14 : 4), w, h, 8, pass ? 40 : 12, pass ? 0xA0000000 : 0x58000000);
 			clean_tile(shown[i], px, py, w, h, 8, true);
-			if (pass)
+			if (pass && !on_lists)
 				ui_ring(px, py, w, h, 8, 0, 4, WHITE);
 		}
 	if (n < 0) {
 		nothing_here(640, 300);
-		blocks_hints((const Hint[]){ { "Y", "Procurar de novo" }, { "B", "Voltar" }, { "LB RB", "Listas" } }, 3);
+		blocks_hints((const Hint[]){ { "Y", "Procurar de novo" }, { "B", "Voltar" } }, 2);
 		return;
 	}
 	char line[96];
 	snprintf(line, sizeof line, "%s, %s", played(n), where_from(n));
 	ui_text(120, 556, UI_TITLE, WHITE, 1040, items[n].name);
 	ui_text(120, 602, UI_BODY, WHITE, 0, line);
-	blocks_hints((const Hint[]){ { "A", items[n].game ? "Jogar" : "Abrir" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "B", "Voltar" }, { "LB RB", "Listas" } }, 5);
+	blocks_hints((const Hint[]){ { "A", items[n].game ? "Jogar" : "Abrir" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "B", "Voltar" }, { "START", "Opções" } }, 5);
 }
 
 // ---- detalhes ----
@@ -494,9 +491,9 @@ static void details_blocks(int n)
 	ui_text_sized(120, 68, UI_HUGE, 0.82f, WHITE, 1040, items[n].name);
 	const bool star = find(favs, fav_count, items[n].path) >= 0;
 	const Block all[DETAIL_ITEMS] = {
-		{ .kind = B_LINK, .item = -1, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = ICON_PLAY, .name = items[n].game ? "Jogar" : "Abrir" },
+		{ .kind = B_LINK, .item = -1, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = ICON_PLAY, .name = detail_name(n, DETAIL_PLAY) },
 		{ .kind = B_LINK, .item = -1, .y = 156, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = star ? ICON_STAR_FULL : ICON_STAR,
-			.name = star ? "Tirar dos favoritos" : "Favoritar" },
+			.name = detail_name(n, DETAIL_STAR) },
 		{ .kind = B_LINK, .item = -1, .y = 312, .w = 196, .h = 148, .top = LEAF_TOP, .low = LEAF_LOW, .icon = ICON_PENCIL, .name = "Mudar o nome" },
 		{ .kind = B_LINK, .item = -1, .x = 204, .y = 312, .w = 202, .h = 148, .top = 0xFF39424A, .low = 0xFF20262B, .icon = ICON_PHOTO, .name = "Trocar a capa" },
 		{ .kind = B_LINK, .item = -1, .x = 414, .y = 312, .w = 203, .h = 148, .top = 0xFF39424A, .low = 0xFF20262B, .icon = ICON_DESKTOP, .name = "Trocar o fundo" },

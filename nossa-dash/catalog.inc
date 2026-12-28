@@ -6,35 +6,25 @@ typedef struct {
 	int tab, count, first[3]; // três aparecem empilhados
 } Pile;
 
-static int tops[MAX_TOP], top_count, top_sel;
+static int top_sel;
 static Pile piles[4];
 static int pile_count, pile_sel;
 static int detail_sel;
 static int detail_from; // tela que abriu os detalhes
-
-// Nestes estilos os programas ficam só na coleção e na aba deles.
-static bool programs_apart(void) { return APART; }
-
-// abas da biblioteca nestes estilos, na ordem da tela
-static const struct {
-	const char *name;
-	int tab;
-} catalog_tabs[] = { { "JOGOS", 4 }, { "RECENTES", 3 }, { "FAVORITOS", 2 }, { "PROGRAMAS", 1 }, { "HD DO XBOX", ON_DISK }, { "PENDRIVE", ON_STICK } };
-enum { CATALOG_TABS = sizeof catalog_tabs / sizeof catalog_tabs[0] };
 
 // Refaz os mais abertos e as coleções. Chamar quando a lista, os favoritos ou os recentes mudarem.
 static void arrange_catalog(void)
 {
 	top_count = rank_items(tops);
 	top_sel = top_sel < top_count ? top_sel : 0;
-	static const Pile all[] = { { .name = "Favoritos", .tab = 2 }, { .name = "HD do Xbox", .tab = ON_DISK }, { .name = "Pendrive", .tab = ON_STICK },
-		{ .name = "Recentes", .tab = 3 }, { .name = "Jogos", .tab = 4 }, { .name = "Programas", .tab = 1 } };
+	static const Pile all[] = { { .name = "Favoritos", .tab = FAVORITES }, { .name = "HD do Xbox", .tab = ON_DISK }, { .name = "Pendrive", .tab = ON_STICK },
+		{ .name = "Recentes", .tab = RECENTS }, { .name = "Jogos", .tab = ALL_GAMES }, { .name = "Programas", .tab = PROGRAMS } };
 	pile_count = 0;
 	// cabem quatro: a última vaga é dos programas, que não aparecem em mais nenhum lugar do início
-	const int last = tab_count(1) ? 3 : 4;
+	const int last = tab_count(PROGRAMS) ? 3 : 4;
 	bool used[MAX_ITEMS] = { 0 };
 	for (size_t k = 0; k < sizeof all / sizeof all[0]; k++) {
-		if (all[k].tab != 1 && pile_count >= last)
+		if (all[k].tab != PROGRAMS && pile_count >= last)
 			continue;
 		Pile p = all[k];
 		for (int i = 0; i < count; i++)
@@ -61,7 +51,7 @@ static void arrange_catalog(void)
 // o nome no singular do que há na coleção
 static const char *pile_kind(const Pile *p)
 {
-	return p->tab == 1 ? "programa" : "jogo";
+	return p->tab == PROGRAMS ? "programa" : "jogo";
 }
 
 static int rank_of(int n)
@@ -73,7 +63,7 @@ static int rank_of(int n)
 }
 
 // o item em destaque na tela inicial, ou -1
-static int catalog_item(void)
+static int home_item(void)
 {
 	if (zone == Z_TOP && top_sel < top_count)
 		return tops[top_sel];
@@ -283,27 +273,36 @@ static void draw_piles(float y)
 	}
 }
 
-// sem nenhum jogo, sobram as coleções (os programas)
-static void catalog_zone(void)
+static bool row_shown(int z)
 {
-	if (!shown_count && pile_count)
-		zone = Z_PILES;
+	return z == Z_GAMES ? home_count() > 0 : z == Z_PLAY ? selected < shown_count : z == Z_TOP ? top_count > 0 : z == Z_PILES ? pile_count > 0 : true;
+}
+
+// Se a fileira escolhida ficou vazia, passa para outra: os jogos, as coleções (dos programas) ou os atalhos.
+static void fix_zone(void)
+{
+	if (row_shown(zone))
+		return;
+	zone = row_shown(Z_GAMES) ? Z_GAMES : STYLE == STYLE_CATALOG && pile_count ? Z_PILES : Z_KEYS;
+	card = 0;
 }
 
 static void home_catalog(void)
 {
-	catalog_zone();
 	static float down; // 0: parte de cima; 1: parte de baixo
 	const bool low = zone == Z_TOP || zone == Z_PILES;
 	down += ((low ? 1 : 0) - down) * 0.2f;
 	if (down < 0.003f || down > 0.997f)
 		down = low ? 1 : 0;
-	const int n = catalog_item();
+	const int n = home_item();
 	const uint32_t mood = catalog_scene(n, mix(1040, 800, down), mix(230, 30, down), 220);
 	steam_corner();
+	const float seen = 1 - down * 3; // os atalhos e os botões somem antes de a fila passar
+	if (seen > 0)
+		door_bar(48, 22, 38, 0x24FFFFFF, seen);
 	if (n < 0) {
 		nothing_here(640, 300);
-		hints((const Hint[]){ { "Y", "ATUALIZAR" } }, 1, "MENU");
+		hints((const Hint[]){ { "Y", "ATUALIZAR" }, { "A", "ABRIR" } }, 2, "MENU");
 		return;
 	}
 	if (zone == Z_PILES) {
@@ -316,7 +315,6 @@ static void home_catalog(void)
 	} else {
 		game_head(n, down);
 	}
-	const float seen = 1 - down * 3; // os botões somem antes de a fila passar
 	if (seen > 0) {
 		const char *go = items[n].game ? "Jogar" : "Abrir";
 		const float w = ui_width(UI_BOLD, go) + 72, x = 60 + w;
@@ -346,7 +344,7 @@ static void home_catalog(void)
 		const int main_one = shown[selected];
 		ui_shadow(48, 398 - up, 360, 202, 5, 34, 0xB0000000);
 		card_art(main_one, 48, 384 - up, 360, 202, 5);
-		ui_ring(48, 384 - up, 360, 202, 5, 0, 4, zone == Z_PLAY ? 0x80FFFFFF : WHITE);
+		ui_ring(48, 384 - up, 360, 202, 5, 0, 4, zone == Z_GAMES ? WHITE : 0x80FFFFFF);
 	}
 	if (top_count) {
 		ui_text(48, 202 + lower, UI_BOLD, WHITE, 0, top_count < MAX_TOP ? "Seus mais abertos" : "Seus 10 mais abertos");
@@ -358,19 +356,14 @@ static void home_catalog(void)
 		draw_piles(y + 36);
 	}
 	ui_noclip();
-	if (zone == Z_PILES)
-		hints((const Hint[]){ { "Y", "ATUALIZAR" }, { "A", "ABRIR" } }, 2, "MENU");
+	if (zone == Z_PILES || zone == Z_KEYS)
+		hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "A", "ABRIR" } }, 2, "MENU");
 	else
-		hints((const Hint[]){ { "Y", "ATUALIZAR" }, { "X", "FAVORITO" },
-			{ "A", zone == Z_PLAY && card ? "DETALHES" : items[n].game ? "JOGAR" : "ABRIR" } }, 3, "MENU");
+		hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "X", "FAVORITO" }, { "Y", "DETALHES" },
+			{ "A", zone == Z_PLAY && card ? "DETALHES" : items[n].game ? "JOGAR" : "ABRIR" } }, 4, "MENU");
 }
 
 // ---- biblioteca: parede de capas, com o escolhido num cartão por cima ----
-
-static bool catalog_tab_shown(int k)
-{
-	return !k || catalog_tabs[k].tab == tab || tab_count(catalog_tabs[k].tab);
-}
 
 static void library_catalog(void)
 {
@@ -382,19 +375,10 @@ static void library_catalog(void)
 		scene_change(n);
 	const uint32_t mood = mood_now(n);
 	ui_rect(0, 0, 1280, 720, mood);
-	poster(48, 27, UI_POSTER_SMALL, 1, 300, "Biblioteca");
-	float x = 48 + ui_width(UI_POSTER_SMALL, "BIBLIOTECA") + 34;
-	for (int k = 0; k < CATALOG_TABS; k++) {
-		if (!catalog_tab_shown(k))
-			continue;
-		char line[32];
-		const bool on = catalog_tabs[k].tab == tab;
-		snprintf(line, sizeof line, "%s %d", catalog_tabs[k].name, tab_count(catalog_tabs[k].tab));
-		const float w = ui_text(x, 35, UI_TINY, on ? WHITE : 0xFFC3C8CE, 0, line);
-		if (on)
-			ui_rect(x, 59, w, 3, ACCENT);
-		x += w + 24;
-	}
+	const char *title = tab == PROGRAMS ? "PROGRAMAS" : "BIBLIOTECA";
+	poster(48, 27, UI_POSTER_SMALL, 1, 300, title);
+	if (tab != PROGRAMS)
+		list_row(&(ListLook){ 32, 12, 2, 4, UI_TINY, WHITE, 0xFFC3C8CE, 0x33FFFFFF, WHITE, 0xFF0A0F14, true }, 48 + ui_width(UI_POSTER_SMALL, title) + 22, 27);
 	steam_corner();
 
 	const int row = selected / g->columns, rows = (shown_count + g->columns - 1) / g->columns;
@@ -426,7 +410,8 @@ static void library_catalog(void)
 		ui_round(cx, cy, w, h, 6, mood, mood);
 		card_art(n, cx, cy, w, 215, 6);
 		ui_rect(cx, cy + 209, w, 7, mood); // cobre os cantos redondos de baixo da imagem
-		ui_ring(cx, cy, w, h, 6, 0, 4, WHITE);
+		if (!on_lists)
+			ui_ring(cx, cy, w, h, 6, 0, 4, WHITE);
 		poster(cx + 18, cy + 228, UI_POSTER_SMALL, 0.675f, w - 36, items[n].name);
 		char line[64];
 		const int d = drive_of(items[n].path);
@@ -440,7 +425,7 @@ static void library_catalog(void)
 		ui_icon(ICON_PLAY, cx + w - 50, cy + h - 51, 22, 0xFF0A0F14);
 	}
 	ui_noclip();
-	hints((const Hint[]){ { "LB RB", "ABAS" }, { "START", "DETALHES" }, { "X", "FAVORITO" }, { "B", "VOLTAR" },
+	hints((const Hint[]){ { "LB RB", "TROCAR DE ÁREA" }, { "Y", "DETALHES" }, { "X", "FAVORITO" }, { "B", "VOLTAR" },
 		{ "A", n >= 0 && !items[n].game ? "ABRIR" : "JOGAR" } }, 5, NULL);
 	hint(48, 695, &(Hint){ "BACK", "MENU" });
 }
@@ -449,24 +434,29 @@ static void library_catalog(void)
 
 enum { DETAIL_PLAY, DETAIL_STAR, DETAIL_NAME, DETAIL_COVER, DETAIL_BANNER, DETAIL_MORE, DETAIL_ITEMS };
 
+static const UiIcon detail_icons[DETAIL_ITEMS] = { ICON_PLAY, ICON_STAR, ICON_PENCIL, ICON_PHOTO, ICON_DESKTOP, ICON_DOTS };
+
+static const char *detail_name(int n, int i)
+{
+	static const char *const names[DETAIL_ITEMS] = { "Jogar", "Favoritar", "Mudar o nome", "Trocar a capa", "Trocar o fundo", "Mais opções" };
+	return i == DETAIL_PLAY && !items[n].game ? "Abrir" : i == DETAIL_STAR && find(favs, fav_count, items[n].path) >= 0 ? "Tirar dos favoritos" : names[i];
+}
+
 static void details_catalog(int n, bool from_library)
 {
 	catalog_scene(n, 1040, 60, 460);
 	steam_corner();
 	ui_icon(ICON_BACK, 48, 28, 22, WHITE);
-	ui_text(80, 31, UI_TINY, WHITE, 0, from_library ? "BIBLIOTECA" : "VOLTAR A JOGAR");
+	ui_text(80, 31, UI_TINY, WHITE, 0, !from_library ? "INÍCIO" : tab == PROGRAMS ? "PROGRAMAS" : "BIBLIOTECA");
 	game_head(n, 0);
-	const char *const names[DETAIL_ITEMS] = { items[n].game ? "Jogar" : "Abrir",
-		find(favs, fav_count, items[n].path) >= 0 ? "Tirar dos favoritos" : "Favoritar", "Mudar o nome", "Trocar a capa", "Trocar o fundo", "Mais opções" };
-	static const UiIcon icons[DETAIL_ITEMS] = { ICON_PLAY, ICON_STAR, ICON_KEYBOARD, ICON_PHOTO, ICON_DESKTOP, ICON_DOTS };
 	for (int i = 0; i < DETAIL_ITEMS; i++) {
 		const float y = 255 + i * 58;
 		const bool lit = i == detail_sel;
 		if (lit)
 			ui_round(48, y, 340, 52, 4, WHITE, WHITE);
 		const uint32_t ink = lit ? 0xFF0A0F14 : WHITE;
-		ui_icon(i == DETAIL_STAR && find(favs, fav_count, items[n].path) >= 0 ? ICON_STAR_FULL : icons[i], 66, y + 15, 22, ink);
-		ui_text(102, y + 15, UI_BOLD, ink, 270, names[i]);
+		ui_icon(i == DETAIL_STAR && find(favs, fav_count, items[n].path) >= 0 ? ICON_STAR_FULL : detail_icons[i], 66, y + 15, 22, ink);
+		ui_text(102, y + 15, UI_BOLD, ink, 270, detail_name(n, i));
 	}
 	int at = 0;
 	for (int i = 0; i < SHOTS && at < 4 && still >= 8; i++) {

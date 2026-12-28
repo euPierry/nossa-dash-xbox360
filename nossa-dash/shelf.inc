@@ -40,14 +40,14 @@ static void wide_title(float x, float mid, float size, float max, uint32_t argb,
 	ui_text_sized(center ? x - real / 2 : x, mid - 33 * size * fit, UI_WIDE, size * fit, argb, max + 2, s);
 }
 
-// on: 0 Início, 1 Estante inteira, 2 Programas; -1 só o canto direito
-static void shelf_top(int on, float y)
+// as áreas à esquerda e o relógio à direita; only_corner: só o canto direito
+static void shelf_top(bool only_corner, float y)
 {
-	static const char *const names[] = { "Início", "Estante inteira", "Programas" };
 	float x = 48;
-	for (int i = 0; i < 3 && on >= 0; i++) {
-		const float w = ui_text(x, y + 6, i == on ? UI_BOLD : UI_BODY, WHITE, 0, names[i]);
-		if (i == on)
+	for (int i = 0; i < AREAS && !only_corner; i++) {
+		const bool on = i == area_now();
+		const float w = ui_text(x, y + 6, on ? UI_BOLD : UI_BODY, WHITE, 0, areas[i].name);
+		if (on)
 			ui_rect(x, y + 34, w, 4, WHITE);
 		x += w + 26;
 	}
@@ -147,8 +147,59 @@ static void spine(int n, float x)
 	ui_hgradient(x + 38, 302, 8, 304, 0x00000000, 0x66000000);
 }
 
+// As caixas brancas de uma página: programas ou atalhos.
+static void white_box(float x, float up, bool lit, int item, UiIcon icon, const char *name)
+{
+	const float y = 246 - up, h = 258 + up;
+	ui_shadow(x, y + (lit ? 18 : 8), 212, h, 6, lit ? 40 : 16, lit ? 0x99000000 : 0x73000000);
+	if (item >= 0 && has_art(item)) {
+		clean_tile(item, x, y, 212, h, 6, false);
+	} else {
+		ui_round(x, y, 212, h, 6, lit ? WHITE : 0xFFF3F3F1, lit ? WHITE : 0xFFF3F3F1);
+		ui_icon(icon, x + 54, y + (h - 112) / 2 - 14, 112, 0xFF23282D);
+		ui_text(x + 24, y + h - 44, UI_HEAD, 0xFF23282D, 176, name);
+	}
+	ui_round(x, y, 9, h, 4, 0xFFA9B1B8, 0xFFA9B1B8);
+	if (lit)
+		ui_ring(x, y, 212, h, 6, 0, 4, WHITE);
+}
+
+static void doors_shelf(void)
+{
+	enum { STEP = 236 };
+	static const uint32_t walls[HOME_PAGES] = { 0, 0xFF2F6BB0, 0xFF7A4B8F, PROGRAM_WALL };
+	static float scroll, grow;
+	static int was = -1, page = -1;
+	int n;
+	const Door *doors = page_doors(&n);
+	const int at = door_sel[home_page];
+	const uint32_t wall = wall_now(walls[home_page]);
+	grow = was == at && page == home_page ? grow + (1 - grow) * 0.3f : 0;
+	const float want = at > 4 ? at - 4 : 0;
+	scroll = page == home_page ? scroll + (want - scroll) * 0.3f : want;
+	was = at;
+	page = home_page;
+	ui_rect(0, 0, 1280, 720, wall);
+	ui_glow(164 + (at - scroll) * STEP, 303, 760, 460, 0x42FFFFFF);
+	shelf_top(false, 30);
+	wide_title(48, 142, 1.16f, 1184, WHITE, false, areas[area_now()].name);
+	for (int i = 0; i < n; i++) {
+		const float x = 58 + (i - scroll) * STEP;
+		if (x > -230 && x < 1290)
+			white_box(x, i == at ? 32 * grow : 0, i == at, -1, doors[i].icon, doors[i].name);
+	}
+	board(504, 216, shade(wall, 0.72f));
+	ui_text(58, 540, UI_HEAD, WHITE, 1160, doors[at].name);
+	ui_text(58, 574, UI_BODY, WHITE, 1160, doors[at].sub);
+	shelf_hints(652, (const Hint[]){ { "LB RB", "Trocar de área" }, { "B", "Voltar" }, { "A", "Abrir" } }, 3);
+}
+
 static void home_shelf(void)
 {
+	if (home_page) {
+		doors_shelf();
+		return;
+	}
 	static const char *const next_names[] = { "os recentes", "os favoritos", "os mais abertos" };
 	fix_panel_list();
 	const int n = selected < shown_count ? shown[selected] : -1;
@@ -156,7 +207,7 @@ static void home_shelf(void)
 	ui_rect(0, 0, 1280, 720, wall);
 	ui_gradient(0, 0, 1280, 242, 0x38000000, 0x00000000);
 	ui_glow(640, 303, 760, 520, 0x50FFFFFF);
-	shelf_top(0, 30);
+	shelf_top(false, 30);
 	if (n >= 0) {
 		wide_title(640, 173, 1.36f, 1184, WHITE, true, items[n].name);
 		// as lombadas dos dois lados andam junto com a troca
@@ -218,7 +269,7 @@ static const char *initial(char out[8], int n)
 
 static void boxes_shelf(uint32_t wall)
 {
-	enum { COLUMNS = 8, STEP = 190 };
+	enum { COLUMNS = 8, STEP = 172, TOP = 302, W = 116, H = 141 };
 	static float scroll, grow;
 	static int was = -1;
 	grow = was == selected ? grow + (1 - grow) * 0.3f : 0;
@@ -232,15 +283,15 @@ static void boxes_shelf(uint32_t wall)
 	scroll += (want - scroll) * 0.3f;
 	if (scroll - want < 0.5f && want - scroll < 0.5f)
 		scroll = want;
-	ui_clip(0, 66, 1280, 610);
+	ui_clip(0, 112, 1280, 564);
 	for (int r = 0; r < rows || r < 3; r++) {
-		const float y = 268 + r * STEP - scroll;
-		if (y < 60 || y > 860)
+		const float y = TOP + r * STEP - scroll;
+		if (y < 90 || y > 860)
 			continue;
 		board(y, 26, shade(wall, 0.72f));
 		const int first = r * COLUMNS, last = first + COLUMNS <= shown_count ? first + COLUMNS - 1 : shown_count - 1;
-		// de que letra a que letra, menos nos recentes, que não estão em ordem
-		if (first < shown_count && tab != 3) {
+		// de que letra a que letra, menos nas listas que não estão em ordem
+		if (first < shown_count && tab != RECENTS && tab != RANKED) {
 			char a[8], b[8], line[24];
 			snprintf(line, sizeof line, "%s a %s", initial(a, shown[first]), initial(b, shown[last]));
 			ui_text(48, y + 5, UI_SMALLB, WHITE, 0, line);
@@ -250,21 +301,21 @@ static void boxes_shelf(uint32_t wall)
 		for (int i = 0; i < shown_count; i++) {
 			if ((i == selected) != (pass == 1))
 				continue;
-			const float s = pass ? 1 + 0.258f * grow : 1, w = 124 * s, h = 151 * s;
-			const float x = 58 + i % COLUMNS * 148 - (w - 124) / 2, y = 268 + i / COLUMNS * STEP - scroll - h + (pass ? 4 : 0);
+			const float s = pass ? 1 + 0.258f * grow : 1, w = W * s, h = H * s;
+			const float x = 58 + i % COLUMNS * 148 - (w - W) / 2, y = TOP + i / COLUMNS * STEP - scroll - h + (pass ? 4 : 0);
 			if (y > 720 || y + h < 60)
 				continue;
 			ui_shadow(x, y + (pass ? 16 : 6), w, h, 5, pass ? 40 : 12, pass ? 0xB0000000 : 0x73000000);
 			clean_tile(shown[i], x, y, w, h, 5, !pass);
 			ui_hgradient(x + 1, y + 4, 5, h - 8, 0x8CFFFFFF, 0x0DFFFFFF);
-			if (pass)
+			if (pass && !on_lists)
 				ui_ring(x, y, w, h, 5, 0, 4, WHITE);
 		}
 	ui_noclip();
 	const int n = shown[selected];
-	float x = 58 + selected % COLUMNS * 148 - 72, y = 276 + row * STEP - scroll;
+	float x = 58 + selected % COLUMNS * 148 - 72, y = TOP + 8 + row * STEP - scroll;
 	x = x < 48 ? 48 : x > 932 ? 932 : x;
-	y = y > 618 ? 618 : y;
+	y = y > 620 ? 620 : y;
 	ui_shadow(x, y + 7, 300, 54, 4, 20, 0x80000000);
 	ui_round(x, y, 300, 54, 4, WHITE, WHITE);
 	const bool star = find(favs, fav_count, items[n].path) >= 0;
@@ -291,22 +342,9 @@ static void programs_shelf(void)
 	scroll += (want - scroll) * 0.3f;
 	wide_title(48, 142, 1.16f, 1184, WHITE, false, "Programas");
 	for (int i = 0; i < shown_count; i++) {
-		const float x = 58 + (i - scroll) * STEP, up = i == selected ? 32 * grow : 0, y = 246 - up, h = 258 + up;
-		if (x < -230 || x > 1290)
-			continue;
-		const int n = shown[i];
-		const bool lit = i == selected;
-		ui_shadow(x, y + (lit ? 18 : 8), 212, h, 6, lit ? 40 : 16, lit ? 0x99000000 : 0x73000000);
-		if (has_art(n)) {
-			clean_tile(n, x, y, 212, h, 6, false);
-		} else {
-			ui_round(x, y, 212, h, 6, lit ? WHITE : 0xFFF3F3F1, lit ? WHITE : 0xFFF3F3F1);
-			ui_icon(item_icon(n), x + 54, y + (h - 112) / 2 - 14, 112, 0xFF23282D);
-			ui_text(x + 24, y + h - 44, UI_HEAD, 0xFF23282D, 176, items[n].name);
-		}
-		ui_round(x, y, 9, h, 4, 0xFFA9B1B8, 0xFFA9B1B8);
-		if (lit)
-			ui_ring(x, y, 212, h, 6, 0, 4, WHITE);
+		const float x = 58 + (i - scroll) * STEP;
+		if (x > -230 && x < 1290)
+			white_box(x, i == selected ? 32 * grow : 0, i == selected, shown[i], item_icon(shown[i]), items[shown[i]].name);
 	}
 	board(504, 216, 0xFF3F474E);
 	play_label(shown[selected], 58, 536);
@@ -318,9 +356,8 @@ static void programs_shelf(void)
 
 static void library_shelf(void)
 {
-	static const char *const names[] = { "Todos", "Recentes", "Favoritos", "Programas", "HD do Xbox", "Pendrive" };
 	const int n = selected < shown_count ? shown[selected] : -1;
-	const bool programs = tab == 1;
+	const bool programs = tab == PROGRAMS;
 	const uint32_t wall = wall_now(programs || n < 0 ? PROGRAM_WALL : box_colour(n));
 	still++;
 	if (n >= 0)
@@ -328,32 +365,24 @@ static void library_shelf(void)
 	if (programs) {
 		ui_rect(0, 0, 1280, 720, wall);
 		ui_glow(256 + selected % 5 * 200, 303, 760, 460, 0x42FFFFFF);
-		shelf_top(2, 30);
+		shelf_top(false, 30);
 	} else {
 		ui_rect(0, 0, 1280, 720, shade(wall, 0.72f));
 		ui_gradient(0, 0, 1280, 288, 0x59000000, 0x1F000000);
 		ui_gradient(0, 288, 1280, 432, 0x1F000000, 0x59000000);
 	}
 	if (n < 0) {
-		shelf_top(programs ? 2 : 1, programs ? 30 : 24);
+		if (!programs)
+			shelf_top(false, 24);
 		nothing_here(640, 300);
 	} else if (programs) {
 		programs_shelf();
 	} else {
 		boxes_shelf(wall);
-		shelf_top(1, 24);
+		shelf_top(false, 24);
 	}
-	if (!programs) {
-		float x = 48;
-		for (int k = 0; k < CATALOG_TABS; k++) {
-			const int t = catalog_tabs[k].tab;
-			if (t == 1 || !catalog_tab_shown(k))
-				continue;
-			char line[32];
-			snprintf(line, sizeof line, "%s %d", names[k], tab_count(t));
-			x += ui_text(x, 685, t == tab ? UI_BOLD : UI_BODY, t == tab ? WHITE : 0xCCFFFFFF, 0, line) + 22;
-		}
-	}
+	if (!programs)
+		list_row(&(ListLook){ 34, 12, 4, 4, UI_BODY, WHITE, 0xCCFFFFFF, 0x33FFFFFF, WHITE, SHELF_INK, false }, 48 - 12, 72);
 	const float y = programs ? 652 : 682;
 	if (n < 0)
 		shelf_hints(y, (const Hint[]){ { "Y", "Procurar de novo" }, { "B", "Voltar" } }, 2);
@@ -370,9 +399,9 @@ static void details_shelf(int n, bool from_library)
 	scene_change(n);
 	ui_rect(0, 0, 1280, 720, wall);
 	ui_glow(538, 331, 900, 640, 0x48FFFFFF);
-	shelf_top(-1, 24);
+	shelf_top(true, 24);
 	ui_icon(ICON_BACK, 48, 28, 24, WHITE);
-	ui_text(82, 30, UI_BOLD, WHITE, 0, !from_library ? "Prateleira" : tab == 1 ? "Programas" : "Estante inteira");
+	ui_text(82, 30, UI_BOLD, WHITE, 0, !from_library ? "Prateleira" : tab == PROGRAMS ? "Programas" : "Biblioteca");
 	ui_shadow(48, 106, 868, 566, 14, 60, 0x8C000000);
 	ui_round(48, 78, 868, 566, 14, dark, dark);
 	ui_border(48, 78, 868, 566, 14, 2, 0x38FFFFFF);
@@ -387,16 +416,13 @@ static void details_shelf(int n, bool from_library)
 	if (first)
 		fill_image(&first->texture, (float)first->width / first->height, false, 64, 94, 398, 186, 4, fade(WHITE, (still - 8) / 14.0f));
 	wide_title(82, 315, 0.45f, 362, SHELF_INK, false, items[n].name);
-	const char *const names[DETAIL_ITEMS] = { items[n].game ? "Jogar" : "Abrir", star ? "Tirar dos favoritos" : "Favoritar", "Mudar o nome",
-		"Trocar a capa", "Trocar o fundo", "Mais opções" };
-	const UiIcon icons[DETAIL_ITEMS] = { ICON_PLAY, star ? ICON_STAR_FULL : ICON_STAR, ICON_PENCIL, ICON_PHOTO, ICON_DESKTOP, ICON_DOTS };
 	for (int i = 0; i < DETAIL_ITEMS; i++) {
 		const float y = 345 + i * 46;
 		const bool lit = i == detail_sel;
 		if (lit)
 			ui_round(78, y, 370, 46, 4, c, c);
-		ui_icon(icons[i], 92, y + 12, 22, lit ? WHITE : SHELF_INK);
-		ui_text(128, y + 12, UI_BOLD, lit ? WHITE : SHELF_INK, 310, names[i]);
+		ui_icon(i == DETAIL_STAR && star ? ICON_STAR_FULL : detail_icons[i], 92, y + 12, 22, lit ? WHITE : SHELF_INK);
+		ui_text(128, y + 12, UI_BOLD, lit ? WHITE : SHELF_INK, 310, detail_name(n, i));
 	}
 
 	// o disco no lugar dele

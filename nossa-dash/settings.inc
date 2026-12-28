@@ -98,7 +98,7 @@ static void build_rows(void)
 		add_row(ROW_LINK, DO_HIDDEN, hidden_count ? ICON_EYE : ICON_HIDE, "Mostrar itens ocultos", hidden_count ? line : "Nada escondido", "");
 		snprintf(line, sizeof line, "%s%s", folder_count ? folders[0] : "Hdd1\\Games", folder_count > 1 ? " e outras" : "");
 		add_row(ROW_LINK, DO_FOLDERS, ICON_FOLDER, "Pastas de jogos", line, "");
-		snprintf(line, sizeof line, "%d jogos e %d programas", tab_count(0), tab_count(1));
+		snprintf(line, sizeof line, "%d jogos e %d programas", tab_count(ALL_GAMES), tab_count(PROGRAMS));
 		add_row(ROW_LINK, DO_RESCAN, ICON_REFRESH, "Procurar jogos de novo", scan_busy ? "Procurando..." : line, "");
 	} else if (section == SEC_PROFILES) {
 		add_switch(DO_ASK, ICON_POWER, "Perguntar ao ligar", "Escolha quem vai jogar toda vez que ligar o Xbox", ask_profile);
@@ -567,20 +567,20 @@ static void draw_settings(void)
 
 static int menu_sel;
 static float menu_slide;
-static const char *const menu_items[] = { "Início", "Biblioteca", "Comunidade", "Loja", "Copiar disco", "Arquivos", "Rede e FTP",
+static const char *const menu_items[] = { "Início", "Biblioteca", "Programas", "Loja", "Comunidade", "Copiar disco", "Arquivos", "Rede e FTP",
 	"Controles e Bluetooth", "Trocar de perfil", "Configurações", "Energia" };
-static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DOWNLOAD, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
+static const UiIcon menu_icons[] = { ICON_HOME, ICON_GRID, ICON_APPS, ICON_BAG, ICON_USERS, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_USER, ICON_GEAR, ICON_POWER };
 static const UiIcon option_icons[] = { ICON_PLAY, ICON_STAR, ICON_GEAR, ICON_HIDE, ICON_CLOSE };
 static const char *const power_items[] = { "Desligar", "Reiniciar", "Cancelar" };
 static const UiIcon power_icons[] = { ICON_POWER, ICON_REFRESH, ICON_CLOSE };
-enum { MENU_ITEMS = 11, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
+enum { MENU_ITEMS = 12, OPTION_ITEMS = 5, POWER_ITEMS = 3, EDIT_ITEMS = 6 };
 
 // SteamOS: coluna à esquerda. PS5: coluna à direita. Tahoe, Xbox e Switch: painel no centro.
 static void draw_panel(const char *title, const char *const *names, const UiIcon *icons, int n)
 {
 	const bool side = STEAMY || STYLE == STYLE_PS5;
 	// com mais de dez itens as linhas ficam mais juntas, para caber na altura da tela
-	const float step = n > 10 ? 50 : 56, tall = step - 4, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
+	const float step = n > 11 ? 47 : n > 10 ? 50 : 56, tall = step - 4, w = side ? 380 : 440, h = side ? 720 : 98 + n * step + 22;
 	const float open = 1 - menu_slide;
 	const float x = STEAMY ? -menu_slide * w : STYLE == STYLE_PS5 ? 1280 - w * open : (1280 - w) / 2;
 	const float y = side ? 0 : (720 - h) / 2 - 10 + menu_slide * 24;

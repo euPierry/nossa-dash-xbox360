@@ -1,0 +1,5 @@
+nome Menta
+autor Nossa Dash
+descricao O Tahoe em verde claro, com papel de parede próprio.
+base tahoe
+cores FF4FC49A FF0B2A20 FF2C5747 66FFFFFF 1A0B2A20 FF0E9F6E FFE6F8F0

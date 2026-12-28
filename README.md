@@ -9,6 +9,8 @@ Funciona com desbloqueio por **exploit** (Bad Update, ABadAvatar), **RGH** ou **
 **[📖 Como instalar, passo a passo](docs/TUTORIAL.md)** ·
 **[✨ Novidades da 0.3](#novidades-da-03)**
 
+Tem também uma versão para **Nintendo DS**, em testes: [nossa-dash-ds](nossa-dash-ds/README.md).
+
 ## Estilos
 
 | Tahoe | SteamOS |

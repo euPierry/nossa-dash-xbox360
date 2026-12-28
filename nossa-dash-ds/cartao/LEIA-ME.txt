@@ -1,0 +1,50 @@
+NOSSA DASH 0.3 PARA NINTENDO DS
+===============================
+
+O QUE PRECISA
+- Um DS ou DS Lite com um flashcard que aceite programas feitos em casa (DLDI). No DSi e no 3DS não foi testada.
+- O cartão SD do flashcard em FAT32 ou FAT16.
+
+INSTALAR
+1. Copie tudo o que está nesta pasta para a raiz do cartão SD. Não apague os arquivos do sistema do flashcard.
+2. Seus jogos podem ficar em qualquer pasta de fora, como Jogos. A dash procura sozinha.
+3. No Windows, com o cartão no computador, abra o "Baixar capas.bat". Ele baixa o nds-bootstrap, o programa
+   gratuito que abre os jogos, e também os fundos e as capturas de tela de cada jogo.
+   No Mac e no Linux: pip install pillow   e depois   python3 NossaDash/sistema/baixar-capas.py
+4. Ponha o cartão no flashcard, ligue o DS e abra o nossa-dash.nds no menu do flashcard.
+
+SEM O "BAIXAR CAPAS"
+- nds-bootstrap: baixe o .zip em https://github.com/DS-Homebrew/nds-bootstrap/releases e copie o arquivo
+  nds-bootstrap-release.nds para a pasta _nds do cartão.
+- As capas já vêm prontas. Só os fundos e as capturas de tela ficam de fora.
+
+ESCOLHER AS CAPAS
+- As capas de DS já vêm no cartão, e a de cada jogo aparece sozinha.
+- Para trocar, escolha o jogo, aperte START, entre em Editar e depois em Capas prontas. X procura pelo nome, Y mostra
+  todas e A usa a escolhida.
+- A pasta Capas é sua: copie para ela qualquer imagem JPG ou PNG de até 640 x 512 e escolha em Editar, Capa do cartão.
+- "Voltar ao original", no mesmo lugar, desfaz.
+- Se a imagem tiver o mesmo nome do arquivo do jogo, a dash usa ela sozinha.
+
+CAPAS POR WI-FI, COM UM RASPBERRY PI (EM TESTES)
+- O DS só entra em redes antigas, sem senha. O Raspberry cria uma rede assim, chamada NossaDash, que só serve para as
+  capas: por ela ninguém chega na internet nem na sua rede de casa.
+- O Raspberry precisa estar ligado no roteador com cabo de rede, ou ter um segundo adaptador Wi-Fi.
+- Copie a pasta NossaDash do cartão para o Raspberry e rode nela:   sudo sh raspberry/instalar.sh
+  Para desfazer:   sudo sh raspberry/instalar.sh remover
+- No DS: START na tela de início, Capas por Wi-Fi. Ele busca o que falta de cada jogo e volta para a dash.
+- As imagens que você puser na pasta "capas" do Raspberry vão para a pasta Capas do cartão.
+
+BOTÕES
+- Direcional e A: escolher e abrir          - B: voltar
+- L e R: trocar de área                     - X: favorito
+- Y: detalhes do jogo                       - START: menu
+- SELECT: atalhos                           - Caneta: tocar em qualquer coisa da tela de baixo
+
+BOM SABER
+- Os jogos salvam num arquivo .sav ao lado do jogo. Se o seu flashcard já criou um (Jogo.sav ou Jogo.nds.sav), a dash
+  continua dele. O formato costuma ser o mesmo, mas guarde uma cópia dos seus antes de abrir por aqui.
+- Os programas feitos em casa voltam para a dash quando terminam. Para sair de um jogo, desligue o DS ou use o
+  menu do nds-bootstrap (L + baixo + SELECT).
+- A primeira vez que uma imagem aparece demora um pouco. Depois ela fica pronta no cartão.
+- O jogo de GBA na entrada de baixo do DS e do DS Lite pode ser copiado para o cartão, na pasta GBA.

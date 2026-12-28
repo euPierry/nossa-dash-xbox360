@@ -1,0 +1,35 @@
+# Compila a Nossa Dash para Nintendo DS e guarda a pasta pronta para copiar para o cartão SD.
+name: ds
+
+on:
+  push:
+    paths: ['nossa-dash-ds/**', '.github/workflows/ds.yml']
+  pull_request:
+    paths: ['nossa-dash-ds/**', '.github/workflows/ds.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar
+        run: nossa-dash-ds/compilar.sh
+      - name: Ensaio no PC (abre as telas e passeia por elas)
+        run: |
+          cd nossa-dash-ds
+          sh pc/compilar.sh ensaio
+          mkdir -p /tmp/cartao/Jogos
+          ./ensaio /tmp/cartao A A A A A R START B L START DOWN DOWN DOWN A DOWN X B B SELECT B
+      - name: Montar a pasta do cartão
+        run: nossa-dash-ds/pacote.sh pacote
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nossa-dash-ds
+          path: pacote
+          if-no-files-found: error

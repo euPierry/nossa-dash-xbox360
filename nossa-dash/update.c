@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
@@ -15,7 +16,7 @@
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "psa/crypto.h"
-#include "roots.inc"
+#include "tls.h"
 #include "work.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -24,11 +25,16 @@
 #define SHEET "atualizar.txt"
 #define FRESH "game:\\dash-nova.xex"
 #define OLD "game:\\dash-anterior.xex"
+#define PROGRAM "game:\\dash.xex"
+// Ensaio do aviso sem publicar versão: uma linha com outro endereço do GitHub, terminado em /. Some depois de instalar.
+#define TRIAL "game:\\teste-url.txt"
 
-enum { MAX_PROGRAM = 32 * 1024 * 1024, HEAD_BYTES = 16 * 1024, URL_BYTES = 2048, HOPS = 6, WAIT_MS = 15000, STACK_BYTES = 256 * 1024 };
+enum { MAX_PROGRAM = 32 * 1024 * 1024, HEAD_BYTES = 16 * 1024, URL_BYTES = 2048, HOPS = 6, WAIT_MS = 15000, QUIET_WAIT_MS = 6000, STACK_BYTES = 256 * 1024 };
 
 static volatile int state = UPDATE_IDLE;
 static volatile uint32_t got_bytes, all_bytes;
+static volatile bool quiet;	// a procura foi da dash, não da pessoa: se falhar, ninguém precisa saber
+static volatile bool cancelled; // a pessoa desistiu do download
 static char error_text[96];
 static char mine[16], version[16], file_name[48], file_hash[65];
 static uint32_t file_size;
@@ -40,69 +46,9 @@ static int fail(const char *why)
 	return UPDATE_FAILED;
 }
 
-// ---- conexão segura ----
+// ---- conexão segura: tls.c ----
 
-typedef struct {
-	mbedtls_entropy_context entropy;
-	mbedtls_ctr_drbg_context drbg;
-	mbedtls_x509_crt roots;
-	mbedtls_ssl_config conf;
-} Safe;
-
-// Console sem internet da Microsoft costuma perder a data. Com o relógio antes desta data (a desta versão) não dá para
-// julgar a validade de um certificado: só nesse caso a data é ignorada; o dono e a assinatura são conferidos sempre.
-enum { CLOCK_FLOOR = 1797811200 }; // 21/12/2026
-
-static int check_certificate(void *context, mbedtls_x509_crt *certificate, int depth, uint32_t *flags)
-{
-	(void)context;
-	(void)certificate;
-	(void)depth;
-	if (time(NULL) < CLOCK_FLOOR)
-		*flags &= ~(uint32_t)(MBEDTLS_X509_BADCERT_EXPIRED | MBEDTLS_X509_BADCERT_FUTURE);
-	return 0;
-}
-
-static bool safe_open(Safe *s)
-{
-	mbedtls_entropy_init(&s->entropy);
-	mbedtls_ctr_drbg_init(&s->drbg);
-	mbedtls_x509_crt_init(&s->roots);
-	mbedtls_ssl_config_init(&s->conf);
-	if (psa_crypto_init() != PSA_SUCCESS || mbedtls_ctr_drbg_seed(&s->drbg, mbedtls_entropy_func, &s->entropy, (const unsigned char *)"nossa-dash", 10) != 0
-		|| mbedtls_x509_crt_parse(&s->roots, (const unsigned char *)roots_pem, sizeof roots_pem) != 0
-		|| mbedtls_ssl_config_defaults(&s->conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT) != 0)
-		return false;
-#ifdef NOSSA_DEBUG
-	// só na versão de teste: um certificado a mais, para testar com um servidor de casa
-	FILE *f = fopen("game:\\teste-ca.pem", "rb");
-	if (f) {
-		static unsigned char pem[4096];
-		const size_t n = fread(pem, 1, sizeof pem - 1, f);
-		fclose(f);
-		pem[n] = 0;
-		mbedtls_x509_crt_parse(&s->roots, pem, n + 1);
-	}
-#endif
-	mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
-	mbedtls_ssl_conf_ca_chain(&s->conf, &s->roots, NULL);
-	mbedtls_ssl_conf_verify(&s->conf, check_certificate, NULL);
-	mbedtls_ssl_conf_rng(&s->conf, mbedtls_ctr_drbg_random, &s->drbg);
-	mbedtls_ssl_conf_read_timeout(&s->conf, WAIT_MS);
-	mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
-	mbedtls_ssl_conf_max_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
-	return true;
-}
-
-static void safe_close(Safe *s)
-{
-	mbedtls_ssl_config_free(&s->conf);
-	mbedtls_x509_crt_free(&s->roots);
-	mbedtls_ctr_drbg_free(&s->drbg);
-	mbedtls_entropy_free(&s->entropy);
-}
-
-static bool again(int result) { return result == MBEDTLS_ERR_SSL_WANT_READ || result == MBEDTLS_ERR_SSL_WANT_WRITE; }
+#define again tls_again
 
 static int receive(mbedtls_ssl_context *ssl, uint8_t *to, size_t room)
 {
@@ -137,8 +83,30 @@ static bool ends(const char *host, const char *with)
 
 enum { GOT_FAILED = -1, GOT_NO_NET = -2, GOT_UNSAFE = -3, GOT_MISSING = -4, GOT_MOVED = -5 };
 
-// Um pedido. Devolve os bytes do arquivo em to, ou GOT_*. Com GOT_MOVED, url passa a ser o endereço novo.
-static int ask(Safe *safe, char *url, uint8_t *to, size_t room, bool any_host)
+// Para onde vai um arquivo grande demais para a memória.
+typedef struct {
+	UpdateSink put;
+	void *context;
+	const volatile bool *stop;
+} Flow;
+
+// O resto da resposta em pedaços, começando pelo que já veio junto dos cabeçalhos.
+static int pour(mbedtls_ssl_context *ssl, const Flow *flow, const uint8_t *first, size_t ready, size_t total)
+{
+	enum { PART = 16 * 1024 };
+	uint8_t *part = malloc(PART);
+	bool ok = part && (!ready || flow->put(flow->context, first, ready));
+	while (ok && ready < total) {
+		const int n = work_closing() || *flow->stop ? -1 : receive(ssl, part, total - ready < PART ? total - ready : PART);
+		ok = n > 0 && flow->put(flow->context, part, (size_t)n);
+		ready += ok ? (size_t)n : 0;
+	}
+	free(part);
+	return ok ? (int)ready : GOT_FAILED;
+}
+
+// Um pedido. Com flow, o arquivo vai para lá em vez de to e tem de ter room bytes. Devolve os bytes do arquivo em to, ou GOT_*. Com GOT_MOVED, url passa a ser o endereço novo.
+static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host, const Flow *flow)
 {
 	char host[128], port[8] = "443";
 	const char *rest = url + 8;
@@ -194,6 +162,8 @@ static int ask(Safe *safe, char *url, uint8_t *to, size_t room, bool any_host)
 	size_t have = 0;
 	char *body = NULL;
 	while (!body && have < HEAD_BYTES - 1) {
+		if (work_closing() || cancelled)
+			goto end;
 		code = receive(&ssl, (uint8_t *)head + have, HEAD_BYTES - 1 - have);
 		if (code <= 0)
 			goto end;
@@ -223,10 +193,14 @@ static int ask(Safe *safe, char *url, uint8_t *to, size_t room, bool any_host)
 	const unsigned long total = size ? strtoul(size, NULL, 10) : 0;
 	if (!total || total > room || ready > total)
 		goto end;
+	if (flow) {
+		result = total == room ? pour(&ssl, flow, (const uint8_t *)body, ready, total) : GOT_FAILED;
+		goto end;
+	}
 	memcpy(to, body, ready);
 	while (ready < total) {
 		got_bytes = (uint32_t)ready;
-		if (work_closing())
+		if (work_closing() || cancelled)
 			goto end;
 		code = receive(&ssl, to + ready, total - ready);
 		if (code <= 0)
@@ -242,14 +216,36 @@ end:
 	return result;
 }
 
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host, const Flow *flow);
+
 static int fetch(const char *name, uint8_t *to, size_t room)
 {
-	Safe *safe = calloc(1, sizeof *safe);
+	char address[256], place[200] = PLACE;
+	FILE *f = fopen(TRIAL, "rb");
+	if (f) {
+		if (fgets(place, sizeof place, f)) {
+			place[strcspn(place, "\r\n")] = 0;
+			xsdk_log_write("atualizar: ensaio, lendo de %s", place);
+		}
+		fclose(f);
+	}
+	snprintf(address, sizeof address, "%s%s", place, name);
+	return fetch_url(address, to, room, false, NULL);
+}
+
+int update_get(const char *address, uint8_t *to, size_t room)
+{
+	const int n = fetch_url(address, to, room, false, NULL);
+	return n >= 0 ? n : -1;
+}
+
+static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_host, const Flow *flow)
+{
+	TlsBase *safe = calloc(1, sizeof *safe);
 	char *url = malloc(URL_BYTES);
 	int result = GOT_FAILED;
-	bool any_host = false;
-	if (safe && url && safe_open(safe)) {
-		snprintf(url, URL_BYTES, PLACE "%s", name);
+	if (safe && url && tls_base_open(safe, quiet ? QUIET_WAIT_MS : WAIT_MS)) {
+		snprintf(url, URL_BYTES, "%s", address);
 #ifdef NOSSA_DEBUG
 		char place[200] = "";
 		FILE *f = fopen("game:\\teste-url.txt", "rb");
@@ -257,19 +253,33 @@ static int fetch(const char *name, uint8_t *to, size_t room)
 			any_host = fgets(place, sizeof place, f) != NULL;
 			fclose(f);
 			place[strcspn(place, "\r\n")] = 0;
-			if (any_host)
-				snprintf(url, URL_BYTES, "%s%s", place, name);
+			const char *name = strrchr(address, '/');
+			if (any_host && name)
+				snprintf(url, URL_BYTES, "%s%s", place, name + 1);
 		}
 #endif
 		result = GOT_MOVED;
 		for (int i = 0; i < HOPS && result == GOT_MOVED; i++)
-			result = ask(safe, url, to, room, any_host);
+			result = ask(safe, url, to, room, any_host, flow);
 	}
 	if (safe)
-		safe_close(safe);
+		tls_base_close(safe);
 	free(safe);
 	free(url);
 	return result;
+}
+
+int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop)
+{
+	return fetch_url(address, NULL, size, false, &(Flow){ put, context, stop });
+}
+
+const char *update_why(int result)
+{
+	return result == GOT_NO_NET ? "Sem conexão com o GitHub. Confira a rede e tente de novo."
+		: result == GOT_UNSAFE	? "A conexão não passou na conferência de segurança."
+		: result == GOT_MISSING ? "O arquivo não está mais no endereço oficial."
+								: "O download parou no meio. Tente de novo.";
 }
 
 static const char *why(int result)
@@ -327,6 +337,8 @@ static bool save(const char *path, const uint8_t *data, size_t size)
 		ok = fwrite(data + at, 1, part, f) == part;
 		at += part;
 	}
+	// no HD de verdade antes de seguir: a troca só pode acontecer com o arquivo novo inteiro lá
+	ok = fflush(f) == 0 && fsync(fileno(f)) == 0 && ok;
 	return fclose(f) == 0 && ok;
 }
 
@@ -358,6 +370,10 @@ static int install(void)
 	char hash[65] = "";
 	if (n == (int)file_size)
 		hash_text(data, file_size, hash);
+	if (cancelled) {
+		free(data);
+		return UPDATE_FOUND;
+	}
 	if (n < 0 || strcasecmp(hash, file_hash) || memcmp(data, "XEX2", 4)) {
 		free(data);
 		return fail(n < 0 ? why(n) : "O arquivo chegou com defeito. Nada foi trocado, tente de novo.");
@@ -384,6 +400,7 @@ static int install(void)
 		remove(FRESH);
 		return fail("Não consegui trocar o arquivo da dash. A versão de agora continua.");
 	}
+	remove(TRIAL);
 	xsdk_log_write("atualizar: %s no lugar", version);
 	return UPDATE_READY;
 }
@@ -393,7 +410,11 @@ static int install(void)
 static void *work(void *job)
 {
 	WORK_SCOPE(ok);
-	const int result = !ok ? UPDATE_IDLE : job ? install() : look();
+	int result = !ok ? UPDATE_IDLE : job ? install() : look();
+	if (result == UPDATE_FAILED && quiet)
+		result = UPDATE_IDLE;
+	// valem só para este pedido: a lista da Comunidade usa o mesmo caminho
+	quiet = cancelled = false;
 	__sync_synchronize();
 	state = result;
 	return NULL;
@@ -402,6 +423,7 @@ static void *work(void *job)
 static void start(bool installing)
 {
 	got_bytes = 0;
+	cancelled = false;
 	all_bytes = installing ? file_size : 0;
 	state = installing ? UPDATE_LOADING : UPDATE_CHECKING;
 	pthread_attr_t attr;
@@ -415,18 +437,54 @@ static void start(bool installing)
 	pthread_attr_destroy(&attr);
 }
 
-void update_check(const char *running)
+static void check(const char *running, bool silent)
 {
+	quiet = silent;
 	if (state == UPDATE_CHECKING || state == UPDATE_LOADING || state == UPDATE_READY)
 		return;
 	snprintf(mine, sizeof mine, "%s", running);
 	start(false);
 }
 
+void update_check(const char *running) { check(running, false); }
+
+void update_watch(const char *running)
+{
+	if (state != UPDATE_FOUND)
+		check(running, true);
+}
+
 void update_install(void)
 {
-	if (state == UPDATE_FOUND)
-		start(true);
+	if (state != UPDATE_FOUND)
+		return;
+	quiet = false;
+	start(true);
+}
+
+void update_cancel(void)
+{
+	if (state == UPDATE_LOADING)
+		cancelled = true;
+}
+
+bool update_cancelling(void) { return cancelled && state == UPDATE_LOADING; }
+
+void update_repair(void)
+{
+	if (strcasecmp(update_program(), OLD))
+		return;
+	FILE *f = fopen(PROGRAM, "rb");
+	if (f) {
+		fclose(f);
+		return;
+	}
+	size_t size = 0;
+	uint8_t *data = load(OLD, &size);
+	// pelo mesmo caminho da troca: a dash.xex só passa a existir inteira
+	const bool ok = data && save(FRESH, data, size) && rename(FRESH, PROGRAM) == 0;
+	free(data);
+	xsdk_log_write("atualizar: a dash.xex faltava, %s", ok ? "copiada da anterior" : "e nao deu para copiar");
 }
 
 int update_state(void) { return state; }

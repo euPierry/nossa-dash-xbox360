@@ -94,13 +94,13 @@ static void draw_who(void)
 		const Profile *p = list[i] < 0 ? NULL : &profiles[list[i]];
 		const bool lit = i == who_sel;
 		const float s = lit ? size + 20 : size, cx = 140 + (i + 0.5f) * step - who_scroll, x = cx - s / 2, top = y + (size - s) / 2;
-		const float radius = STYLE == STYLE_STEAM ? 8 : s / 2;
+		const float radius = STEAMY ? 8 : s / 2;
 		if (cx < 0 || cx > 1280)
 			continue;
 		ui_shadow(x, top + 8, s, s, radius, 24, STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? 0x40042548 : 0x90000000);
 		draw_face(p, x, top, s, radius);
 		if (lit)
-			ui_ring(x, top, s, s, radius, 4, 5, STYLE == STYLE_PS5 || STYLE == STYLE_STEAM || STYLE == STYLE_XBOX ? WHITE : ACCENT);
+			ui_ring(x, top, s, s, radius, 4, 5, STYLE == STYLE_PS5 || STEAMY || STYLE == STYLE_XBOX ? WHITE : ACCENT);
 		const bool in = p ? p->xuid == signed_xuid : !signed_xuid;
 		centered(cx, y + size + 32, lit ? UI_BOLD : UI_BODY, lit ? TEXT : DIM, step - 14, p ? p->name : "Sem perfil");
 		if (in) {
@@ -111,7 +111,7 @@ static void draw_who(void)
 		}
 	}
 	ui_noclip();
-	if (STYLE == STYLE_STEAM)
+	if (STEAMY)
 		hints((const Hint[]){ { "A", "ENTRAR" }, { "B", "CONTINUAR ASSIM" } }, 2, NULL);
 	else
 		hints((const Hint[]){ { "A", "Entrar" }, { "B", "Continuar assim" } }, 2, NULL);
@@ -119,11 +119,13 @@ static void draw_who(void)
 
 // ---- teclado ----
 
+static const char *keys_title = "Nome do jogo";
+
 static void draw_keys(void)
 {
 	const float kw = 72, kh = 50, gap = 8, w = 11 * kw + 10 * gap + 64, h = 512, x = (1280 - w) / 2, y = 96;
 	const float open = 1 - menu_slide;
-	const float r = STYLE == STYLE_STEAM ? 8 : STYLE == STYLE_XBOX ? 10 : 28;
+	const float r = STEAMY ? 8 : STYLE == STYLE_XBOX ? 10 : 28;
 	ui_rect(0, 0, 1280, 720, fade(STYLE == STYLE_TAHOE ? 0x70042548 : 0xB0000000, open));
 	if (STYLE == STYLE_TAHOE) {
 		ui_glass(x, y, w, h, 30);
@@ -132,7 +134,7 @@ static void draw_keys(void)
 		ui_shadow(x, y + 10, w, h, r, 60, 0xD0000000);
 		ui_round(x, y, w, h, r, PANEL, PANEL);
 	}
-	ui_text(x + 32, y + 24, UI_HEAD, TEXT, 0, "Nome do jogo");
+	ui_text(x + 32, y + 24, UI_HEAD, TEXT, 0, keys_title);
 	const float field = y + 68, fw = w - 64;
 	ui_round(x + 32, field, fw, 56, 12, fade(TEXT, 0.10f), fade(TEXT, 0.10f));
 	ui_border(x + 32, field, fw, 56, 12, 2, ACCENT);
@@ -148,8 +150,8 @@ static void draw_keys(void)
 		for (int c = 0; c < KEY_COLUMNS; c++) {
 			const bool lit = row == key_y && c == key_x;
 			const float kx = x + 32 + c * (kw + gap), ky = field + 76 + row * (kh + gap);
-			const uint32_t back = !lit ? fade(TEXT, 0.09f) : STYLE == STYLE_STEAM || STYLE == STYLE_PS5 ? WHITE : ACCENT;
-			ui_round(kx, ky, kw, kh, STYLE == STYLE_STEAM ? 5 : 11, back, back);
+			const uint32_t back = !lit ? fade(TEXT, 0.09f) : STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
+			ui_round(kx, ky, kw, kh, STEAMY ? 5 : 11, back, back);
 			centered(kx + kw / 2, ky + 12, UI_NAME, !lit ? TEXT : back == WHITE ? 0xFF10131A : WHITE, 0, key_text(row, c));
 		}
 	static const Hint help[] = { { "X", "Apagar" }, { "Y", "Espaço" }, { "LB", "Maiúscula" }, { "START", "Pronto" }, { "B", "Cancelar" } };

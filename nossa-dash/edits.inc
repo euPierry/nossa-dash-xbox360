@@ -94,7 +94,8 @@ static const char *const key_caps[KEY_ROWS][KEY_COLUMNS] = {
 	{ "z", "x", "c", "v", "b", "n", "m", ",", ".", "!", "&" },
 	{ "á", "â", "ã", "é", "ê", "í", "ó", "ô", "õ", "ú", "?" },
 };
-static char typed[64];
+static char typed[256];
+static size_t typed_max = 63; // nome de jogo: 63; mensagem do chat: mais
 static int key_x, key_y;
 static bool key_upper;
 
@@ -112,7 +113,8 @@ static const char *key_text(int row, int column)
 
 static void key_open(const char *text)
 {
-	snprintf(typed, sizeof typed, "%s", text);
+	typed_max = 63;
+	snprintf(typed, typed_max + 1, "%s", text);
 	key_x = key_y = 0;
 	key_upper = !typed[0];
 }
@@ -120,7 +122,7 @@ static void key_open(const char *text)
 static void key_add(const char *s)
 {
 	const size_t n = strlen(typed);
-	if (n + strlen(s) < sizeof typed)
+	if (n + strlen(s) <= typed_max)
 		snprintf(typed + n, sizeof typed - n, "%s", s);
 	key_upper = s[0] == ' ';
 }

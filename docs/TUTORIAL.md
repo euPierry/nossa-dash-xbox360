@@ -146,6 +146,18 @@ A dash também procura jogos no pendrive e os que já estão instalados no HD. S
 **Configurações > Biblioteca > Procurar jogos de novo**. Se os seus ficam em uma pasta com outro nome, abra
 **Configurações > Biblioteca > Pastas de jogos** e aperte **X** em cima dela.
 
+## Baixar jogos e programas na Loja
+
+A Loja tem ports, emuladores, programas e temas. O Xbox precisa estar na internet.
+
+1. Aperte **BACK** para abrir o menu e entre em **Loja**.
+2. Escolha um item e aperte **A** para ver a página dele.
+3. Se ele pede arquivos de um jogo seu, a página diz quais são e onde colocar. A Loja não baixa jogos comerciais.
+4. Mande instalar. Pode escolher vários: eles baixam um atrás do outro. Aperte **X** para tirar um da fila.
+
+Abrir um jogo ou fechar a dash cancela a fila. Os programas são de outras pessoas e não testamos todos: se um não abrir,
+aperte o botão Xbox ou desligue o console, e remova o programa pela aba **Instalados**.
+
 ## Abrir sozinha quando ligar o Xbox
 
 Faça isto só depois de ver que a dash funciona bem no seu Xbox. Precisa do **DashLaunch**, que muitos consoles
@@ -170,9 +182,13 @@ dash guarda uma cópia da configuração antiga em `Hdd1:\launch.ini.antes`.
 
 ## Atualizar
 
-Na dash, vá em **Configurações > Sobre > Atualizar pela internet**. Isso funciona a partir da versão 0.2.
+**Se a sua é a 0.3 ou mais nova:** quando sair outra versão, aparece um aviso na tela. Escolha **Atualizar** e espere a dash
+abrir de novo.
 
-Se a sua é mais antiga, faça as partes 1 a 3 de novo e deixe substituir os arquivos. Seus favoritos continuam. Se você
+**Se a sua é a 0.2:** vá em **Configurações > Sobre > Atualizar pela internet**. Os estilos novos ficam na **Loja**, no menu,
+na aba **Temas**. É de graça.
+
+**Se a sua é mais antiga:** faça as partes 1 a 3 de novo e deixe substituir os arquivos. Seus favoritos continuam. Se você
 mudou o arquivo `plugins.txt`, guarde uma cópia do seu antes.
 
 ## Deu problema?

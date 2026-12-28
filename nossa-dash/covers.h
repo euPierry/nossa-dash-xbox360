@@ -12,6 +12,8 @@ typedef struct {
 	bool has_blur;
 	bool boxart;      // capa do servidor, com a faixa "XBOX 360" em cima
 	int width, height, levels;
+	uint32_t mood;    // a cor da imagem, bem escura, para o fundo do estilo Catálogo; 0 se não há
+	uint32_t vivid;   // o tom que mais aparece, forte, para o estilo Estante; 0 se não há
 } Cover;
 
 enum { ART_COVER, ART_BANNER, ART_OWN, ART_SHOT, SHOTS = 5 };
@@ -35,12 +37,16 @@ void covers_retry(void);
 bool cover_set(const char *xex, int kind, const char *picture);
 // Como terminou a última troca: 1 deu certo, -1 a imagem não serve, 0 nada novo.
 int cover_set_result(void);
+// Tira da memória as imagens desse nome, com o que ficou preparado do banner.jpg dele. Só na thread da tela.
+void cover_forget(const char *xex);
 // Imagem que já está na memória, como a foto de um perfil. O nome começa com '@'.
 const Cover *picture_get(const char *name, const uint8_t *data, size_t size);
 
 // Imagens que vêm dentro da dash.
 typedef enum { ART_WALLPAPER, ART_GLASS, ART_LOOK } Art; // ART_LOOK + número do tema: miniatura
 const Cover *art_get(Art which);
+// A arte de um estilo na loja de temas, pelo número dele; tall: a capa em pé.
+const Cover *look_get(int style, bool tall);
 
 // TitleID de um XEX; 0 se não tiver.
 uint32_t title_id(const char *xex);

@@ -1,0 +1,30 @@
+# Lista da aba Comunidade da Nossa Dash.
+# A dash baixa este arquivo do GitHub ao abrir a Comunidade: mudou aqui, muda em todos os consoles, sem versão nova.
+#
+# Cada servidor ou grupo é um bloco que começa com [servidor]. Campos (todos opcionais, menos nome):
+#   nome       como aparece na lista
+#   tipo       uma palavra ou duas: System Link, Servidor online, Discord, Comunidade
+#   descricao  uma frase ou duas
+#   jogos      quais jogos dá para jogar
+#   site       endereço para abrir no celular ou no PC
+#   discord    convite do Discord
+#
+# O bloco [chat] diz em que rede IRC fica o chat. Mudar aqui muda para todo mundo.
+
+[chat]
+rede irc.libera.chat
+porta 6697
+canal #nossadash
+
+[servidor]
+nome XLink Kai
+tipo System Link
+descricao Leva o System Link do Xbox 360 pela internet. Roda num PC ou Raspberry Pi na mesma rede do Xbox; o jogo acha os outros como se estivessem na mesma casa.
+jogos Jogos com System Link (Halo 3, Gears of War, Forza e outros)
+site teamxlink.co.uk
+
+[servidor]
+nome XboxUnity
+tipo Capas e atualizações
+descricao Banco de capas e title updates feito pela comunidade. Também tem o LiNK, que faz salas de System Link pela internet com conta e chave de API.
+site xboxunity.net

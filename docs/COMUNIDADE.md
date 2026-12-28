@@ -1,0 +1,66 @@
+# Comunidade: salas, chat e servidores
+
+Objetivo: a parte online "igual console novo" (salas, chat, amigos, lista de servidores), inspirada na Series360,
+**sem nenhum servidor nosso**. Tudo usa serviços públicos que já existem.
+
+## 1. Aba Comunidade (lista do GitHub)
+
+- Arquivo `comunidade.txt` na raiz deste repositório: servidores e comunidades (nome, tipo, descrição, jogos, site,
+  Discord) e em que rede fica o chat. O formato está explicado no começo do arquivo.
+- A dash baixa pelo mesmo HTTPS da atualização (`update.c`), guarda uma cópia em `NossaDash\comunidade.txt` e usa a
+  cópia quando estiver sem internet.
+- Servidor novo entra editando o arquivo, sem lançar versão nova.
+
+## 2. Chat e salas (rede IRC pública)
+
+O console conecta direto numa rede IRC pública com TLS (porta 6697, usando o mbedtls que a atualização já usa).
+
+| No console | No IRC |
+|---|---|
+| Chat geral | canal `#nossadash` |
+| Sala | canal `#nossadash-<nome>`, com o nome no assunto; a lista vem do `LIST #nossadash*` |
+| Party / sala privada | canal com senha (`+k`), convite por mensagem, pelo menu da pessoa no Chat ou em Amigos |
+| Mensagem para alguém | `PRIVMSG`; quem recebe vê um aviso em qualquer tela, e a conversa fica na aba Salas |
+| Amigos online | `MONITOR` com os nomes salvos em `NossaDash\amigos.txt` |
+| Gamertag | apelido = nome do perfil escolhido, com sufixo se já estiver em uso |
+
+- Teclado na tela (o mesmo de "editar jogo"). Teclado USB ainda não.
+- Bloquear e silenciar pessoas, guardado em `NossaDash\bloqueados.txt`.
+- Vem **desligado**: na primeira vez a tela avisa que o chat é público e só conecta com A. Depois entra sozinho ao
+  abrir a Comunidade; dá para desligar em Configurações > Rede e FTP.
+- O chat só existe enquanto a dash está aberta: ao abrir um jogo, a dash fecha e sai da rede.
+
+## 3. Jogar online nas salas
+
+Conversar não basta para jogar junto: o system link precisa de alguém que leve os pacotes de um console ao outro.
+
+- **Opção A: LiNK do XboxUnity** (o que a Series360 usa). O servidor é do XboxUnity; cada um precisa de conta e chave
+  de API. O protocolo não é documentado: antes de prometer, é preciso estudar como o Aurora fala com ele.
+- **Opção B: direto entre consoles.** A sala no IRC serve só para combinar; um plugin manda os pacotes do system link
+  direto para o IP do outro (UPnP para abrir a porta). Sem servidor nenhum, mas cada jogador da sala vê o IP dos
+  outros, e não funciona em toda rede (CGNAT).
+
+## Andamento
+
+1. Aba Comunidade: **feito** (`community.c`, `comunidade.txt`).
+2. Chat, salas, party, amigos e bloqueio no IRC: **feito** (`chat.c`, `community.inc`). O processamento das mensagens
+   foi testado no PC com mensagens de exemplo; a conexão de verdade só no console.
+3. Jogar online: **ainda não**. O que se sabe do LiNK (dez/2026):
+   - É do Team Phoenix (o mesmo do Aurora), fechado; o protocolo e a API do XboxUnity não são documentados em lugar
+     nenhum. Usar seria estudar o binário do Aurora e falar com os servidores do XboxUnity sem permissão deles.
+   - Ele funciona com um plugin que intercepta o System Link do jogo enquanto o jogo roda (portas 3071 e 3072). A
+     opção B precisa da mesma coisa: um plugin nosso que pega os pacotes da porta 3074 e manda para os outros.
+   - Até lá, o XLink Kai (na lista) já leva o System Link do 360 pela internet, com um PC ou Raspberry Pi em casa.
+     A sala no chat serve para combinar a partida.
+
+## No GitHub
+
+- O canal `#nossadash` no Libera.Chat está registrado (dono: Pierry). Para outro canal: entre com um cliente de PC, registre o apelido no NickServ
+  e o canal no ChanServ (`/msg ChanServ REGISTER #nossadash`). Assim o dono do canal pode tirar quem bagunçar.
+- Para mudar a lista: edite `comunidade.txt` na branch `main`.
+
+## Riscos
+
+- Rede IRC pública: a rede pode limitar muitas conexões do mesmo IP e tem regras próprias; o canal precisa de
+  moderadores (o Pierry e quem ele escolher).
+- Sem console extra para testar, chat e salas só serão testados de verdade quando duas pessoas usarem ao mesmo tempo.

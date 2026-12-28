@@ -1,4 +1,4 @@
-NOSSA DASH 0.2 PARA NINTENDO DS
+NOSSA DASH 0.2.1 PARA NINTENDO DS
 ===============================
 
 O QUE PRECISA
@@ -42,8 +42,8 @@ BOTÕES
 - SELECT: atalhos                           - Caneta: tocar em qualquer coisa da tela de baixo
 
 BOM SABER
-- Os jogos salvam num arquivo .sav ao lado do jogo. O flashcard costuma usar o mesmo formato, mas guarde uma cópia
-  dos seus antes de abrir por aqui.
+- Os jogos salvam num arquivo .sav ao lado do jogo. Se o seu flashcard já criou um (Jogo.sav ou Jogo.nds.sav), a dash
+  continua dele. O formato costuma ser o mesmo, mas guarde uma cópia dos seus antes de abrir por aqui.
 - Os programas feitos em casa voltam para a dash quando terminam. Para sair de um jogo, desligue o DS ou use o
   menu do nds-bootstrap (L + baixo + SELECT).
 - A primeira vez que uma imagem aparece demora um pouco. Depois ela fica pronta no cartão.

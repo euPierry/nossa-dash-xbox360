@@ -201,7 +201,20 @@ static bool write_ini(const char *game, const char *save)
 	return !rename(from, to);
 }
 
-// o jogo grava num arquivo .sav ao lado dele, que precisa já existir
+// Cada menu de flashcard dá um nome ao save: Jogo.sav ou Jogo.nds.sav. Vale o que já existe, e com os dois, o mais novo.
+static void save_path(char *out, size_t size, const char *game)
+{
+	struct stat plain, full;
+	const char *dot = strrchr(game, '.');
+	snprintf(out, size, "%s.sav", game);
+	const bool has_full = !stat(full_path(out), &full);
+	snprintf(out, size, "%.*s.sav", dot ? (int)(dot - game) : (int)strlen(game), game);
+	const bool has_plain = !stat(full_path(out), &plain);
+	if (has_full && (!has_plain || full.st_mtime > plain.st_mtime))
+		snprintf(out, size, "%s.sav", game);
+}
+
+// o jogo grava num arquivo ao lado dele, que precisa já existir
 static bool make_save(const char *path)
 {
 	struct stat st;
@@ -227,9 +240,7 @@ static void launch_path(const char *path, bool card_game, const char *name)
 	const char *run = path;
 	if (card_game) {
 		char save[MAX_PATH + 8];
-		snprintf(save, sizeof save, "%s", path);
-		char *dot = strrchr(save, '.');
-		snprintf(dot ? dot : save + strlen(save), 5, ".sav");
+		save_path(save, sizeof save, path);
 		run = find_loader();
 		if (!run) {
 			notice("Falta o nds-bootstrap", "Para abrir jogos, a dash usa o nds-bootstrap, um programa gratuito. No computador, copie o arquivo nds-bootstrap-release.nds para a pasta "

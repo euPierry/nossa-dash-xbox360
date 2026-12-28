@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define VERSION "0.2"
+#define VERSION "0.2.1"
 
 typedef struct {
 	uint32_t pressed, held; // botões

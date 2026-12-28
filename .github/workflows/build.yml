@@ -6,6 +6,7 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call: # usado por lancamento.yml
 
 env:
   XSDK_REF: 9e6de98f6b5d737bce0fecd2864edae94bdd2637

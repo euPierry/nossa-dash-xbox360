@@ -1,0 +1,64 @@
+# Prepara o lançamento da versão que está em nossa-dash/main.c: compila, monta os arquivos e cria um RASCUNHO, com o texto de
+# docs/NOTAS-<versão>.md. Nunca publica: quem publica é uma pessoa, em Releases > Edit > Publish release.
+# Para usar: Actions > lancamento > Run workflow. Num pull request ele só testa a montagem, sem criar nada.
+name: lancamento
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/lancamento.yml', '.github/workflows/build.yml', 'tools/pacote.sh']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lancamento-${{ github.ref }}
+
+jobs:
+  compilar:
+    uses: ./.github/workflows/build.yml
+
+  montar:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dash
+          path: compilado
+      - name: Montar os arquivos
+        run: tools/pacote.sh compilado pacote
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lancamento
+          path: pacote
+          if-no-files-found: error
+
+  rascunho:
+    needs: montar
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lancamento
+          path: pacote
+      - name: Criar o rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -n 's/^versao //p' pacote/atualizar.txt)
+          tag=v$version
+          tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          if grep -qxF "$tag" <<<"$tags"; then
+            echo "::error::a $version já tem lançamento ou rascunho. Mude VERSION em nossa-dash/main.c ou apague o rascunho."; exit 1
+          fi
+          url=$(gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Nossa Dash $version" --notes-file pacote/notas.md \
+            pacote/dash.xex pacote/NossaDash.zip pacote/atualizar.txt)
+          echo "Rascunho da $version pronto. Confira e clique em Publish release: $url" | tee -a "$GITHUB_STEP_SUMMARY"

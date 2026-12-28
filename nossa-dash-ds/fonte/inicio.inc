@@ -26,10 +26,16 @@ typedef struct {
 } Hit;
 static Hit hits[120];
 static int hit_count;
+static bool top_on = true, low_on = true; // qual tela está sendo refeita: quase sempre é uma por vez
+static int slide_y0, slide_y1;            // as linhas de baixo onde os jogos andam; o resto não muda durante o movimento
 
 static void hit(int x, int y, int w, int h, int what, int arg)
 {
-	if (hit_count < 120)
+	if (low_on && what == HIT_GAME) {
+		slide_y0 = y < slide_y0 ? y : slide_y0;
+		slide_y1 = y + h > slide_y1 ? y + h : slide_y1;
+	}
+	if (low_on && hit_count < 120)
 		hits[hit_count++] = (Hit){ (int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, (int16_t)what, (int16_t)arg };
 }
 
@@ -206,25 +212,22 @@ static void wide(int n, int x, int y, int w, int h, int radius)
 
 // ---- a cena: o quadro de cima já pronto, sem os textos. Só é refeito quando o jogo ou o estilo muda ----
 
-static uint16_t *scene, *scene_old;
+static uint16_t *scene;
 static uint32_t scene_id;
-static int scene_in = 256; // quanto da nova já entrou por cima da velha
-static bool scene_used;
+static bool scene_new; // a cena mudou: a tela de cima troca aos poucos
 
 static void scene_reset(void) { scene_id = 0; }
 
-// true se precisa ser desenhada; quem chama desenha em seguida e termina com scene_done
+// true se precisa ser desenhada; quem chama desenha em seguida e termina com scene_show
 static bool scene_begin(int n, int kind)
 {
-	const Picture *b = n >= 0 ? back_of(n) : NULL, *c = n >= 0 && !b ? cover_of(n) : NULL;
+	if (!top_on)
+		return false;
+	const Picture *b = n >= 0 ? back_of(n) : NULL, *c = n >= 0 ? cover_of(n) : NULL;
 	const uint32_t id = (n >= 0 ? item_hash(n) : 1u) * 31 + (uint32_t)kind * 8 + (b ? 4 : 0) + (c ? 2 : 0) + 1 + (uint32_t)theme * 977;
-	scene_used = true;
 	if (id == scene_id)
 		return false;
-	uint16_t *t = scene_old;
-	scene_old = scene;
-	scene = t;
-	scene_in = scene_id ? 0 : 256;
+	scene_new = true;
 	scene_id = id;
 	g_target(scene);
 	return true;
@@ -233,13 +236,7 @@ static bool scene_begin(int n, int kind)
 static void scene_show(void)
 {
 	g_target(top_px);
-	if (scene_in >= 256) {
-		g_copy(scene);
-	} else {
-		g_copy(scene_old);
-		const Image im = { SCREEN_W, SCREEN_H, scene, NULL };
-		g_stretch(&im, 0, 0, SCREEN_W, SCREEN_H, 0, scene_in);
-	}
+	g_copy(scene);
 }
 
 static void art_full(int n)
@@ -448,6 +445,8 @@ static void dock(int focus, int open)
 static void home_tahoe(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		wallpaper(TOP);
 		g_target(scene);
@@ -476,9 +475,10 @@ static void home_tahoe(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	wallpaper(BOTTOM);
 	static const char *const days[] = { "DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB" };
@@ -571,6 +571,8 @@ static void door_bar(int y, int h)
 static void home_steam(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		if (n >= 0)
 			art_blurred(n, 150);
@@ -596,9 +598,10 @@ static void home_steam(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_rect(0, 0, 256, 192, BG);
 	areas_text(8, 4, F_NAME);
@@ -640,6 +643,8 @@ static void ps5_blue(int which)
 static void home_ps5(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		if (n >= 0) {
 			art_full(n);
@@ -666,13 +671,14 @@ static void home_ps5(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	if (n >= 0) {
 		const Picture *c = cover_of(n);
-		const uint32_t tone = c ? g_average(&c->image, c->strip) : ACCENT;
+		const uint32_t tone = c ? c->tone : ACCENT;
 		g_gradient(0, 0, 256, 192, shade(tone, 90), shade(tone, 22));
 	} else {
 		ps5_blue(BOTTOM);
@@ -721,6 +727,8 @@ static void home_ps5(void)
 static void home_xbox(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		if (n >= 0)
 			art_full(n);
@@ -743,9 +751,10 @@ static void home_xbox(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_rect(0, 0, 256, 192, 0xFF0C0C0C);
 	int total;
@@ -793,6 +802,8 @@ static void home_switch(void)
 {
 	static const uint32_t colours[GOES] = { 0xFFE60012, 0xFFD8480A, 0xFFF5A300, 0xFF0E9A88, 0xFFE60012, 0xFF7A4FE0, 0xFF1E88E5, 0xFF00A5C8, 0xFFD6428A, 0xFF6D7075, 0xFF6D7075 };
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		g_rect(0, 0, 256, 192, BG);
 		if (n >= 0) {
@@ -820,9 +831,10 @@ static void home_switch(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_rect(0, 0, 256, 192, BG);
 	const bool games = zone == Z_GAMES;
@@ -876,6 +888,8 @@ static int focus_item(void)
 static void home_catalog(void)
 {
 	const int n = focus_item();
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		if (n >= 0)
 			art_full(n);
@@ -924,9 +938,10 @@ static void home_catalog(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_rect(0, 0, 256, 192, BG);
 	// três fileiras de alturas diferentes; a escolhida sobe para o alto
@@ -983,7 +998,7 @@ static void home_catalog(void)
 		static int in[MAX_ITEMS];
 		const int have = fill_list(piles[i].tab, in);
 		for (int c = have > 2 ? 2 : have - 1; c >= 0; c--)
-			tile(in[c], x + 27 - c * 6, py + 4 + c * 2, 23 - c * 2, 25 - c * 4, 2, false);
+			tile(in[c], x + 30 - c * 6, py + 3 + c * 2, 19 - c * 2, 20 - c * 4, 2, false);
 		char line[16];
 		g_text(x + 4, py + 23, F_TINY, WHITE, 50, piles[i].name);
 		snprintf(line, sizeof line, "%d", have);
@@ -1019,6 +1034,8 @@ static void blocks_back(int which)
 static void home_blocks(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		blocks_back(TOP);
 		if (n >= 0) {
@@ -1045,9 +1062,10 @@ static void home_blocks(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	blocks_back(BOTTOM);
 	enum { BH = 53, GAP = 3 };
@@ -1108,12 +1126,14 @@ static void pill_areas(int y)
 static void home_panels(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		g_rect(0, 0, 256, 192, BG);
 		if (n >= 0) {
 			const Picture *c = cover_of(n);
 			if (c)
-				g_gradient(0, 0, 256, 192, shade(g_average(&c->image, c->strip), 70), BG);
+				g_gradient(0, 0, 256, 192, shade(c->tone, 70), BG);
 			wide(n, 8, 24, 240, 164, 13);
 			g_round(8, 74, 240, 114, 13, 0x00000000, 0xF0000000);
 		}
@@ -1138,9 +1158,10 @@ static void home_panels(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_rect(0, 0, 256, 192, BG);
 	pill_areas(5);
@@ -1149,7 +1170,11 @@ static void home_panels(void)
 	const int open = 86, thin = 30, opened = 256 - (slide < 0 ? -slide : slide);
 	for (int i = selected > 0 ? selected - 1 : 0; i < shown_count && x < 256; i++) {
 		const int w = i == selected ? thin + (open - thin) * opened / 256 : i == selected + (slide > 0 ? -1 : 1) && slide ? thin + (open - thin) * (256 - opened) / 256 : thin;
-		tile(shown[i], x, 30, w, 116, 9, false);
+		const Picture *c = cover_of(shown[i]);
+		if (c)
+			g_window(&c->image, x, 30, w, 116, open, 9, c->strip);
+		else
+			tile(shown[i], x, 30, w, 116, 9, false);
 		g_round(x, 84, w, 62, 9, 0x00000000, 0xC0000000);
 		if (i == selected) {
 			g_text(x + 7, 131, F_TINY, WHITE, w - 12, items[shown[i]].name);
@@ -1179,7 +1204,7 @@ static void home_panels(void)
 static uint32_t shelf_tone(int n)
 {
 	const Picture *c = n >= 0 ? cover_of(n) : NULL;
-	return skin[0] ? BG : c ? g_average(&c->image, c->strip) : n >= 0 ? art_top[hash_of(items[n].path) % 6] : BG;
+	return skin[0] ? BG : c ? c->tone : n >= 0 ? art_top[hash_of(items[n].path) % 6] : BG;
 }
 
 // a caixa de plástico do DS, com a capa inteira
@@ -1211,6 +1236,8 @@ static void home_shelf(void)
 {
 	const int n = shown_count ? shown[selected] : -1;
 	const uint32_t tone = shelf_tone(n);
+	if (!top_on)
+		goto low;
 	if (scene_begin(n, 0)) {
 		g_gradient(0, 0, 256, 192, shade(tone, 190), shade(tone, 120));
 		if (n >= 0) {
@@ -1237,9 +1264,10 @@ static void home_shelf(void)
 		nothing_here();
 	}
 
-	if (top_only)
+	if (top_only || !low_on)
 		return;
 
+low:
 	g_target(low_px);
 	g_gradient(0, 0, 256, 192, shade(tone, 150), shade(tone, 70));
 	int x = 10;
@@ -1261,7 +1289,7 @@ static void home_shelf(void)
 				break;
 			const int sx = (side < 0 ? bx - 9 - k * SPINE : bx + box + 9 + (k - 1) * SPINE) + glide(SPINE);
 			const Picture *c = cover_of(shown[i]);
-			const uint32_t colour = c ? g_average(&c->image, c->strip) : art_top[hash_of(items[shown[i]].path) % 6];
+			const uint32_t colour = c ? c->tone : art_top[hash_of(items[shown[i]].path) % 6];
 			const int top = FLOOR - 96;
 			g_hgradient(sx, top, SPINE - 1, 96, shade(colour, 210), shade(colour, 130));
 			g_rect(sx, top, 1, 96, 0x50FFFFFF);

@@ -107,7 +107,7 @@ def main():
             if b:
                 (dash / "prints" / f"{c}.png").write_bytes(b)
         # a dash reduz de novo o que mudou
-        for f in (dash / "cache").glob(f"{c}-*.img"):
+        for f in (dash / "cache").glob(f"?/{c}.IMG"):
             f.unlink()
 
     nds = cartao / "_nds"

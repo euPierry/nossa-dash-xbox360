@@ -37,7 +37,7 @@ Só precisa do Docker:
 ./pacote.sh pacote     # a pasta pronta para copiar para o cartão
 ```
 
-O arquivo das capas prontas tem 76 MB e não fica no repositório: `python3 ferramentas/gerar_capas.py baixadas
+O arquivo das capas prontas tem 135 MB e não fica no repositório: `python3 ferramentas/gerar_capas.py baixadas
 cartao/NossaDash/sistema/capas.dat` baixa as imagens e monta, antes do `pacote.sh`. Sem ele, a dash funciona igual, só sem as capas prontas.
 
 `sh pc/compilar.sh ensaio` compila a dash para o PC. O `ensaio` usa uma pasta no lugar do cartão, recebe os botões por texto e

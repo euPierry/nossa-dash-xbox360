@@ -111,7 +111,7 @@ foreach ($j in $jogos) {
 			if ($b) { [IO.File]::WriteAllBytes((Join-Path $dash "prints/$c.png"), $b) }
 		}
 		# a dash reduz de novo o que mudou
-		Get-ChildItem -LiteralPath (Join-Path $dash "cache") -Filter "$c-*.img" -ErrorAction SilentlyContinue | Remove-Item
+		Get-ChildItem -LiteralPath (Join-Path $dash "cache") -Recurse -Filter "$c.IMG" -ErrorAction SilentlyContinue | Remove-Item
 	} catch {
 		Write-Host "Parou: $($_.Exception.Message)" -ForegroundColor Yellow
 		Write-Host "Veja a internet e o espaço do cartão e rode de novo: ele continua de onde parou."

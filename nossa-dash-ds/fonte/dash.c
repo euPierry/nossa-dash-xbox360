@@ -23,7 +23,9 @@ static bool animating, dirty = true; // animating: outro quadro já em seguida; 
 #include "ajustes.inc"
 
 static char toast_text[80];
-static int toast_left; // quadros
+static int slide_from; // o movimento segue o relógio: dura sempre o mesmo tempo, em quantos quadros couberem
+static uint32_t slide_at;
+static int toast_left; // em passos de 33 ms
 static bool trying;    // experimentando um tema, sem guardar
 static int kept_style;
 static char kept_skin[32];
@@ -114,13 +116,15 @@ static void ask(const char *title, const char *text, int what, int arg)
 static void wait_frame(Icon icon, const char *title, const char *text)
 {
 	hit_count = 0;
+	top_on = low_on = true;
+	g_only(TOP, 0, SCREEN_H);
+	g_only(BOTTOM, 0, SCREEN_H);
 	top_info(icon, title, text);
-	scene_in = 256;
-	scene_show();
-	top_info(icon, title, text);
+	scene_new = false;
 	low_back();
 	g_center(128, 86, F_HEAD, STYLE == STYLE_TAHOE ? WHITE : TEXT, 0, "Só um instante...");
-	sys_present();
+	sys_present(TOP_NEW, 0, SCREEN_H);
+	dirty = true;
 }
 
 static void loading_frame(int found)
@@ -649,7 +653,8 @@ static void step_select(int by)
 	if (to < 0 || to >= shown_count)
 		return;
 	selected = to;
-	slide = by > 0 ? 256 : -256;
+	slide = slide_from = by > 0 ? 256 : -256;
+	slide_at = sys_ms();
 }
 
 static void home_input(uint32_t p)
@@ -1397,10 +1402,17 @@ static void draw_toast(void)
 	g_center(128, y + 4, F_SMALLB, dark_ink() ? WHITE : 0xFF0E141B, 236, toast_text);
 }
 
+static const Input *pads_input_now;
+
 static void draw(void)
 {
-	hit_count = 0;
-	animating = false;
+	if (low_on) {
+		hit_count = 0;
+		animating = false;
+		slide_y0 = SCREEN_H;
+		slide_y1 = 0;
+	}
+	scene_new = false;
 	g_target(top_px);
 	switch (NOW.page) {
 	case P_HOME: draw_home(); break;
@@ -1414,8 +1426,8 @@ static void draw(void)
 	case P_NOTICE:
 	case P_ASK: draw_notice(); break;
 	case P_SETUP: draw_setup(); break;
-	case P_SHOT:
-	case P_PADS: break;
+	case P_PADS: draw_pads(pads_input_now); break;
+	case P_SHOT: break;
 	default: draw_list_page();
 	}
 }
@@ -1428,12 +1440,12 @@ bool dash_open(void)
 		snprintf(path, sizeof path, "%s/NossaDash%s", sys_root, own[i]);
 		mkdir(path, 0777);
 	}
+	art_folders();
 	mkdir(full_path("/Capas"), 0777);
 	for (int s = 0; s < 2; s++)
 		g_screen[s] = calloc(SCREEN_W * SCREEN_H, 2);
 	scene = calloc(SCREEN_W * SCREEN_H, 2);
-	scene_old = calloc(SCREEN_W * SCREEN_H, 2);
-	if (!g_screen[0] || !g_screen[1] || !scene || !scene_old || !make_room(1))
+	if (!g_screen[0] || !g_screen[1] || !scene || !make_room(1))
 		return false;
 	top_px = g_screen[TOP];
 	low_px = g_screen[BOTTOM];
@@ -1460,10 +1472,27 @@ void dash_style(int s)
 	dirty = true;
 }
 
+// refaz só uma das telas, e na de baixo só as linhas de y0 a y1
+static void draw_only(int screen, int y0, int y1)
+{
+	top_on = screen == TOP;
+	low_on = !top_on;
+	g_only(TOP, 0, top_on ? SCREEN_H : 0);
+	g_only(BOTTOM, low_on ? y0 : 0, low_on ? y1 : 0);
+	draw();
+	if (low_on && toast_left)
+		draw_toast();
+	if (top_on && show_stats)
+		draw_stats();
+}
+
+enum { SLIDE_MS = 200 };
+
 bool dash_frame(const Input *in)
 {
 	static int minute = -1, frames;
-	static uint32_t since;
+	static uint32_t since, art_seen;
+	static bool top_due = true, low_due = true;
 	const uint32_t start = sys_ms();
 	const int now = sys_clock()->tm_min;
 	if (now != minute) {
@@ -1474,50 +1503,77 @@ bool dash_frame(const Input *in)
 		fps = start - since < 3000 ? frames : 0;
 		since = start;
 		frames = 0;
-		dirty = dirty || show_stats;
+		top_due = top_due || show_stats;
 	}
 	input(in);
 	if (gba.file)
 		cart_step();
-	// o movimento segue o relógio: um quadro demorado anda mais, e a animação dura sempre o mesmo tempo
-	static uint32_t moved;
-	static bool moving;
-	int steps = moving ? (int)(start - moved + 8) / 33 : 1;
-	steps = steps < 1 ? 1 : steps > 4 ? 4 : steps;
-	moved = start;
-	moving = toast_left || slide || scene_in < 256;
-	if (toast_left) {
-		toast_left = toast_left > steps ? toast_left - steps : 0;
-		if (toast_left < 11 || toast_left > 40)
-			dirty = true;
+	if (NOW.page == P_SHOT) {
+		if (!dirty)
+			return false;
+		dirty = false;
+		sys_present(TOP_NEW, 0, SCREEN_H);
+		return true;
 	}
-	if (slide) {
-		for (int i = 0; i < steps; i++)
-			slide = slide * 5 / 8;
-		slide = slide < 6 && slide > -6 ? 0 : slide;
-		dirty = true;
-	}
-	if (scene_in < 256) {
-		scene_in = scene_in + 52 * steps > 256 ? 256 : scene_in + 52 * steps;
-		dirty = true;
-	}
-	if (NOW.page == P_SHOT)
-		return dirty ? dirty = false, true : false;
-	// as imagens entram uma por quadro, quando nada está se mexendo
-	if (!dirty && !animating && art_waiting())
-		dirty = art_step();
-	if (!dirty && !animating)
-		return false;
+	if (dirty)
+		top_due = low_due = true;
 	dirty = false;
-	if (NOW.page == P_PADS)
-		hit_count = 0, animating = false, draw_pads(in);
-	else
-		draw();
-	if (toast_left)
-		draw_toast();
-	if (show_stats)
-		draw_stats();
-	frames++;
-	frame_ms = (int)(sys_ms() - start);
-	return true;
+
+	// o que se mexe na tela de baixo: a fileira de jogos e o aviso
+	int y0 = SCREEN_H, y1 = 0;
+	if (slide) {
+		const int left = SLIDE_MS - (int)(sys_ms() - slide_at);
+		// rápido no começo e macio no fim
+		slide = left <= 0 ? 0 : (int)((int64_t)slide_from * left / SLIDE_MS * left / SLIDE_MS * left / SLIDE_MS);
+		y0 = slide_y0 - 8;
+		y1 = slide_y1 + 8;
+	}
+	static uint32_t toast_at;
+	if (!toast_left) {
+		toast_at = start;
+	} else if (start - toast_at >= 33) {
+		const int steps = (int)(start - toast_at) / 33;
+		toast_at = start;
+		toast_left = toast_left > steps ? toast_left - steps : 0;
+		if (toast_left < 11 || toast_left > 40) {
+			y0 = y0 < 144 ? y0 : 144;
+			y1 = y1 > 182 ? y1 : 182;
+		}
+	}
+	const bool moves = y0 < y1;
+	if (low_due || animating || moves || NOW.page == P_PADS) {
+		if (low_due || animating || NOW.page == P_PADS) {
+			y0 = 0;
+			y1 = SCREEN_H;
+		}
+		low_due = false;
+		y0 = y0 < 0 ? 0 : y0;
+		y1 = y1 > SCREEN_H ? SCREEN_H : y1;
+		pads_input_now = in;
+		draw_only(BOTTOM, y0, y1);
+		frames++;
+		frame_ms = (int)(sys_ms() - start);
+		sys_present(TOP_SAME, y0, y1);
+		art_step(3);
+		return true;
+	}
+	// a de cima é a mais demorada: espera os jogos pararem de andar e a troca anterior terminar
+	if (top_due && !in->held && !sys_fading()) {
+		top_due = false;
+		draw_only(TOP, 0, SCREEN_H);
+		frames++;
+		frame_ms = (int)(sys_ms() - start);
+		sys_present(scene_new ? TOP_FADE : TOP_NEW, 0, 0);
+		return true;
+	}
+	// parada: abre as imagens que faltam, aos poucos. Cada tela é refeita quando chega o que ela usa
+	static int came;
+	came |= art_step(12);
+	if (came && start - art_seen > 120) {
+		art_seen = start;
+		top_due = top_due || came & (1 << ART_COVER | 1 << ART_BACK | 1 << ART_FILE);
+		low_due = low_due || came & ~(1 << ART_BACK);
+		came = 0;
+	}
+	return false;
 }

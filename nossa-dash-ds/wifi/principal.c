@@ -25,6 +25,9 @@ enum { ACCENT = (int)0xFF1A9FFF, WHITE = (int)0xFFFFFFFF, DIM = (int)0xFF8F98A0 
 
 char sys_root[128];
 bool sys_dsi;
+void sys_rest(void) {} // aqui ninguém espera pela tela
+bool sys_work(void (*job)(void), int ms) { job(); return true; }
+void sys_quick_seek(FILE *f) {}
 
 static uint16_t *vram_low = (uint16_t *)0x06200000;
 static Picture picture; // a última que chegou
@@ -304,7 +307,7 @@ static void forget(const char *key)
 {
 	char path[64];
 	for (const char *c = "cftb"; *c; c++) {
-		snprintf(path, sizeof path, "/NossaDash/cache/%s-%c.img", key, *c);
+		snprintf(path, sizeof path, "/NossaDash/cache/%c/%s.IMG", *c, key);
 		remove(full(path));
 	}
 }

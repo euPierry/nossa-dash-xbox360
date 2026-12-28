@@ -26,7 +26,7 @@ from PIL import Image, ImageFile
 ImageFile.LOAD_TRUNCATED_IMAGES = True  # algumas têm o perfil de cor estragado, mas a imagem está boa
 IMAGENS = "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_DS/master/Named_Boxarts/"
 NOMES = Path(__file__).resolve().parent.parent / "cartao" / "NossaDash" / "sistema" / "nomes.txt"
-LARGURA, QUALIDADE = 200, 75
+LARGURA, QUALIDADE = 304, 74  # sem a faixa da caixa sobram 256, a largura da tela
 MINIATURA = 56
 
 

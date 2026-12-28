@@ -2,6 +2,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <time.h>
 
 // Botões, na ordem do DS.
@@ -20,7 +21,16 @@ int sys_light(int level);                 // brilho de 0 a 3; -1 só pergunta. D
 bool sys_menu(void);                      // dá para voltar ao menu do flashcard?
 void sys_power(bool restart);             // desliga, ou volta ao menu do flashcard
 const char *sys_launch(const char *path); // caminho inteiro; só volta se der errado, com o motivo
-void sys_present(void);                   // mostra os dois quadros
+// Mostra o que mudou: as linhas de y0 a y1 da tela de baixo (y0 == y1: nada) e a de cima. FADE: a de cima troca aos poucos.
+enum { TOP_SAME, TOP_NEW, TOP_FADE };
+void sys_present(int top, int y0, int y1);
+bool sys_fading(void);                    // a troca da tela de cima ainda não terminou
+
+// Um trabalho demorado (abrir uma imagem) feito aos poucos: sys_work anda com ele por uns milésimos e devolve true quando termina.
+// Dentro dele, sys_rest devolve a vez se o tempo acabou.
+bool sys_work(void (*job)(void), int ms);
+void sys_rest(void);
+void sys_quick_seek(FILE *f);             // vai direto a qualquer ponto de um arquivo grande
 
 // Cartucho de GBA no Slot-2
 bool sys_gba(char name[16], uint32_t *bytes);

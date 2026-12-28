@@ -26,7 +26,7 @@
 #pragma GCC diagnostic pop
 
 enum { MAGIC = 0x3149444E, COVERS = 26, BACKS = 2, SHOTS = 4, FILES = 6, TILES = 25, SLOTS = COVERS + BACKS + SHOTS + FILES + TILES };
-enum { EMPTY, WAITING, READY, MISSING };
+enum { EMPTY, WAITING, LOADING, READY, MISSING };
 
 typedef struct {
 	int state;
@@ -41,12 +41,38 @@ static uint32_t clock_now;
 
 static const struct {
 	int first, count, w, h;
-} kinds[ARTS] = { { 0, COVERS, 128, 128 }, { COVERS, BACKS, 256, 192 }, { COVERS + BACKS, SHOTS, 128, 96 }, { COVERS + BACKS, SHOTS, 128, 96 },
+} kinds[ARTS] = { { 0, COVERS, 150, 136 }, { COVERS, BACKS, 256, 192 }, { COVERS + BACKS, SHOTS, 128, 96 }, { COVERS + BACKS, SHOTS, 128, 96 },
 	{ COVERS + BACKS + SHOTS, FILES, 128, 192 }, { COVERS + BACKS + SHOTS + FILES, TILES, 56, 56 } };
 
-static int file_read(void *user, char *data, int size) { return (int)fread(data, 1, (size_t)size, user); }
+// quem decodifica descansa de vez em quando, para a tela não parar
+static int file_read(void *user, char *data, int size)
+{
+	sys_rest();
+	return (int)fread(data, 1, (size_t)size, user);
+}
 static void file_skip(void *user, int n) { fseek(user, n, SEEK_CUR); }
 static int file_end(void *user) { return feof((FILE *)user); }
+
+// uma imagem de dentro do capas.dat, já na memória: o arquivo fica livre para quem estiver procurando nomes
+typedef struct {
+	uint8_t *data;
+	int size, at;
+} Held;
+static int held_read(void *user, char *data, int size)
+{
+	Held *h = user;
+	sys_rest();
+	size = size > h->size - h->at ? h->size - h->at : size;
+	memcpy(data, h->data + h->at, (size_t)size);
+	h->at += size;
+	return size;
+}
+static void held_skip(void *user, int n)
+{
+	Held *h = user;
+	h->at = n > h->size - h->at ? h->size : h->at + n;
+}
+static int held_end(void *user) { return ((Held *)user)->at >= ((Held *)user)->size; }
 
 // ---- as capas prontas ----
 
@@ -75,6 +101,8 @@ int ready_count(void)
 			fclose(pack);
 			pack = NULL;
 		}
+		if (pack)
+			sys_quick_seek(pack);
 	}
 	return pack ? (int)pack_head.covers : 0;
 }
@@ -199,39 +227,68 @@ static void whole_path(char *to, size_t size, const char *path) { snprintf(to, s
 
 static uint8_t *decode(const char *path, int *w, int *h)
 {
-	const bool ready = path[0] == '@';
-	long start = 0;
-	FILE *f;
-	if (ready) {
+	static const stbi_io_callbacks from_file = { file_read, file_skip, file_end }, from_memory = { held_read, held_skip, held_end };
+	const stbi_io_callbacks *calls = &from_file;
+	Held held = { 0 };
+	FILE *f = NULL;
+	void *user;
+	int n;
+	uint8_t *rgb = NULL;
+	if (path[0] == '@') {
 		PackCover c;
 		if (!ready_info(atoi(path + 1), &c))
 			return NULL;
-		f = pack;
-		start = (long)(c.at + (strchr(path, 'p') ? c.bytes : 0));
+		const bool small = strchr(path, 'p');
+		held.size = small ? c.tile_bytes : c.bytes;
+		held.data = malloc((size_t)held.size);
+		if (!held.data || !pack_read(c.at + (small ? c.bytes : 0), held.data, (size_t)held.size)) {
+			free(held.data);
+			return NULL;
+		}
+		calls = &from_memory;
+		user = &held;
 	} else {
 		f = fopen(path, "rb");
+		if (!f)
+			return NULL;
+		user = f;
 	}
-	if (!f || fseek(f, start, SEEK_SET))
-		return NULL;
-	static const stbi_io_callbacks calls = { file_read, file_skip, file_end };
-	int n;
-	uint8_t *rgb = NULL;
 	// o que não cabe na memória do DS é recusado antes de tentar
-	if (stbi_info_from_callbacks(&calls, f, w, h, &n) && *w * *h <= (sys_dsi ? 1600 * 1200 : 640 * 520)) {
-		fseek(f, start, SEEK_SET);
-		rgb = stbi_load_from_callbacks(&calls, f, w, h, &n, 3);
+	if (stbi_info_from_callbacks(calls, user, w, h, &n) && *w * *h <= (sys_dsi ? 1600 * 1200 : 640 * 520)) {
+		held.at = 0;
+		if (!f || !fseek(f, 0, SEEK_SET))
+			rgb = stbi_load_from_callbacks(calls, user, w, h, &n, 3);
 	}
-	if (!ready)
+	free(held.data);
+	if (f)
 		fclose(f);
 	return rgb;
 }
 
-// uma área de rgb reduzida para w x h, pela média
-static bool reduce(const uint8_t *rgb, int sw, int y0, int sh, int w, int h, Image *im)
+// uma área de rgb, com linhas de `stride` pontos, reduzida para w x h pela média; se for menor, esticada
+static bool reduce(const uint8_t *rgb, int stride, int x0, int sw, int y0, int sh, int w, int h, Image *im)
 {
 	if (!image_new(im, w, h))
 		return false;
+	if (sw < w || sh < h) {
+		for (int y = 0; y < h; y++) {
+			const int v = sh > 1 ? y * (sh - 1) * 256 / (h > 1 ? h - 1 : 1) : 0, a = v >> 8, b = a + 1 < sh ? a + 1 : a, fv = v & 255;
+			sys_rest();
+			for (int x = 0; x < w; x++) {
+				const int u = sw > 1 ? x * (sw - 1) * 256 / (w > 1 ? w - 1 : 1) : 0, c = u >> 8, d = c + 1 < sw ? c + 1 : c, fu = u & 255;
+				int k[3];
+				for (int i = 0; i < 3; i++) {
+					const uint8_t *p = rgb + ((y0 + a) * stride + x0) * 3 + i, *q = rgb + ((y0 + b) * stride + x0) * 3 + i;
+					const int t = p[c * 3] * (256 - fu) + p[d * 3] * fu, l = q[c * 3] * (256 - fu) + q[d * 3] * fu;
+					k[i] = (t * (256 - fv) + l * fv) >> 16;
+				}
+				im->px[y * w + x] = g_pack(k[0], k[1], k[2], x, y);
+			}
+		}
+		return true;
+	}
 	for (int y = 0; y < h; y++) {
+		sys_rest();
 		const int a = y * sh / h;
 		int b = (y + 1) * sh / h;
 		b = b > a ? b : a + 1;
@@ -241,7 +298,7 @@ static bool reduce(const uint8_t *rgb, int sw, int y0, int sh, int w, int h, Ima
 			d = d > c ? d : c + 1;
 			for (int j = a; j < b; j++)
 				for (int i = c; i < d; i++) {
-					const uint8_t *p = rgb + ((y0 + j) * sw + i) * 3;
+					const uint8_t *p = rgb + ((y0 + j) * stride + x0 + i) * 3;
 					r += p[0];
 					g += p[1];
 					l += p[2];
@@ -267,16 +324,16 @@ static void fit(int sw, int sh, int *w, int *h)
 }
 
 // As caixas de DS têm uma faixa clara à esquerda, com o nome do console em pé.
-static bool has_strip(const Image *im)
+static bool has_strip(const uint8_t *rgb, int w, int h)
 {
-	const int shape = im->w * 100 / im->h;
+	const int shape = w * 100 / h;
 	if (shape < 104 || shape > 120)
 		return false;
 	int light = 0, all = 0;
-	for (int y = im->h / 10; y < im->h * 9 / 10; y++)
-		for (int x = im->w / 40; x < im->w / 9; x++, all++) {
-			const uint16_t c = im->px[y * im->w + x];
-			light += (c & 31) > 24 && (c >> 5 & 31) > 24 && (c >> 10 & 31) > 24;
+	for (int y = h / 10; y < h * 9 / 10; y += 2)
+		for (int x = w / 40; x < w / 9; x++, all++) {
+			const uint8_t *p = rgb + (y * w + x) * 3;
+			light += p[0] > 200 && p[1] > 200 && p[2] > 200;
 		}
 	return light * 100 > all * 45;
 }
@@ -289,25 +346,51 @@ bool picture_load(const char *file, int max_w, int max_h, Picture *out)
 		return false;
 	int w = max_w, h = max_h;
 	fit(sw, sh, &w, &h);
-	const bool ok = reduce(rgb, sw, 0, sh, w, h, &out->image);
+	const bool ok = reduce(rgb, sw, 0, sw, 0, sh, w, h, &out->image);
+	out->strip = has_strip(rgb, sw, sh);
 	free(rgb);
-	out->strip = ok && has_strip(&out->image);
 	return ok;
 }
 
-// tira a faixa branca da caixa
-static void cut_strip(Picture *p)
+// O fundo enche a tela de cima: sem a faixa da caixa, cortado no meio e do tamanho exato, para não ser esticado depois.
+static bool back_load(const char *file, Picture *out)
 {
-	const int w = p->image.w, h = p->image.h, from = w * 38 / 256;
-	if (!p->strip)
-		return;
-	for (int y = 0; y < h; y++)
-		memmove(p->image.px + y * (w - from), p->image.px + y * w + from, (size_t)(w - from) * 2);
-	p->image.w = (int16_t)(w - from);
-	p->strip = false;
+	int sw, sh, x = 0, y = 0;
+	uint8_t *rgb = decode(file, &sw, &sh);
+	if (!rgb)
+		return false;
+	if (has_strip(rgb, sw, sh))
+		x = sw * 40 / 256;
+	int w = sw - x, h = sh;
+	if (w * SCREEN_H < h * SCREEN_W) {
+		h = w * SCREEN_H / SCREEN_W > 0 ? w * SCREEN_H / SCREEN_W : 1;
+		y = (sh - h) / 2;
+	} else {
+		w = h * SCREEN_W / SCREEN_H > 0 ? h * SCREEN_W / SCREEN_H : 1;
+		x += (sw - x - w) / 2;
+	}
+	const bool ok = reduce(rgb, sw, x, w, y, h, SCREEN_W, SCREEN_H, &out->image);
+	free(rgb);
+	if (ok)
+		image_sharpen(out->image.px, SCREEN_W, SCREEN_H);
+	out->strip = false;
+	return ok;
 }
 
 // ---- as reduzidas, em NossaDash/cache ----
+
+enum { BIT = 8192 }; // lê e grava aos poucos, para a tela não parar
+
+static bool raw_part(void *data, size_t bytes, FILE *f, bool write)
+{
+	for (size_t at = 0; at < bytes; at += BIT) {
+		const size_t n = bytes - at < BIT ? bytes - at : BIT;
+		sys_rest();
+		if ((write ? fwrite((char *)data + at, 1, n, f) : fread((char *)data + at, 1, n, f)) != n)
+			return false;
+	}
+	return true;
+}
 
 static bool raw_read(const char *path, Picture *p)
 {
@@ -319,7 +402,7 @@ static bool raw_read(const char *path, Picture *p)
 	if (fread(head, 4, 3, f) == 3 && head[0] == MAGIC && head[1] > 0) {
 		const int w = head[1] & 0xFFFF, h = head[1] >> 16;
 		if (w > 0 && w <= 256 && h > 0 && h <= 192 && image_new(&p->image, w, h)) {
-			ok = fread(p->image.px, 2, (size_t)(w * h), f) == (size_t)(w * h);
+			ok = raw_part(p->image.px, (size_t)(w * h) * 2, f, false);
 			p->strip = head[2] & 1;
 			if (!ok)
 				image_free(&p->image);
@@ -336,7 +419,7 @@ static void raw_write(const char *path, const Picture *p)
 		return;
 	const int32_t head[3] = { MAGIC, p->image.w | p->image.h << 16, p->strip };
 	const size_t n = (size_t)(p->image.w * p->image.h);
-	const bool ok = fwrite(head, 4, 3, f) == 3 && fwrite(p->image.px, 2, n, f) == n;
+	const bool ok = fwrite(head, 4, 3, f) == 3 && raw_part(p->image.px, n * 2, f, true);
 	if (fclose(f) || !ok)
 		remove(path);
 }
@@ -345,7 +428,11 @@ static const char letters_of[ARTS] = { 'c', 'f', 't', 'b', 'x', 'p' };
 
 static void raw_name(char *to, size_t size, Art art, const char *key, bool own)
 {
-	snprintf(to, size, "%s/NossaDash/%s/%s-%c.img", sys_root, own ? "minhas" : "cache", key, letters_of[art]);
+	// na cache, nomes curtos em pastas separadas: o cartão acha bem mais rápido
+	if (own)
+		snprintf(to, size, "%s/NossaDash/minhas/%s-%c.img", sys_root, key, letters_of[art]);
+	else
+		snprintf(to, size, "%s/NossaDash/cache/%c/%s.IMG", sys_root, letters_of[art], key);
 }
 
 static void own_back(char *to, size_t size, const char *key) { snprintf(to, size, "%s/NossaDash/minhas/%s-a.img", sys_root, key); }
@@ -436,14 +523,12 @@ static bool load(Slot *s)
 			return false;
 		const bool both = sh > sw;
 		const bool ok = (both || s->art == ART_SHOT_TOP) &&
-			reduce(rgb, sw, both && s->art == ART_SHOT_LOW ? sh / 2 : 0, both ? sh / 2 : sh, w, h, &s->picture.image);
+			reduce(rgb, sw, 0, sw, both && s->art == ART_SHOT_LOW ? sh / 2 : 0, both ? sh / 2 : sh, w, h, &s->picture.image);
 		free(rgb);
 		if (!ok)
 			return false;
-	} else if (!picture_load(file, w, h, &s->picture)) {
+	} else if (!(s->art == ART_BACK ? back_load(file, &s->picture) : picture_load(file, w, h, &s->picture))) {
 		return false;
-	} else if (s->art == ART_BACK) {
-		cut_strip(&s->picture);
 	}
 	raw_write(raw, &s->picture);
 	return true;
@@ -464,7 +549,7 @@ const Picture *art_get(Art art, const char *key, const char *path)
 			old = &set[i];
 			break;
 		}
-		if (set[i].used < old->used)
+		if (set[i].state != LOADING && (old->state == LOADING || set[i].used < old->used))
 			old = &set[i];
 	}
 	image_free(&old->picture.image);
@@ -486,22 +571,36 @@ static Slot *waiting(void)
 	return s;
 }
 
-bool art_waiting(void) { return waiting() != NULL; }
+static Slot *loading;
 
-bool art_step(void)
+static void load_one(void)
 {
-	Slot *s = waiting();
-	if (!s)
-		return false;
+	Slot *s = loading;
 	const bool ok = load(s);
-	if (ok && s->art != ART_BACK && s->art != ART_TILE)
-		image_half(&s->picture.image);
+	if (ok && s->art == ART_COVER)
+		s->picture.tone = g_average(&s->picture.image, s->picture.strip);
 	s->state = ok ? READY : MISSING;
-	return ok;
+}
+
+int art_step(int ms)
+{
+	if (!loading) {
+		loading = waiting();
+		if (!loading)
+			return ART_NONE;
+		loading->state = LOADING;
+	}
+	if (!sys_work(load_one, ms))
+		return ART_NONE;
+	const Slot *s = loading;
+	loading = NULL;
+	return s->state == READY ? 1 << s->art : ART_NONE;
 }
 
 void art_forget(void)
 {
+	while (loading) // a que está no meio termina antes
+		art_step(1000);
 	for (int i = 0; i < SLOTS; i++) {
 		image_free(&slots[i].picture.image);
 		slots[i].state = EMPTY;
@@ -509,26 +608,39 @@ void art_forget(void)
 	}
 }
 
+void art_folders(void)
+{
+	char path[200];
+	for (int i = 0; i < ARTS; i++) {
+		snprintf(path, sizeof path, "%s/NossaDash/cache/%c", sys_root, letters_of[i]);
+		mkdir(path, 0777);
+	}
+}
+
 void art_clean(void)
 {
-	char path[300];
+	char folder[200], path[500];
 	art_forget();
-	snprintf(path, sizeof path, "%s/NossaDash/cache", sys_root);
-	// apagar durante a leitura pode pular arquivos: repete até a pasta ficar vazia
-	for (bool some = true; some;) {
-		some = false;
-		DIR *d = opendir(path);
-		struct dirent *e;
-		while (d && (e = readdir(d))) {
-			const char *dot = strrchr(e->d_name, '.');
-			if (!dot || strcmp(dot, ".img"))
-				continue;
-			snprintf(path, sizeof path, "%s/NossaDash/cache/%.180s", sys_root, e->d_name);
-			some = !remove(path) || some;
+	for (int i = 0; i <= ARTS; i++) {
+		if (i < ARTS)
+			snprintf(folder, sizeof folder, "%s/NossaDash/cache/%c", sys_root, letters_of[i]);
+		else // onde as versões antigas guardavam
+			snprintf(folder, sizeof folder, "%s/NossaDash/cache", sys_root);
+		// apagar durante a leitura pode pular arquivos: repete até a pasta ficar vazia
+		for (bool some = true; some;) {
+			some = false;
+			DIR *d = opendir(folder);
+			struct dirent *e;
+			while (d && (e = readdir(d))) {
+				const char *dot = strrchr(e->d_name, '.');
+				if (!dot || strcasecmp(dot, ".img"))
+					continue;
+				snprintf(path, sizeof path, "%s/%.255s", folder, e->d_name);
+				some = !remove(path) || some;
+			}
+			if (d)
+				closedir(d);
 		}
-		if (d)
-			closedir(d);
-		snprintf(path, sizeof path, "%s/NossaDash/cache", sys_root);
 	}
 }
 
@@ -539,9 +651,7 @@ static bool set_one(const char *raw, const char *file, int w, int h)
 	if (!file)
 		return !remove(raw);
 	whole_path(full, sizeof full, file);
-	const bool ok = picture_load(full, w, h, &p);
-	if (ok && w > 128) // o fundo
-		cut_strip(&p);
+	const bool ok = w == SCREEN_W ? back_load(full, &p) : picture_load(full, w, h, &p);
 	if (ok)
 		raw_write(raw, &p);
 	image_free(&p.image);
@@ -551,13 +661,13 @@ static bool set_one(const char *raw, const char *file, int w, int h)
 bool art_set(Art art, const char *key, const char *file)
 {
 	char raw[200];
+	art_forget();
 	raw_name(raw, sizeof raw, art, key, true);
 	const bool ok = set_one(raw, file, kinds[art].w, kinds[art].h) || !file;
 	if (ok && art == ART_COVER) {
 		own_back(raw, sizeof raw, key);
 		set_one(raw, file, kinds[ART_BACK].w, kinds[ART_BACK].h);
 	}
-	art_forget();
 	return ok;
 }
 
@@ -565,6 +675,7 @@ bool art_shot(const char *key, const char *path, uint16_t *top, uint16_t *low)
 {
 	char file[300];
 	int w, h;
+	art_forget(); // o print inteiro precisa da memória
 	if (!find_file(ART_SHOT_TOP, key, path, file, sizeof file))
 		return false;
 	uint8_t *rgb = decode(file, &w, &h);

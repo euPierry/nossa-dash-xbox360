@@ -3,12 +3,15 @@
 //   A B X Y L R START SELECT UP DOWN LEFT RIGHT   aperta um botão
 //   tap:x,y   toca na tela de baixo      wait:n   passa n quadros
 //   style:n   troca o estilo             shot:arquivo.ppm   grava as telas
+#include <pthread.h>
+#include <semaphore.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
 #include "../fonte/dash.h"
+#include "../fonte/imagens.h"
 #include "../fonte/gfx.h"
 #include "../fonte/sistema.h"
 
@@ -30,7 +33,55 @@ bool sys_menu(void) { return true; }
 void sys_power(bool restart) { printf("energia: %s\n", restart ? "menu do flashcard" : "desligar"); }
 const char *sys_launch(const char *path) { printf("abrir: %s\n", path); return "Este é o ensaio no PC."; }
 uint32_t sys_ms(void) { static uint32_t t; return t += 16; }
-void sys_present(void) {}
+void sys_present(int top, int y0, int y1) {}
+bool sys_fading(void) { return false; }
+
+// Como no DS, o trabalho para no meio e continua depois; aqui a parada é por sorteio, para achar erros de quem usa algo pela metade.
+static sem_t go, back;
+static void (*job)(void);
+static bool in_job, whole;
+
+static void *worker(void *arg)
+{
+	while (1) {
+		sem_wait(&go);
+		job();
+		job = NULL;
+		sem_post(&back);
+	}
+	return arg;
+}
+
+bool sys_work(void (*what)(void), int ms)
+{
+	static bool ready;
+	pthread_t t;
+	if (!ready) {
+		sem_init(&go, 0, 0);
+		sem_init(&back, 0, 0);
+		ready = !pthread_create(&t, NULL, worker, NULL);
+	}
+	if (!job)
+		job = what;
+	whole = ms >= 1000;
+	in_job = true;
+	sem_post(&go);
+	sem_wait(&back);
+	in_job = false;
+	return !job;
+}
+
+void sys_rest(void)
+{
+	static uint32_t dice = 1;
+	dice = dice * 1103515245 + 12345;
+	if (!in_job || whole || (dice >> 16) % 40)
+		return;
+	sem_post(&back);
+	sem_wait(&go);
+}
+
+void sys_quick_seek(FILE *f) {}
 bool sys_gba(char name[16], uint32_t *bytes) { strcpy(name, "ENSAIO"); *bytes = 1 << 20; return true; }
 void sys_gba_read(uint32_t at, void *to, uint32_t n) { memset(to, (int)(at >> 12), n); }
 
@@ -66,7 +117,14 @@ int main(int argc, char **argv)
 			in.touching = in.tapped = true;
 		} else if (!strncmp(argv[i], "style:", 6))
 			dash_style(atoi(argv[i] + 6));
-		else if (!strncmp(argv[i], "shot:", 5)) {
+		else if (!strncmp(argv[i], "pronta:", 7)) {
+			// deixa prontas na cache a capa e o fundo do jogo com este código
+			for (Art a = ART_COVER; a <= ART_BACK; a++) {
+				art_get(a, argv[i] + 7, "/");
+				art_step(1000);
+			}
+			continue;
+		} else if (!strncmp(argv[i], "shot:", 5)) {
 			for (int k = 0; k < 60; k++)
 				dash_frame(&none);
 			shot(argv[i] + 5);

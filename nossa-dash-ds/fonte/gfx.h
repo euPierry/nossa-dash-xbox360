@@ -28,16 +28,16 @@ typedef enum {
 	F_WIDE,         // 27, Archivo larga; y é o topo das letras
 } Font;
 
-// Uma imagem de 15 bits, com uma cópia na metade do tamanho para desenhar pequena sem serrilhar.
+// Uma imagem de 15 bits.
 typedef struct {
 	int16_t w, h;
 	uint16_t *px;
-	uint16_t *half; // ou NULL
 } Image;
 
 extern uint16_t *g_screen[2]; // o que vai para cada tela
 
 void g_target(uint16_t *px); // onde desenhar: g_screen[TOP], g_screen[BOTTOM] ou outro quadro do mesmo tamanho
+void g_only(int screen, int y0, int y1); // daqui em diante, só estas linhas dessa tela podem mudar; vale a partir do próximo g_target
 void g_clip(int x, int y, int w, int h);
 void g_noclip(void);
 
@@ -53,6 +53,8 @@ void g_shadow(int x, int y, int w, int h, int radius, int blur, uint32_t argb);
 
 // A imagem preenche a área, cortando a sobra. strip: antes, corta a faixa branca da esquerda das caixas de DS.
 void g_image(const Image *im, int x, int y, int w, int h, int radius, bool strip, int alpha);
+// O meio da imagem que caberia em full de largura: serve para abrir e fechar sem reduzir de novo a cada quadro.
+void g_window(const Image *im, int x, int y, int w, int h, int full, int radius, bool strip);
 // A imagem inteira, esticada na área.
 void g_stretch(const Image *im, int x, int y, int w, int h, int radius, int alpha);
 void g_copy(const uint16_t *full); // um quadro inteiro
@@ -72,7 +74,7 @@ uint32_t shade(uint32_t argb, int by);           // mais escura; by de 0 a 256
 uint32_t mix(uint32_t a, uint32_t b, int t);     // de a para b; t de 0 a 256
 uint16_t g_pack(int r, int g, int b, int x, int y); // 8 bits por cor para 15 bits, com pontilhado
 bool image_new(Image *im, int w, int h);
-void image_half(Image *im); // faz a cópia na metade
+void image_sharpen(uint16_t *px, int w, int h); // realça os contornos; até 256 de largura
 void image_free(Image *im);
 void image_changed(const uint16_t *px); // os pontos mudaram no mesmo lugar da memória
 void g_forget(void); // devolve a memória das capas já diminuídas

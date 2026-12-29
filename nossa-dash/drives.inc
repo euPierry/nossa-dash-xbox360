@@ -6,6 +6,10 @@ typedef struct {
 } Drive;
 
 static const Drive drives[] = {
+#ifdef NOSSA_SWITCH
+	{ "hdd:", "", "Cartão SD", "No cartão SD", false },
+	{ "nx:", "", "Switch", "No console", false },
+#else
 	{ "hdd:", "\\Device\\Harddisk0\\Partition1", "HD do Xbox", "No HD", false },
 	{ "usb:", "\\Device\\Mass0", "Pendrive 1", "No pendrive", false },
 	{ "usb1:", "\\Device\\Mass1", "Pendrive 2", "No pendrive", false },
@@ -19,6 +23,7 @@ static const Drive drives[] = {
 	{ "memu:", "\\Device\\BuiltInMuUsb\\Storage", "Memória interna", "Na memória interna", true },
 	{ "mems:", "\\Device\\BuiltInMuSfc", "Memória interna", "Na memória interna", true },
 	{ "memm:", "\\Device\\BuiltInMuMmc\\Storage", "Memória interna", "Na memória interna", true },
+#endif
 };
 enum { DRIVES = sizeof drives / sizeof drives[0] };
 

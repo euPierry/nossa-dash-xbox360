@@ -7,6 +7,7 @@
 
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <stdarg.h>
@@ -24,7 +25,13 @@
 #include "xsdk/log.h"
 #include "xsdk/net.h"
 
-enum { PORT = 2121, PATH_MAX_ = 300, BLOCK = 256 * 1024 };
+#ifdef NOSSA_SWITCH
+#include "../switch/rede.h"
+// nome de jogo no cartão passa fácil de 60 letras
+enum { PORT = 2121, PATH_MAX_ = 560, NAME_MAX_ = 255, JOIN_MAX = 500, LINE_MAX_ = 1024, BLOCK = 256 * 1024, MAX_CLIENTS = 8 };
+#else
+enum { PORT = 2121, PATH_MAX_ = 300, NAME_MAX_ = 60, JOIN_MAX = 220, LINE_MAX_ = 512, BLOCK = 256 * 1024 };
+#endif
 
 // o padrão do XAM são buffers de 16 KB; aqui o máximo que ele aceita
 const XsdkNetworkLimits xsdk_network_limits = { .receive_kb = 63, .send_kb = 63 };
@@ -54,7 +61,7 @@ const char *ftp_run_wanted(void)
 
 static void reply(int fd, const char *format, ...)
 {
-	char line[256];
+	char line[PATH_MAX_ > 300 ? PATH_MAX_ + 40 : 256];
 	va_list args;
 	va_start(args, format);
 	int n = vsnprintf(line, sizeof line - 2, format, args);
@@ -108,8 +115,8 @@ static bool join(const char *cwd, const char *arg, char *out)
 	for (char *p = all; *p;) {
 		const size_t n = strcspn(p, "/");
 		if (n) {
-			if ((n == 1 && p[0] == '.') || (n == 2 && !memcmp(p, "..", 2)) || n > 60 || memchr(p, '\\', n) ||
-				memchr(p, ':', n) || used + n + 2 >= 220)
+			if ((n == 1 && p[0] == '.') || (n == 2 && !memcmp(p, "..", 2)) || n > NAME_MAX_ || memchr(p, '\\', n) ||
+				memchr(p, ':', n) || used + n + 2 >= JOIN_MAX)
 				return false;
 			if (used)
 				out[used++] = '/';
@@ -147,6 +154,18 @@ static bool is_drive_root(const char *v)
 #define is_drive_root(v) false
 #endif
 
+#ifdef NOSSA_SWITCH
+// A raiz é o cartão SD, todo ele.
+static bool may_folder(const char *v) { return v[0]; }
+static bool real_path(const char *v, char *path)
+{
+	snprintf(path, PATH_MAX_, "hdd:\\%s", v);
+	for (char *c = path; *c; c++)
+		if (*c == '/')
+			*c = '\\';
+	return v[0];
+}
+#else
 // loja/... é a pasta das capas da Loja, ao lado da dash
 static bool shop_path(const char *v) { return !strncasecmp(v, "loja", 4) && (!v[4] || v[4] == '/'); }
 
@@ -176,6 +195,13 @@ static bool real_path(const char *v, char *path)
 	return safe_path(v, path);
 }
 
+// só dentro de Games e em loja (e, na depuração, de Hdd e Usb)
+static bool may_folder(const char *v)
+{
+	return !strncasecmp(v, "Games/", 6) || shop_path(v) || (is_drive_root("Hdd") && (!strncasecmp(v, "Hdd/", 4) || !strncasecmp(v, "Usb/", 4)));
+}
+#endif
+
 static void send_line(int data, bool names_only, bool folder, long long size, const char *name)
 {
 	char line[PATH_MAX_ + 64];
@@ -187,9 +213,14 @@ static void send_line(int data, bool names_only, bool folder, long long size, co
 
 static void send_list(int data, const char *v, bool names_only)
 {
+#ifdef NOSSA_SWITCH
+	char base[PATH_MAX_] = "hdd:\\";
+#else
 	char base[PATH_MAX_] = "game:\\";
+#endif
 	if (v[0] && !real_path(v, base))
 		return;
+#ifndef NOSSA_SWITCH
 	if (!v[0]) {
 		send_line(data, names_only, true, 0, "Games");
 #ifdef NOSSA_DEBUG
@@ -197,6 +228,7 @@ static void send_list(int data, const char *v, bool names_only)
 		send_line(data, names_only, true, 0, "Usb");
 #endif
 	}
+#endif
 	DIR *dir = opendir(base);
 	if (!dir)
 		return;
@@ -274,15 +306,18 @@ void ftp_set_enabled(bool enabled)
 
 static void session(int fd)
 {
-	char line[512], user[32] = "", cwd[PATH_MAX_] = "";
+	char line[LINE_MAX_], user[32] = "", cwd[PATH_MAX_] = "";
 	char *const block = malloc(BLOCK);
 	if (!block)
 		return;
 	bool logged = false;
 	long long rest = 0; // posição pedida por REST para o próximo envio ou recebimento
 	int passive = -1;
-	static int passive_port = 50000;
+	static uint32_t passive_turn;
 	size_t used = 0;
+#ifdef NOSSA_SWITCH
+	char rename_from[PATH_MAX_] = "";
+#endif
 	set_timeout(fd, 120);
 	reply(fd, "220 Nossa Dash");
 	for (;;) {
@@ -299,7 +334,7 @@ static void session(int fd)
 			reply(fd, "421 FTP desligado");
 			break;
 		}
-		char command[512];
+		char command[LINE_MAX_];
 		const size_t length = (size_t)(end - line) + 1;
 		memcpy(command, line, length);
 		command[length - 1] = 0;
@@ -356,9 +391,7 @@ static void session(int fd)
 			}
 		} else if (!strcasecmp(command, "MKD") || !strcasecmp(command, "RMD")) {
 			const bool make = !strcasecmp(command, "MKD");
-			// só dentro de Games e em loja (e, na depuração, de Hdd e Usb)
-			const bool ok = join(cwd, arg, v) && (!strncasecmp(v, "Games/", 6) || shop_path(v) || (is_drive_root("Hdd") &&
-				(!strncasecmp(v, "Hdd/", 4) || !strncasecmp(v, "Usb/", 4)))) && real_path(v, path) &&
+			const bool ok = join(cwd, arg, v) && may_folder(v) && real_path(v, path) &&
 				(make ? mkdir(path, 0777) : rmdir(path)) == 0;
 			if (ok && make)
 				reply(fd, "257 \"/%s\"", v);
@@ -369,10 +402,16 @@ static void session(int fd)
 				close(passive);
 			passive = -1;
 			// uma porta recém-usada pode continuar presa: tenta as próximas
+			int port = 0;
 			for (int i = 0; i < 50 && passive < 0; i++) {
-				passive_port = passive_port >= 50200 ? 50001 : passive_port + 1;
-				passive = listen_on(passive_port);
+				// cada conexão tem a sua thread: ninguém pode ler o número que outra acabou de mudar
+				port = 50001 + (int)(__atomic_fetch_add(&passive_turn, 1, __ATOMIC_SEQ_CST) % 200);
+				passive = listen_on(port);
 			}
+#ifdef NOSSA_SWITCH
+			if (passive >= 0)
+				set_timeout(passive, 30); // o PC que pede e não vem não prende a conexão
+#endif
 			struct in_addr address = { 0 };
 			xsdk_net_address(&address);
 			const uint32_t ip = ntohl(address.s_addr);
@@ -381,7 +420,7 @@ static void session(int fd)
 			else
 				reply(fd, "227 Entering Passive Mode (%u,%u,%u,%u,%d,%d)", (unsigned)(ip >> 24),
 					(unsigned)((ip >> 16) & 255), (unsigned)((ip >> 8) & 255), (unsigned)(ip & 255),
-					passive_port >> 8, passive_port & 255);
+					port >> 8, port & 255);
 		} else if (!strcasecmp(command, "REST")) {
 			rest = strtoll(arg, NULL, 10);
 			reply(fd, "350 retomando");
@@ -391,6 +430,24 @@ static void session(int fd)
 				reply(fd, "213 %lld", (long long)st.st_size);
 			else
 				reply(fd, "550 nao existe");
+#ifdef NOSSA_SWITCH
+		} else if (!strcasecmp(command, "FEAT")) {
+			reply(fd, "211-Tem:\r\n UTF8\r\n SIZE\r\n REST STREAM\r\n211 fim");
+		} else if (!strcasecmp(command, "OPTS")) {
+			reply(fd, !strncasecmp(arg, "UTF8", 4) ? "200 ok" : "501 nao tem");
+		} else if (!strcasecmp(command, "RNFR")) {
+			struct stat st;
+			const bool ok = join(cwd, arg, v) && real_path(v, path) && stat(path, &st) == 0;
+			snprintf(rename_from, sizeof rename_from, "%s", ok ? path : "");
+			reply(fd, ok ? "350 e o nome novo?" : "550 nao existe");
+		} else if (!strcasecmp(command, "RNTO")) {
+			struct stat st;
+			bool ok = rename_from[0] && join(cwd, arg, v) && real_path(v, path);
+			// troca um arquivo que já existe; uma pasta, nunca
+			ok = ok && strcasecmp(rename_from, path) && (stat(path, &st) != 0 || S_ISREG(st.st_mode)) && rename(rename_from, path) == 0;
+			rename_from[0] = 0;
+			reply(fd, ok ? "250 ok" : "550 nao deu");
+#endif
 		} else if (!strcasecmp(command, "DELE")) {
 			reply(fd, join(cwd, arg, v) && real_path(v, path) && remove(path) == 0 ? "250 apagado" : "550 nao apagou");
 		} else if (!strcasecmp(command, "LIST") || !strcasecmp(command, "NLST") || !strcasecmp(command, "RETR") ||
@@ -409,7 +466,7 @@ static void session(int fd)
 					const bool at_end = from_byte > 0 && stat(path, &st) == 0 && (long long)st.st_size == from_byte;
 					if (!store) {
 						f = fopen(path, "rb");
-						if (f && from_byte && (from_byte > 0x7FFFFFFF || fseek(f, (long)from_byte, SEEK_SET) != 0)) {
+						if (f && from_byte && (from_byte > LONG_MAX || fseek(f, (long)from_byte, SEEK_SET) != 0)) {
 							fclose(f);
 							f = NULL;
 						}
@@ -430,6 +487,10 @@ static void session(int fd)
 				reply(fd, "150 indo");
 				const int data = accept(passive, NULL, NULL);
 				bool ok = data >= 0;
+#ifdef NOSSA_SWITCH
+				if (ok)
+					set_timeout(data, 30); // aqui vale para enviar também
+#endif
 				if (ok && store) {
 					if (seconds_now() - batch_last > 15)
 						batch_reset();
@@ -654,11 +715,14 @@ out:
 	free(block);
 }
 
+static int clients; // conexões abertas
+
 static void *client_thread(void *argument)
 {
 	const int client = (int)(intptr_t)argument;
 	session(client);
 	close(client);
+	__atomic_sub_fetch(&clients, 1, __ATOMIC_SEQ_CST);
 	return NULL;
 }
 
@@ -678,7 +742,22 @@ static void *serve(void *unused)
 	}
 	xsdk_log_write("ftp: ouvindo na porta %d", PORT);
 	for (;;) {
+#ifdef NOSSA_SWITCH
+		// depois de dormir ou trocar de rede, a porta aberta pode não ouvir mais nada: abre de novo de tempos em tempos
+		if (server < 0)
+			server = listen_on(PORT);
+		if (server >= 0)
+			set_timeout(server, 15);
+		const int client = server < 0 ? -1 : accept(server, NULL, NULL);
+		if (client < 0 && server >= 0) {
+			close(server);
+			server = -1;
+			if (!work_closing())
+				continue;
+		}
+#else
 		const int client = accept(server, NULL, NULL);
+#endif
 		if (client < 0) {
 			sleep(1);
 			continue;
@@ -688,17 +767,59 @@ static void *serve(void *unused)
 			close(client);
 			continue;
 		}
+#ifdef NOSSA_SWITCH
+		if (__atomic_load_n(&clients, __ATOMIC_SEQ_CST) >= MAX_CLIENTS) {
+			reply(client, "421 conexoes demais");
+			close(client);
+			continue;
+		}
+#endif
 		// um por conexão: quem envia jogo não trava os outros
 		pthread_t thread;
-		if (pthread_create(&thread, NULL, client_thread, (void *)(intptr_t)client) != 0)
+		__atomic_add_fetch(&clients, 1, __ATOMIC_SEQ_CST);
+		if (pthread_create(&thread, NULL, client_thread, (void *)(intptr_t)client) != 0) {
 			close(client);
-		else
+			__atomic_sub_fetch(&clients, 1, __ATOMIC_SEQ_CST);
+		} else
 			pthread_detach(thread);
 	}
 }
 
+#ifdef NOSSA_SWITCH
+const char *ftp_login(void)
+{
+	static char both[sizeof cfg_user + sizeof cfg_pass + 4];
+	snprintf(both, sizeof both, "%s / %s", cfg_user, cfg_pass);
+	return both;
+}
+
+// Cada console com a sua senha, sem letras que se confundem na tela.
+static void make_login(void)
+{
+	static const char letters[] = "abcdefghjkmnpqrstuvwxyz23456789"; // 31
+	struct stat st;
+	if (stat("game:\\ftp.cfg", &st) == 0)
+		return;
+	char pass[9] = "";
+	for (int i = 0; i < 8;) {
+		uint8_t r;
+		porte_sorteia(&r, 1);
+		if (r < 248) // 8 x 31: todas com a mesma chance
+			pass[i++] = letters[r % 31];
+	}
+	FILE *f = fopen("game:\\ftp.cfg", "wb");
+	if (f) {
+		fprintf(f, "nossa %s\r\n", pass);
+		fclose(f);
+	}
+}
+#endif
+
 bool ftp_start(void)
 {
+#ifdef NOSSA_SWITCH
+	make_login();
+#endif
 	FILE *f = fopen("game:\\ftp.cfg", "rb");
 	if (!f)
 		return false;

@@ -36,7 +36,11 @@
 #include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
+#ifdef NOSSA_SWITCH
+#define VERSION NOSSA_VERSAO
+#else
 #define VERSION "0.3"
+#endif
 
 enum { MAX_ITEMS = 256, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16, MAX_TOP = 10 };
 
@@ -514,6 +518,30 @@ static volatile uint32_t disc_id;
 
 static volatile bool scan_wanted, scan_ready, scan_busy;
 
+#ifdef NOSSA_SWITCH
+// No Switch quem sabe os jogos é o próprio sistema (switch/sistema_switch.c).
+static void add_from_console(const char *path, const char *name, bool game)
+{
+	for (int k = 0; k < hidden_count; k++)
+		if (same_path(hidden[k], path))
+			return;
+	if (found_count >= MAX_ITEMS)
+		return;
+	Item *it = &found[found_count++];
+	snprintf(it->path, sizeof it->path, "%s", path);
+	snprintf(it->first_name, sizeof it->first_name, "%s", name);
+	it->first_game = game;
+}
+
+static void scan_all(void)
+{
+	if (!system_space("hdd:\\", &drive_free[0], &drive_total[0]))
+		drive_free[0] = -1;
+	found_count = 0;
+	porte_jogos(add_from_console);
+	xsdk_log_write("dash: %d itens", found_count);
+}
+#else
 static void scan_all(void)
 {
 	// o disco só é consultado ao abrir a dash e ao atualizar com Y, sem thread em segundo plano
@@ -576,6 +604,7 @@ static void scan_all(void)
 	}
 	xsdk_log_write("dash: %d itens", found_count);
 }
+#endif
 
 static void *scan_thread(void *unused)
 {
@@ -918,6 +947,10 @@ static void swap_list(void)
 	char path[256] = "";
 	if (selected < shown_count && selected > 0)
 		snprintf(path, sizeof path, "%s", items[shown[selected]].path);
+#ifdef NOSSA_SWITCH
+	if (!count && found_count) // na primeira vez a tela abriu vazia, com os atalhos marcados: passa para os jogos
+		zone = Z_GAMES;
+#endif
 	memcpy(items, found, sizeof items);
 	count = found_count;
 	covers_retry(); // pode ser um pendrive que acabou de chegar, com as capas dele
@@ -2515,6 +2548,11 @@ int main(void)
 		if (transfer_changed())
 			scan_wanted = true;
 		notice_frame(pressed);
+#ifdef NOSSA_SWITCH
+		const char *advice = porte_aviso();
+		if (advice)
+			toast(advice);
+#endif
 		if (update_state() == UPDATE_READY && !notice_busy())
 			open_updated();
 		if (wanted_list() != listed)

@@ -121,6 +121,10 @@ static void build_rows(void)
 		add_row(ROW_INFO, DO_NOTHING, ICON_INFO, "Endereço do Xbox", "", ip);
 		add_switch(DO_FTP, ICON_FOLDER, "FTP", ftp_on ? "Copie jogos do PC pela rede, porta 2121" : "Falta o arquivo ftp.cfg na pasta da dash",
 			ftp_on && ftp_allowed);
+#ifdef NOSSA_SWITCH
+		if (ftp_on && ftp_allowed)
+			add_row(ROW_INFO, DO_NOTHING, ICON_USER, "Usuário e senha do FTP", "Para trocar, edite nossa-dash/ftp.cfg", ftp_login());
+#endif
 		add_switch(DO_CHAT, ICON_STAR, "Chat da comunidade", chat_state() == CHAT_ON ? "Conectado agora" : "Entra no chat ao abrir a Comunidade", chat_auto);
 		add_row(ROW_LINK, DO_MICROSOFT, ICON_GEAR, "Escolher Wi-Fi e senha", "Abre as configurações de rede da Microsoft", "");
 	} else if (section == SEC_PADS) {

@@ -21,11 +21,21 @@
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
 
+#ifdef NOSSA_SWITCH
+// No Switch são dois programas: o menu.nsp, no lugar do menu HOME, e o .nro. Cada um troca a si mesmo.
+#define PLACE "https://github.com/euPierry/nossa-dash-xbox360/releases/download/switch/"
+#define IS_MENU (!strcmp(porte_programa(), PROGRAM))
+#define SHEET (IS_MENU ? "atualizar-menu.txt" : "atualizar-nro.txt")
+#define FRESH "game:\\dash-nova.tmp"
+#define OLD (IS_MENU ? "game:\\menu-anterior.nsp" : "game:\\nossa-dash-anterior.nro")
+#define PROGRAM "game:\\menu.nsp"
+#else
 #define PLACE "https://github.com/euPierry/nossa-dash-xbox360/releases/latest/download/"
 #define SHEET "atualizar.txt"
 #define FRESH "game:\\dash-nova.xex"
 #define OLD "game:\\dash-anterior.xex"
 #define PROGRAM "game:\\dash.xex"
+#endif
 // Ensaio do aviso sem publicar versão: uma linha com outro endereço do GitHub, terminado em /. Some depois de instalar.
 #define TRIAL "game:\\teste-url.txt"
 
@@ -361,6 +371,15 @@ static uint8_t *load(const char *path, size_t *size)
 	return data;
 }
 
+static bool is_program(const uint8_t *data)
+{
+#ifdef NOSSA_SWITCH
+	return IS_MENU ? !memcmp(data, "PFS0", 4) : !memcmp(data + 16, "NRO0", 4);
+#else
+	return !memcmp(data, "XEX2", 4);
+#endif
+}
+
 static int install(void)
 {
 	uint8_t *data = malloc(file_size);
@@ -374,7 +393,7 @@ static int install(void)
 		free(data);
 		return UPDATE_FOUND;
 	}
-	if (n < 0 || strcasecmp(hash, file_hash) || memcmp(data, "XEX2", 4)) {
+	if (n < 0 || strcasecmp(hash, file_hash) || !is_program(data)) {
 		free(data);
 		return fail(n < 0 ? why(n) : "O arquivo chegou com defeito. Nada foi trocado, tente de novo.");
 	}
@@ -494,8 +513,12 @@ float update_progress(void) { return all_bytes ? (float)got_bytes / (float)all_b
 
 const char *update_program(void)
 {
+#ifdef NOSSA_SWITCH
+	return porte_programa();
+#else
 	static char path[128];
 	const char *name = ExLoadedImageName ? strrchr(ExLoadedImageName, '\\') : NULL;
 	snprintf(path, sizeof path, "game:\\%s", name && name[1] ? name + 1 : "dash.xex");
 	return path;
+#endif
 }

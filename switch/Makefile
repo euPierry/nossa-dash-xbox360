@@ -9,7 +9,7 @@ export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITPRO)/devkitA64/bin:$(PATH)
 DASH     := ../nossa-dash
 BUILD    := build
 VERSAO   ?= 0.0
-FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c) comum.c ausente.c sistema_switch.c casa_switch.c tela_switch.c
+FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c) comum.c ausente.c sistema_switch.c casa_switch.c rede.c tela_switch.c
 OBJETOS  := $(addprefix $(BUILD)/,$(notdir $(FONTES:.c=.o)))
 VPATH    := $(DASH) .
 

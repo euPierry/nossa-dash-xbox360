@@ -1,8 +1,7 @@
-// Partes da dash que ainda não foram trazidas para o Switch: FTP, cópia de disco, Loja, chat e downloads.
+// Partes da dash que ainda não foram trazidas para o Switch: cópia de disco, Loja, chat e downloads.
 // Respondem como se não houvesse conexão.
 #include "../nossa-dash/chat.h"
 #include "../nossa-dash/community.h"
-#include "../nossa-dash/ftp.h"
 #include "../nossa-dash/package.h"
 #include "../nossa-dash/ports.h"
 #include "../nossa-dash/transfer.h"
@@ -12,14 +11,6 @@
 #include <string.h>
 
 #define NOT_YET "Ainda não disponível no Switch"
-
-bool ftp_progress(FtpProgress *p) { *p = (FtpProgress){ 0 }; return false; }
-bool ftp_start(void) { return false; }
-void ftp_set_enabled(bool enabled) { (void)enabled; }
-bool ftp_shot_wanted(void) { return false; }
-void ftp_shot_done(bool ok) { (void)ok; }
-const char *ftp_run_wanted(void) { return NULL; }
-uint16_t ftp_key_wanted(void) { return 0; }
 
 void transfer_disc(void) {}
 void transfer_cancel(void) {}

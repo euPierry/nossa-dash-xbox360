@@ -7,6 +7,8 @@
 void porte_encerra(void);
 // Uma frase para a pessoa, mostrada no próximo quadro.
 void porte_avisa(const char *text);
+// Chamar a cada quadro.
+void porte_acordado(void);
 
 // casa_switch.c: a dash no lugar do menu HOME
 bool casa_ativa(void);

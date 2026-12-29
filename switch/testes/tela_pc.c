@@ -5,6 +5,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <sys/random.h>
 #include <time.h>
 
 enum { W = 1280, H = 720, MAX_LEVELS = 5 };
@@ -41,7 +42,17 @@ void xsdk_log_write(const char *format, ...)
 	fputc('\n', stderr);
 }
 void xsdk_thread_move(uint32_t core) { (void)core; }
-int xsdk_net_address(struct in_addr *address) { memset(address, 0, 4); return -1; }
+int xsdk_net_address(struct in_addr *address)
+{
+	const uint8_t here[4] = { 127, 0, 0, 1 };
+	memcpy(address, here, 4);
+	return getenv("PORTE_REDE") ? 0 : -1;
+}
+void porte_sorteia(void *out, size_t size)
+{
+	if (getrandom(out, size, 0) != (ssize_t)size)
+		abort();
+}
 void xsdk_launch(const char *path, const void *data, uint32_t size) { (void)data; (void)size; xsdk_log_write("pc: abriria %s", path); }
 void system_power(bool restart) { xsdk_log_write("pc: %s", restart ? "reiniciaria" : "desligaria"); }
 

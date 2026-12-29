@@ -2,10 +2,13 @@
 #include "caminho.h"
 #include "porte.h"
 #include "sistema_switch.h"
+#include "../nossa-dash/ftp.h"
 #include "../nossa-dash/system.h"
 #include "../nossa-dash/work.h"
 // aqui são as funções de verdade
 #undef nanosleep
+#undef sleep
+#undef pthread_join
 #undef pthread_create
 #undef pthread_detach
 
@@ -51,12 +54,12 @@ void xsdk_log_write(const char *format, ...)
 // ---- threads ----
 // Quem abre um .nro solta a memória da dash por baixo das threads: antes de sair, todas precisam ter terminado.
 
-enum { MAX_THREADS = 16, STACK_BYTES = 512 * 1024 };
+enum { MAX_THREADS = 32, STACK_BYTES = 512 * 1024 };
 typedef struct {
 	pthread_t thread;
 	void *(*work)(void *);
 	void *with;
-	bool used;
+	bool used, detached; // sem dono, quem precisar do lugar recolhe
 	volatile bool over;
 } Tarefa;
 static Tarefa threads[MAX_THREADS];
@@ -85,7 +88,7 @@ int porte_pthread_create(pthread_t *out, const pthread_attr_t *attr, void *(*wor
 	pthread_mutex_lock(&threads_lock);
 	for (int i = 0; i < MAX_THREADS && r; i++) {
 		Tarefa *t = &threads[i];
-		if (t->used && t->over) {
+		if (t->used && t->over && t->detached) {
 			pthread_join(t->thread, NULL);
 			t->used = false;
 		}
@@ -101,6 +104,33 @@ int porte_pthread_create(pthread_t *out, const pthread_attr_t *attr, void *(*wor
 	}
 	pthread_mutex_unlock(&threads_lock);
 	pthread_attr_destroy(&mine);
+	return r;
+}
+
+// Tira do dono a obrigação de esperar por ela.
+int porte_pthread_detach(pthread_t thread)
+{
+	pthread_mutex_lock(&threads_lock);
+	for (int i = 0; i < MAX_THREADS; i++)
+		if (threads[i].used && threads[i].thread == thread)
+			threads[i].detached = true;
+	pthread_mutex_unlock(&threads_lock);
+	return 0;
+}
+
+int porte_pthread_join(pthread_t thread, void **out)
+{
+	Tarefa *mine = NULL;
+	pthread_mutex_lock(&threads_lock);
+	for (int i = 0; i < MAX_THREADS; i++)
+		if (threads[i].used && threads[i].thread == thread) {
+			mine = &threads[i];
+			mine->thread = 0; // o mesmo número pode ir para outra thread assim que esta acabar
+		}
+	pthread_mutex_unlock(&threads_lock);
+	const int r = pthread_join(thread, out);
+	if (mine)
+		mine->used = false;
 	return r;
 }
 
@@ -123,7 +153,7 @@ void porte_encerra(void)
 	}
 	leaving = true;
 	for (int i = 0; i < MAX_THREADS; i++)
-		if (threads[i].used)
+		if (threads[i].used && threads[i].thread)
 			pthread_join(threads[i].thread, NULL);
 }
 
@@ -179,6 +209,18 @@ int xsdk_net_address(struct in_addr *address)
 	address->s_addr = ip;
 	return 0;
 }
+
+// Recebendo arquivos pelo FTP, o console não dorme sozinho.
+void porte_acordado(void)
+{
+	static bool was;
+	FtpProgress p;
+	const bool now = ftp_progress(&p);
+	if (now != was)
+		appletSetMediaPlaybackState(was = now);
+}
+
+void porte_sorteia(void *out, size_t size) { randomGet(out, size); }
 
 void system_power(bool restart)
 {

@@ -62,6 +62,9 @@ static inline uint32_t xsdk_xam_wait(XAM_OVERLAPPED *o, uint32_t ms, uint32_t *r
 void xsdk_log_write(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void xsdk_thread_move(uint32_t core);
 struct in_addr;
+typedef struct {
+	uint16_t receive_kb, send_kb;
+} XsdkNetworkLimits; // só o Xbox usa
 int xsdk_net_address(struct in_addr *address); // 0 = há rede
 // Só volta se não conseguir abrir.
 void xsdk_launch(const char *path, const void *data, uint32_t size);
@@ -130,7 +133,7 @@ NTSTATUS xsdk_present_begin(uint32_t *address, uint32_t wait_ms); // falha quand
 void xsdk_present_end(void);
 void xsdk_present_close(void);
 
-// A foto da tela é pedida pelo FTP, que ainda não existe aqui.
+// A foto da tela, pedida pelo FTP, ainda não existe aqui: responde que não deu.
 static inline uint32_t xsdk_gpu_fence(void) { return 0; }
 static inline NTSTATUS xsdk_gpu_wait(uint32_t fence, uint32_t ms) { (void)fence; (void)ms; return PORTE_FALHOU; }
 static inline NTSTATUS xsdk_texture_init(XsdkTexture *t, XsdkFormat f, uint32_t w, uint32_t h, uint32_t l, bool tiled) { (void)t; (void)f; (void)w; (void)h; (void)l; (void)tiled; return PORTE_FALHOU; }
@@ -142,6 +145,7 @@ static inline void xsdk_texture_download_rows(const XsdkTexture *t, uint32_t l, 
 
 const char *porte_aviso(void);    // uma frase para mostrar agora, ou NULL
 const char *porte_programa(void); // o arquivo desta dash
+void porte_sorteia(void *out, size_t size); // números que ninguém adivinha
 #ifndef NOSSA_VERSAO
 #define NOSSA_VERSAO "0.0" // o GitHub põe o número de verdade
 #endif

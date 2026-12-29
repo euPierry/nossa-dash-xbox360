@@ -27,9 +27,13 @@ int porte_rename(const char *from, const char *to);
 #ifdef __SWITCH__
 // as threads da dash não terminam sozinhas, e no Switch precisam terminar antes de sair (sistema_switch.c)
 int porte_pthread_create(pthread_t *out, const pthread_attr_t *attr, void *(*work)(void *), void *with);
+int porte_pthread_join(pthread_t thread, void **out);
+int porte_pthread_detach(pthread_t thread);
 int porte_nanosleep(const struct timespec *wait, struct timespec *rest);
 #define pthread_create(t, a, w, p) porte_pthread_create(t, a, w, p)
-#define pthread_detach(t) ((void)(t))
+#define pthread_join(t, o) porte_pthread_join(t, o)
+#define pthread_detach(t) porte_pthread_detach(t)
 #define nanosleep(w, r) porte_nanosleep(w, r)
+#define sleep(s) porte_nanosleep(&(struct timespec){ .tv_sec = (s) }, NULL)
 #endif
 #endif

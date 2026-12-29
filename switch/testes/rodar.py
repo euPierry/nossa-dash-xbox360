@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 AQUI = Path(__file__).resolve().parent
 SWITCH, DASH = AQUI.parent, AQUI.parent.parent / 'nossa-dash'
-FONTES = ['main.c', 'ui.c', 'covers.c', 'looks.c', 'work.c', 'community.c']
+FONTES = ['main.c', 'ui.c', 'covers.c', 'looks.c', 'work.c', 'community.c', 'ftp.c', 'pipe.c']
 ESTILOS = ['tahoe', 'steamos', 'ps5', 'xbox-series', 'switch-2', 'catalogo', 'xbox-360', 'paineis', 'estante']
 JOGOS = ['Lua de Papel', 'Corrida Neon', 'Vale das Raposas', 'Nave Perdida', 'Reino de Vidro', 'Ilha do Farol', 'Pixel Futebol', 'Torre Azul']
 CORES = [((38, 48, 110), (240, 200, 120)), ((60, 10, 80), (0, 230, 220)), ((40, 100, 60), (240, 130, 50)), ((15, 20, 40), (150, 170, 255)),
@@ -39,22 +39,28 @@ def copia_fontes(para):
     os.symlink(SWITCH, para / 'switch')
 
 
+def compila(t):
+    copia_fontes(t)
+    dash = t / 'dash'
+    fontes = [t / 'nossa-dash' / f for f in FONTES] + [t / 'switch' / f for f in ('comum.c', 'ausente.c', 'rede.c', 'testes/tela_pc.c')]
+    opcoes = ['-std=gnu17', '-D_GNU_SOURCE=', '-DNOSSA_SWITCH', '-g', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-format-truncation',
+              '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/nossa-dash']
+    def um(f):
+        subprocess.run(['gcc', *opcoes, '-c', str(f), '-o', str(t / (f.stem + '.o'))], check=True)
+        return str(t / (f.stem + '.o'))
+    with ThreadPoolExecutor(os.cpu_count()) as p:
+        objetos = list(p.map(um, fontes))
+    subprocess.run(['gcc', '-fsanitize=address,undefined', *objetos, '-lm', '-lpthread', '-o', str(dash)], check=True)
+    return dash
+
+
 def main():
     saida = Path(sys.argv[1]).resolve()
     saida.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        copia_fontes(t)
-        dash = t / 'dash'
-        fontes = [t / 'nossa-dash' / f for f in FONTES] + [t / 'switch' / f for f in ('comum.c', 'ausente.c', 'testes/tela_pc.c')]
-        opcoes = ['-std=gnu17', '-D_GNU_SOURCE=', '-DNOSSA_SWITCH', '-g', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-format-truncation',
-                  '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/nossa-dash']
-        def compila(f):
-            subprocess.run(['gcc', *opcoes, '-c', str(f), '-o', str(t / (f.stem + '.o'))], check=True)
-            return str(t / (f.stem + '.o'))
+        dash = compila(t)
         with ThreadPoolExecutor(os.cpu_count()) as p:
-            objetos = list(p.map(compila, fontes))
-            subprocess.run(['gcc', '-fsanitize=address,undefined', *objetos, '-lm', '-lpthread', '-o', str(dash)], check=True)
             list(p.map(lambda x: roda(t, dash, saida, *x), enumerate(ESTILOS)))
 
 
@@ -85,4 +91,5 @@ def roda(t, dash, saida, e, estilo):
         Image.open(f).save(saida / (f.stem + '.png'))
 
 
-main()
+if __name__ == '__main__':
+    main()

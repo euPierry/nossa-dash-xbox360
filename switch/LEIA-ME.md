@@ -13,9 +13,10 @@ São dois programas com o mesmo código: `nossa-dash.nro` abre como homebrew, e 
 | `tela_switch.c`, `shaders/` | O desenho na placa de vídeo, com o deko3d |
 | `sistema_switch.c` | Controle, jogos, abrir, desligar, registro e threads |
 | `casa_switch.c`, `casa_inicio.c`, `menu.json` | O menu HOME: jogos, perfis, saves, botão HOME, dormir e a volta ao menu original |
+| `rede.c` | Esperas do FTP que não prendem o serviço de rede do console |
 | `comum.c` | Caminhos e os textos que falavam do Xbox |
-| `ausente.c` | O que ainda falta: FTP, programas da Loja e chat |
-| `testes/` | Desenha as telas no PC, com jogos inventados |
+| `ausente.c` | O que ainda falta: programas da Loja e chat |
+| `testes/` | Desenha as telas e usa o FTP no PC, com jogos inventados |
 
 ## Compilar
 
@@ -24,6 +25,12 @@ Com o devkitPro (`switch-dev`, `deko3d`, `uam` e `switch-mbedtls`): `make`. Sem 
 ## Ver as telas no PC
 
 `python3 testes/rodar.py telas` (precisa de gcc e Pillow).
+
+## FTP
+
+É o `../nossa-dash/ftp.c`, na porta 2121. Aqui ele mostra o cartão inteiro, aceita nomes compridos e renomeia. Na primeira vez a dash cria
+`nossa-dash/ftp.cfg` com uma senha sorteada, que aparece em Configurações > Rede e FTP. Sem criptografia: é para a rede de casa.
+Para testar no PC: `python3 testes/ftp.py`.
 
 ## Testar no console
 
@@ -41,5 +48,5 @@ folha (`atualizar-nro.txt`, `atualizar-menu.txt`), confere o SHA-256 e troca a s
 
 - Abrir um `.nro` direto pelo menu: hoje ele abre o menu de homebrew.
 - Configurar o Wi-Fi sem passar pelo menu original.
-- Chat, FTP e os programas da Loja.
+- Chat e os programas da Loja.
 - Esconder os atalhos sem sentido aqui, como "Copiar disco" e "Pendrive".

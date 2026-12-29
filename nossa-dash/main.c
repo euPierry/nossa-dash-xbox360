@@ -2271,21 +2271,6 @@ static uint16_t repeat(uint16_t now, uint16_t pressed)
 	return held > 24 && held % 6 == 0 ? pressed | arrows : pressed;
 }
 
-#ifdef NOSSA_SWITCH
-// O botão HOME sem jogo aberto: fecha o que estiver na tela e volta ao primeiro item do início.
-static void home_button(void)
-{
-	if (notice || setup || trying || sign_step != SIGN_IDLE)
-		return;
-	if (view == SETTINGS && section == SEC_PADS)
-		link_leave();
-	go(GO_HOME);
-	block_page = PAGE_HOME;
-	on_lists = false;
-	relist_at("");
-}
-#endif
-
 static void input(uint16_t pressed)
 {
 	const int dy = (pressed & INPUT_GAMEPAD_DPAD_DOWN ? 1 : 0) - (pressed & INPUT_GAMEPAD_DPAD_UP ? 1 : 0);
@@ -2567,8 +2552,6 @@ int main(void)
 		const char *advice = porte_aviso();
 		if (advice)
 			toast(advice);
-		if (porte_inicio())
-			home_button();
 #endif
 		if (update_state() == UPDATE_READY && !notice_busy())
 			open_updated();

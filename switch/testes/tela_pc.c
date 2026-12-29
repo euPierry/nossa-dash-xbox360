@@ -1,5 +1,5 @@
 // A placa de vídeo, o controle e os jogos feitos no PC, para ver as telas sem console. Faz a mesma conta de tela.frag, ponto a ponto.
-// O roteiro ($PORTE_ROTEIRO) tem uma ação por linha: "<quadro> <botão em hexa>", "<quadro> foto <arquivo.ppm>" ou "<quadro> fim".
+// O roteiro ($PORTE_ROTEIRO) tem uma ação por linha: "<quadro> <botão em hexa>", "<quadro> foto <arquivo.ppm>", "<quadro> casa" (o botão HOME) ou "<quadro> fim".
 #include "caminho.h"
 #include "porte.h"
 
@@ -59,6 +59,13 @@ void system_power(bool restart) { xsdk_log_write("pc: %s", restart ? "reiniciari
 bool system_autoboot(void) { return false; }
 const char *system_set_autoboot(bool on) { (void)on; return ""; }
 const char *porte_aviso(void) { return NULL; }
+bool porte_inicio(void)
+{
+	for (int i = 0; i < step_count; i++)
+		if (steps[i].frame == frame && !strcmp(steps[i].what, "casa"))
+			return true;
+	return false;
+}
 
 static int level_w(const struct PorteImagem *m, int l) { return m->w >> l > 0 ? m->w >> l : 1; }
 static int level_h(const struct PorteImagem *m, int l) { return m->h >> l > 0 ? m->h >> l : 1; }
@@ -272,7 +279,7 @@ uint32_t XamInputGetState(uint32_t user, uint32_t flags, INPUT_STATE *state)
 	(void)flags;
 	memset(state, 0, sizeof *state);
 	for (int i = 0; i < step_count; i++)
-		if (steps[i].frame == frame && strncmp(steps[i].what, "foto", 4) && strcmp(steps[i].what, "fim"))
+		if (steps[i].frame == frame && strncmp(steps[i].what, "foto", 4) && strcmp(steps[i].what, "fim") && strcmp(steps[i].what, "casa"))
 			state->gamepad.buttons |= (uint16_t)strtoul(steps[i].what, NULL, 16);
 	return user ? ERROR_NOT_FOUND : ERROR_SUCCESS;
 }

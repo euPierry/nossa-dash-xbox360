@@ -144,6 +144,7 @@ static inline void xsdk_texture_download_rows(const XsdkTexture *t, uint32_t l, 
 // ---- avisos e versão ----
 
 const char *porte_aviso(void);    // uma frase para mostrar agora, ou NULL
+bool porte_inicio(void);          // apertaram HOME sem jogo aberto: hora de voltar ao começo da dash
 const char *porte_programa(void); // o arquivo desta dash
 void porte_sorteia(void *out, size_t size); // números que ninguém adivinha
 #ifndef NOSSA_VERSAO

@@ -79,7 +79,9 @@ def roda(t, dash, saida, e, estilo):
     # depois da procura: início, biblioteca (R troca de área) e configurações (menu)
     roteiro = casa / 'roteiro.txt'
     roteiro.write_text(f'260 foto {estilo}-inicio.ppm\n270 0008\n274 0008\n420 foto {estilo}-andar.ppm\n'
-                       f'430 0010\n470 foto {estilo}-menu.ppm\n480 2000\n490 0200\n560 foto {estilo}-direita.ppm\n570 fim\n')
+                       f'430 0010\n470 foto {estilo}-menu.ppm\n480 2000\n490 0200\n560 foto {estilo}-direita.ppm\n'
+                       # o botão HOME com o menu aberto por cima de outra área: tem de voltar ao começo
+                       f'570 0010\n590 casa\n680 foto {estilo}-volta.ppm\n690 fim\n')
     r = subprocess.run([str(dash)], cwd=t / estilo, env={**os.environ, 'PORTE_ROTEIRO': 'casa/roteiro.txt', 'ASAN_OPTIONS': 'detect_leaks=0'},
                        capture_output=True, text=True, timeout=60)
     erros = [l for l in r.stderr.splitlines() if 'runtime error' in l or 'ERROR' in l]

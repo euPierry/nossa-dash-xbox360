@@ -20,7 +20,7 @@ enum { ASK_MAGIC = 0x534D4153, ASK_HOME = 2, ASK_SLEEP = 3, ASK_OFF = 5, ASK_RES
 static AppletApplication game;
 static bool playing; // há um jogo aberto, na frente ou em pausa
 static bool away;    // o jogo está na frente
-static bool wants_home, wants_next;
+static bool wants_home, wants_next, to_start;
 static u64 game_id;
 
 bool casa_ativa(void) { return appletGetAppletType() == AppletType_SystemApplet; }
@@ -29,6 +29,23 @@ static void note(const char *what, Result r)
 {
 	if (R_FAILED(r))
 		xsdk_log_write("casa: %s deu %x", what, r);
+}
+
+bool porte_inicio(void)
+{
+	const bool r = to_start;
+	to_start = false;
+	return r;
+}
+
+// Os primeiros avisos ficam no registro: é por eles que se sabe se um botão chegou até aqui.
+static void heard(const char *from, u32 what)
+{
+	static int written;
+	if (written < 200) {
+		written++;
+		xsdk_log_write("casa: %s %u", from, (unsigned)what);
+	}
 }
 
 // ---- avisos ----
@@ -42,6 +59,7 @@ static void hear(void)
 		appletStorageClose(&storage);
 		if (!ok)
 			continue;
+		heard("pedido", head[2]);
 		if (head[2] == ASK_HOME)
 			wants_home = true;
 		else if (head[2] == ASK_SLEEP)
@@ -52,7 +70,8 @@ static void hear(void)
 			note("reiniciar", appletStartRebootSequence());
 	}
 	u32 message;
-	while (R_SUCCEEDED(appletGetMessage(&message)))
+	while (R_SUCCEEDED(appletGetMessage(&message))) {
+		heard("aviso", message);
 		switch (message) {
 		case MSG_HOME:
 			wants_home = true;
@@ -74,6 +93,7 @@ static void hear(void)
 		default:
 			appletProcessMessage(message); // modo portátil ou TV e o resto que a libnx já sabe tratar
 		}
+	}
 }
 
 static void come_back(void)
@@ -321,6 +341,8 @@ static void pump(void)
 			porte_avisa("Jogo em pausa. Aperte HOME para voltar a ele");
 		} else if (playing) {
 			go_to_game();
+		} else {
+			to_start = true;
 		}
 	}
 }

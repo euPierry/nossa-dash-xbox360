@@ -13,10 +13,6 @@ bool ftp_progress(FtpProgress *progress);
 // FTP de manutenção, porta 2121. Enxerga a pasta da dash e hdd:\Games e só liga se existir game:\ftp.cfg
 // com "usuario senha".
 bool ftp_start(void);
-#ifdef NOSSA_SWITCH
-// No Switch enxerga o cartão inteiro, e o ftp.cfg que falta é criado com uma senha sorteada.
-const char *ftp_login(void); // "usuario / senha", para mostrar na tela
-#endif
 // Desligado, recusa conexões e encerra as abertas.
 void ftp_set_enabled(bool enabled);
 // Pedidos que a thread de desenho atende.

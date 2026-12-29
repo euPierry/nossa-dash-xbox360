@@ -1,0 +1,35 @@
+# Compila o programa de teste do Switch e desenha as telas dele no PC.
+name: switch
+
+on:
+  push:
+    paths: ['switch/**', 'nossa-dash/**', '.github/workflows/switch.yml']
+  pull_request:
+    paths: ['switch/**', 'nossa-dash/**', '.github/workflows/switch.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nro:
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C switch -j$(nproc)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nossa-dash-switch
+          path: switch/nossa-dash.nro
+
+  telas:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc python3-pil
+      - run: python3 switch/testes/rodar.py telas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telas-switch
+          path: telas

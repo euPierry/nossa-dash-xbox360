@@ -3,6 +3,7 @@
 #include "porte.h"
 #include "sistema_switch.h"
 #include "../nossa-dash/ftp.h"
+#include "../nossa-dash/stb_image.h"
 #include "../nossa-dash/system.h"
 #include "../nossa-dash/work.h"
 // aqui são as funções de verdade
@@ -413,8 +414,30 @@ static void clean_name(char out[64], const char *name)
 	out[n] = 0;
 }
 
+// Dos jogos feitos para o sistema 21 em diante, os nomes podem vir comprimidos: tamanho em 2 bytes e depois deflate, com 32 idiomas.
+// Os 16 primeiros são os de sempre e voltam para o lugar deles.
+static bool open_titles(NacpStruct *nacp)
+{
+	enum { FORMAT = 0x3215, LANGUAGES = 32 };
+	uint8_t *raw = (uint8_t *)nacp;
+	if (raw[FORMAT] != 1)
+		return true;
+	const int packed = raw[0] | raw[1] << 8, size = LANGUAGES * (int)sizeof(NacpLanguageEntry);
+	char *all = malloc((size_t)size);
+	const bool ok = all && packed && packed <= (int)sizeof nacp->lang - 2 &&
+		stbi_zlib_decode_noheader_buffer(all, size, (const char *)raw + 2, packed) >= (int)sizeof nacp->lang;
+	if (ok) {
+		memcpy(nacp->lang, all, sizeof nacp->lang);
+		raw[FORMAT] = 0;
+	}
+	free(all);
+	return ok;
+}
+
 static bool title_of(NacpStruct *nacp, char out[64])
 {
+	if (!open_titles(nacp))
+		return false;
 	NacpLanguageEntry *entry = NULL;
 	if (R_FAILED(nacpGetLanguageEntry(nacp, &entry)) || !entry || !entry->name[0])
 		return false;
@@ -458,11 +481,13 @@ static void installed(PorteAchou found)
 			if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_CacheOnly, id, data, sizeof *data, &size)) &&
 				R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, data, sizeof *data, &size)))
 				size = 0;
-			if (size < sizeof data->nacp || !title_of(&data->nacp, name)) {
+			if (size < sizeof data->nacp) {
 				// jogo apagado que ainda tem o save, ou cartucho que não está no console
 				unread++;
 				continue;
 			}
+			if (!title_of(&data->nacp, name))
+				snprintf(name, sizeof name, "Jogo %016llX", (unsigned long long)id);
 			save_icon(id, data->icon, (size_t)size - sizeof data->nacp);
 			snprintf(path, sizeof path, "nx:\\%016llX\\jogo", (unsigned long long)id);
 			found(path, name, true);

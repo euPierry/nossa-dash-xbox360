@@ -5,7 +5,8 @@ Os mesmos arquivos de `../nossa-dash` compilados para o Switch. O que era do Xbo
 São dois programas com o mesmo código: `nossa-dash.nro` abre como homebrew, e `menu.nsp` entra no lugar do menu HOME
 (`atmosphere/contents/0100000000001000/exefs.nsp`). Quem faz a troca é a própria dash, em Configurações > Inicialização > Abrir ao ligar.
 
-**Nada aqui rodou num console até agora.** O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
+Num Switch V1 (sistema 23.5.0, Atmosphère 1.12.3) a dash já abriu como homebrew, listou os jogos e recebeu arquivos por FTP. No lugar do menu
+HOME ela **ainda não foi conferida**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
 
 | Arquivo | O que faz |
 | --- | --- |

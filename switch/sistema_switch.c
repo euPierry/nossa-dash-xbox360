@@ -17,6 +17,16 @@
 
 const char *const porte_raiz = "sdmc:";
 
+static char advice[128];
+void porte_avisa(const char *text) { snprintf(advice, sizeof advice, "%s", text); }
+const char *porte_aviso(void)
+{
+	static char now[sizeof advice];
+	memcpy(now, advice, sizeof now);
+	advice[0] = 0;
+	return now[0] ? now : NULL;
+}
+
 // ---- registro ----
 
 static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -127,6 +137,7 @@ void xsdk_thread_move(uint32_t core)
 // ---- começo e fim ----
 
 static PadState pads[4];
+static NifmRequest network;
 
 void userAppInit(void)
 {
@@ -141,10 +152,20 @@ void userAppInit(void)
 	const u32 v = hosversionGet();
 	xsdk_log_write("switch: sistema %u.%u.%u%s, tipo %d, jogos %x, rede %x, energia %x", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v),
 		hosversionIsAtmosphere() ? " com Atmosphere" : "", (int)appletGetAppletType(), games, net, power);
+	// sem um pedido, o Wi-Fi pode ficar parado
+	if (R_SUCCEEDED(net) && R_SUCCEEDED(nifmCreateRequest(&network, true)))
+		nifmRequestSubmit(&network);
+	const Result sockets = socketInitializeDefault();
+	xsdk_log_write("switch: conexoes %x", sockets);
+	if (casa_ativa())
+		casa_partida(&pads[0]);
 }
 
 void userAppExit(void)
 {
+	socketExit();
+	if (serviceIsActive(&network.s))
+		nifmRequestClose(&network);
 	spsmExit();
 	nifmExit();
 	nsExit();
@@ -162,6 +183,8 @@ int xsdk_net_address(struct in_addr *address)
 void system_power(bool restart)
 {
 	work_quiet(8000);
+	if (casa_ativa() && casa_energia(restart))
+		return;
 	const Result r = spsmShutdown(restart);
 	xsdk_log_write("switch: %s deu %x", restart ? "reiniciar" : "desligar", r);
 	if (R_FAILED(r))
@@ -198,6 +221,85 @@ uint32_t XamInputGetState(uint32_t user, uint32_t flags, INPUT_STATE *state)
 	return ERROR_SUCCESS;
 }
 
+// ---- no lugar do menu HOME ----
+
+#define ORIGINAL "flash:\\dash.xex" // como a dash chama a tela original do console
+#define MENU "game:\\menu.nsp"
+#define PLACE "hdd:\\atmosphere\\contents\\0100000000001000"
+#define IN_PLACE PLACE "\\exefs.nsp"
+#define OURS "game:\\no-lugar.txt" // só existe enquanto o exefs.nsp de lá é o nosso
+
+bool system_autoboot(void)
+{
+	struct stat st;
+	return stat(IN_PLACE, &st) == 0 && stat(OURS, &st) == 0;
+}
+
+static bool copy_file(const char *from, const char *to)
+{
+	enum { PART = 256 * 1024 };
+	FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
+	char *part = malloc(PART);
+	bool ok = in && out && part;
+	for (size_t n; ok && (n = fread(part, 1, PART, in)) > 0;)
+		ok = fwrite(part, 1, n, out) == n;
+	ok = ok && !ferror(in);
+	if (in)
+		fclose(in);
+	if (out)
+		ok = fclose(out) == 0 && ok;
+	free(part);
+	if (!ok)
+		remove(to);
+	return ok;
+}
+
+// Devolve "" ou por que não deu.
+const char *system_set_autoboot(bool on)
+{
+	struct stat st;
+	if (!on) {
+		if (system_autoboot() && remove(IN_PLACE) != 0)
+			return "Não consegui tirar a dash do lugar do menu.";
+		remove(OURS);
+		if (stat(PLACE "\\exefs-antes.nsp", &st) == 0)
+			rename(PLACE "\\exefs-antes.nsp", IN_PLACE);
+		return "";
+	}
+	if (stat(MENU, &st) != 0)
+		return "Falta o arquivo menu.nsp na pasta nossa-dash do cartão.";
+	mkdir("hdd:\\atmosphere\\contents", 0777);
+	mkdir(PLACE, 0777);
+	if (!copy_file(MENU, PLACE "\\exefs-novo.nsp"))
+		return "Não consegui gravar no cartão. Veja se há espaço.";
+	// outro programa já no lugar do menu, como o uLaunch, fica guardado
+	if (stat(IN_PLACE, &st) == 0 && stat(OURS, &st) != 0 && rename(IN_PLACE, PLACE "\\exefs-antes.nsp") != 0)
+		return "Não consegui guardar o menu que já estava no cartão.";
+	FILE *f = fopen(OURS, "w");
+	if (!f || fclose(f) != 0 || rename(PLACE "\\exefs-novo.nsp", IN_PLACE) != 0) {
+		remove(OURS);
+		return "Não consegui trocar o menu. O original continua.";
+	}
+	remove("game:\\partidas.txt");
+	return "";
+}
+
+// O arquivo que a atualização troca: o menu.nsp, ou o .nro de onde a dash foi aberta.
+const char *porte_programa(void)
+{
+	extern char **__system_argv;
+	extern int __system_argc;
+	static char path[256];
+	if (casa_ativa())
+		return MENU;
+	const char *mine = __system_argc > 0 && __system_argv[0] ? __system_argv[0] : "";
+	snprintf(path, sizeof path, "hdd:%s", !strncmp(mine, "sdmc:/", 6) ? mine + 5 : "/switch/nossa-dash.nro");
+	for (char *c = path; *c; c++)
+		if (*c == '/')
+			*c = '\\';
+	return path;
+}
+
 // ---- abrir ----
 
 static void leave(void)
@@ -210,6 +312,28 @@ static void leave(void)
 void xsdk_launch(const char *path, const void *data, uint32_t size)
 {
 	(void)data, (void)size;
+	if (!strcmp(path, ORIGINAL) || !strcmp(path, MENU)) {
+		if (!casa_ativa()) {
+			porte_avisa("Para isso, aperte HOME: o menu da Nintendo está logo atrás");
+			return;
+		}
+		// o menu.nsp novo ou o menu original: os dois só entram ao reiniciar
+		const char *why = system_set_autoboot(!strcmp(path, MENU));
+		if (why[0]) {
+			porte_avisa(why);
+			return;
+		}
+		system_power(true);
+		svcSleepThread(15000000000ll);
+		return;
+	}
+	if (casa_ativa()) {
+		if (!strncmp(path, "nx:\\", 4))
+			casa_jogo(strtoull(path + 4, NULL, 16));
+		else
+			casa_homebrew();
+		return;
+	}
 	if (!strncmp(path, "nx:\\", 4)) {
 		const u64 id = strtoull(path + 4, NULL, 16);
 		const Result r = appletRequestLaunchApplication(id, NULL);

@@ -45,6 +45,10 @@ int xsdk_net_address(struct in_addr *address) { memset(address, 0, 4); return -1
 void xsdk_launch(const char *path, const void *data, uint32_t size) { (void)data; (void)size; xsdk_log_write("pc: abriria %s", path); }
 void system_power(bool restart) { xsdk_log_write("pc: %s", restart ? "reiniciaria" : "desligaria"); }
 
+bool system_autoboot(void) { return false; }
+const char *system_set_autoboot(bool on) { (void)on; return ""; }
+const char *porte_aviso(void) { return NULL; }
+
 static int level_w(const struct PorteImagem *m, int l) { return m->w >> l > 0 ? m->w >> l : 1; }
 static int level_h(const struct PorteImagem *m, int l) { return m->h >> l > 0 ? m->h >> l : 1; }
 

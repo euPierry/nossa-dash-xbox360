@@ -36,7 +36,11 @@
 #include "xsdk/thread.h"
 #include "xsdk/xam.h"
 
+#ifdef NOSSA_SWITCH
+#define VERSION NOSSA_VERSAO
+#else
 #define VERSION "0.3"
+#endif
 
 enum { MAX_ITEMS = 256, MAX_RECENT = 12, MAX_FILES = 256, MAX_FOLDERS = 16, MAX_TOP = 10 };
 
@@ -2544,6 +2548,11 @@ int main(void)
 		if (transfer_changed())
 			scan_wanted = true;
 		notice_frame(pressed);
+#ifdef NOSSA_SWITCH
+		const char *advice = porte_aviso();
+		if (advice)
+			toast(advice);
+#endif
 		if (update_state() == UPDATE_READY && !notice_busy())
 			open_updated();
 		if (wanted_list() != listed)

@@ -47,8 +47,13 @@ bool tls_base_open(TlsBase *s, int wait_ms)
 	mbedtls_ssl_conf_verify(&s->conf, check_certificate, NULL);
 	mbedtls_ssl_conf_rng(&s->conf, mbedtls_ctr_drbg_random, &s->drbg);
 	mbedtls_ssl_conf_read_timeout(&s->conf, wait_ms);
+#if MBEDTLS_VERSION_MAJOR < 3 // a do devkitPro
+	mbedtls_ssl_conf_min_version(&s->conf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
+	mbedtls_ssl_conf_max_version(&s->conf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3);
+#else
 	mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
 	mbedtls_ssl_conf_max_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
+#endif
 	return true;
 }
 

@@ -295,6 +295,10 @@ NTSTATUS xsdk_present_begin(uint32_t *address, uint32_t wait_ms)
 {
 	(void)wait_ms;
 	*address = 0;
+	if (casa_ativa()) {
+		casa_quadro();
+		return 0;
+	}
 	return appletMainLoop() ? 0 : PORTE_FALHOU;
 }
 

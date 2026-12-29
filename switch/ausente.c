@@ -1,5 +1,5 @@
-// Partes da dash que ainda não foram trazidas para o Switch: FTP, cópia de disco, atualização, Loja, chat e downloads.
-// Respondem como se não houvesse conexão. A atualização fica fora de propósito: a do GitHub é a dash.xex do Xbox.
+// Partes da dash que ainda não foram trazidas para o Switch: FTP, cópia de disco, Loja, chat e downloads.
+// Respondem como se não houvesse conexão.
 #include "../nossa-dash/chat.h"
 #include "../nossa-dash/community.h"
 #include "../nossa-dash/ftp.h"
@@ -29,6 +29,7 @@ float transfer_progress(void) { return -1; }
 bool transfer_speed(float *mb, int *minutes) { (void)mb; (void)minutes; return false; }
 bool transfer_changed(void) { return false; }
 
+#ifndef __SWITCH__ // no console é a de verdade, ../nossa-dash/update.c
 void update_check(const char *running) { (void)running; }
 void update_install(void) {}
 int update_state(void) { return UPDATE_IDLE; }
@@ -47,6 +48,7 @@ int update_stream(const char *address, uint32_t size, UpdateSink put, void *cont
 	return -1;
 }
 const char *update_why(int result) { (void)result; return NOT_YET; }
+#endif
 
 bool package_install(const Package *p) { (void)p; return false; }
 void package_cancel(void) {}

@@ -48,7 +48,7 @@ def main():
         dash = t / 'dash'
         fontes = [t / 'nossa-dash' / f for f in FONTES] + [t / 'switch' / f for f in ('comum.c', 'ausente.c', 'testes/tela_pc.c')]
         opcoes = ['-std=gnu17', '-D_GNU_SOURCE=', '-DNOSSA_SWITCH', '-g', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-format-truncation',
-                  '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/nossa-dash']
+                  '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/nossa-dash']
         def compila(f):
             subprocess.run(['gcc', *opcoes, '-c', str(f), '-o', str(t / (f.stem + '.o'))], check=True)
             return str(t / (f.stem + '.o'))

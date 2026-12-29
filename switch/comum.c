@@ -38,7 +38,16 @@ const char *porte_caminho(const char *path)
 }
 
 int porte_stat(const char *path, struct stat *st) { return stat(porte_caminho(path), st); }
-int porte_rename(const char *from, const char *to) { return rename(porte_caminho(from), porte_caminho(to)); }
+int porte_rename(const char *from, const char *to)
+{
+#ifdef __SWITCH__
+	// aqui rename não passa por cima de um arquivo que já existe
+	struct stat st;
+	if (porte_stat(from, &st) == 0 && porte_stat(to, &st) == 0)
+		remove(to);
+#endif
+	return rename(porte_caminho(from), porte_caminho(to));
+}
 uint32_t XamContentOpenFile(uint32_t user, const char *root, const char *path, uint32_t flags, uint32_t a, uint32_t b, uint32_t *c)
 {
 	(void)user, (void)root, (void)path, (void)flags, (void)a, (void)b, (void)c;
@@ -58,11 +67,18 @@ const char *porte_texto(const char *s)
 		{ "O que há no HD e no pendrive", "O que há no cartão SD" }, { "Ver as pastas do HD e do pendrive", "Ver as pastas do cartão SD" },
 		{ "Escolha o HD ou o pendrive", "Escolha o cartão SD" }, { "Uma imagem JPG ou PNG do HD ou do pendrive", "Uma imagem JPG ou PNG do cartão SD" },
 		{ "Nenhum perfil neste Xbox", "Os perfis do Switch ainda não aparecem aqui" },
-		{ "Abrir ao ligar o Xbox?", "Abrir ao ligar o Switch?" }, { "O Xbox entra direto na Nossa Dash", "Ainda não disponível no Switch" },
+		{ "Abrir ao ligar o Xbox?", "Abrir ao ligar o Switch?" }, { "O Xbox entra direto na Nossa Dash", "A Nossa Dash entra no lugar do menu HOME" },
+		{ "Tela da Microsoft", "Menu da Nintendo" }, { "Ou segure RB ao ligar", "Reinicia no menu original. Ou segure L ao ligar" },
+		{ "Abre as configurações de rede da Microsoft", "Reinicia no menu original, onde ficam as redes" },
+		{ "Não abriu. Reinicie o console segurando RB.", "" }, { "Não desligue o Xbox", "Não desligue o Switch" },
+		{ "Atualizada. Desligue e ligue o Xbox para usar", "Atualizada. Abra a dash de novo para usar" },
+		{ "Faltou memória. Reinicie o Xbox e tente de novo.", "Faltou memória. Reinicie o Switch e tente de novo." },
+		{ "Quando ligado, o Xbox abre direto na Nossa Dash. O arquivo original fica guardado e pode voltar a qualquer hora.",
+			"Quando ligado, a Nossa Dash abre no lugar do menu HOME. O menu original fica guardado e pode voltar a qualquer hora." },
 		{ "Em poucos passos o seu Xbox 360 fica com a sua cara. Tudo pode ser mudado depois em Configurações.",
 			"Em poucos passos o seu Switch fica com a sua cara. Tudo pode ser mudado depois em Configurações." },
 		{ "Com internet, a dash busca a capa, o fundo e os prints de cada jogo que está no HD.", "As capas vêm dos próprios jogos instalados no console." },
-		{ "Ligado, o console entra direto aqui. Segurando RB ao ligar, ele abre a tela da Microsoft.", "Esta parte ainda não está pronta no Switch." },
+		{ "Ligado, o console entra direto aqui. Segurando RB ao ligar, ele abre a tela da Microsoft.", "Ligado, a dash entra no lugar do menu HOME. Segurando L ao ligar, o menu original volta." },
 		{ "Coloque os jogos em Hdd1\\Games, cada um na sua pasta. Aperte START para abrir o menu quando quiser.",
 			"Os jogos instalados aparecem sozinhos. Aperte + para abrir o menu quando quiser." },
 		{ "Não desligue o Xbox. A dash abre de novo no fim.", "Não desligue o Switch. A dash abre de novo no fim." },
@@ -75,8 +91,6 @@ const char *porte_texto(const char *s)
 
 // ---- system.h ----
 
-bool system_autoboot(void) { return false; }
-const char *system_set_autoboot(bool on) { return on ? "Abrir ao ligar ainda não está pronto no Switch." : ""; }
 void system_log_memory(const char *when) { (void)when; }
 uint32_t system_load_plugin(const char *path) { (void)path; return 0xFFFFFFFF; }
 

@@ -138,6 +138,14 @@ static inline void *xsdk_present_pixels(uint32_t address) { (void)address; retur
 static inline void xsdk_texture_attach(XsdkTexture *t, void *p) { (void)t; (void)p; }
 static inline void xsdk_texture_download_rows(const XsdkTexture *t, uint32_t l, uint32_t y, uint32_t n, void *out, uint32_t pitch) { (void)t; (void)l; (void)y; (void)n; (void)out; (void)pitch; }
 
+// ---- avisos e versão ----
+
+const char *porte_aviso(void);    // uma frase para mostrar agora, ou NULL
+const char *porte_programa(void); // o arquivo desta dash
+#ifndef NOSSA_VERSAO
+#define NOSSA_VERSAO "0.0" // o GitHub põe o número de verdade
+#endif
+
 // ---- jogos ----
 
 // Entrega cada jogo e programa do console; id vira a pasta "nx:\<id>", onde fica cover.jpg.
